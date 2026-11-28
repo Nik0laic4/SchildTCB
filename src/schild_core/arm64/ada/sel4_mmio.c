@@ -470,10 +470,14 @@ u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
     u64 start = bi_word(bi, BI_UNTYPED_START);
     u64 end = bi_word(bi, BI_UNTYPED_END);
     u64 slot;
+    u64 saved_slot;
     int i;
 
     ipc_buf = bi_word(bi, BI_IPCBUF);
     if (next_slot == 0) next_slot = end;  /* one-time init of the slot allocator */
+    saved_slot = next_slot;               /* restore on any failure: a failed map
+                                           * must not corrupt the allocator for
+                                           * the next (virtio-net) map. */
     schild_sel4_debug_putchar('I'); put_hex(ipc_buf);
     schild_sel4_debug_putchar('V'); put_hex(vaddr);
 
@@ -507,20 +511,29 @@ u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
             u64 offset = phys - base;
             u64 skip = offset >> 16;
             u64 j;
+            if (skip > 0x1000) {  /* > 256 MiB from the untyped base: not a real
+                                   * peripheral (e.g. a 2 GiB flash covers 0xfd580000
+                                   * on qemu-arm-virt but is NOT the GENET). */
+                schild_sel4_debug_putchar('s');
+                next_slot = saved_slot;
+                return 0;
+            }
             for (j = 0; j < skip; j++) {
                 u64 uslot = next_slot++;
                 if (retype_object(best_slot, 2 /* root CNode */, uslot, 0 /* UntypedObject */, 16) != 0) {
-                    schild_sel4_debug_putchar('U'); return 0;
+                    schild_sel4_debug_putchar('U');
+                    next_slot = saved_slot;
+                    return 0;
                 }
             }
         }
         for (i = 0; i < 16; i++) {
             u64 fslot = next_slot++;
             u64 r = retype_object(best_slot, 2 /* root CNode */, fslot, 7 /* SmallPageObject */, 12);
-            if (r != 0) { schild_sel4_debug_putchar('R'); return 0; }
+            if (r != 0) { schild_sel4_debug_putchar('R'); next_slot = saved_slot; return 0; }
             schild_sel4_debug_putchar((char)('0' + i));
             if (map_page(fslot, vaddr + i * 0x1000) != 0) {
-                schild_sel4_debug_putchar('M'); return 0;
+                schild_sel4_debug_putchar('M'); next_slot = saved_slot; return 0;
             }
         }
         dev_untyped_set_free(best_slot, phys + 16 * 0x1000);
