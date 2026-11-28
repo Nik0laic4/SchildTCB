@@ -50,6 +50,9 @@ rm -rf obj obj_child && mkdir -p obj obj_child
     -o obj/sel4_mmio.o sel4_mmio.c
 "$GCC" -c -ffreestanding -nostdlib -nostdinc -fno-builtin \
     -fno-pie -fno-pic -fno-stack-protector -O2 \
+    -o obj/genet.o genet.c
+"$GCC" -c -ffreestanding -nostdlib -nostdinc -fno-builtin \
+    -fno-pie -fno-pic -fno-stack-protector -O2 \
     -o obj/net_test.o net_test.c
 
 # 4. Build the child process ELF: the net driver + protocol, compiled from the
