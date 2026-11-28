@@ -643,6 +643,8 @@ u64 alloc_dma_2m(u64 vaddr)
     u64 start = bi_word(bi, BI_UNTYPED_START);
     u64 end = bi_word(bi, BI_UNTYPED_END);
     u64 slot = find_ram_untyped_top1g(21);
+    if (slot == (u64)-1)
+        slot = find_ram_untyped(21);   /* fallback: RAM above 1 GiB (qemu-arm-virt) */
 
     ipc_buf = bi_word(bi, BI_IPCBUF);
 
