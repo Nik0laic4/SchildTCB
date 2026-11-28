@@ -11,7 +11,7 @@
 </p>
 
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16898/badge)](https://www.bestpractices.dev/projects/16898)
-[![DOI](https://zenodo.org/badge/1432059527.svg)](https://doi.org/10.5281/zenodo.24446686)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24446687.svg)](https://doi.org/10.5281/zenodo.24446687)
 [![CI (build+verify)](https://github.com/Nik0laic4/SchildTCB/actions/workflows/ci.yml/badge.svg)](https://github.com/Nik0laic4/SchildTCB/actions/workflows/ci.yml)
 [![ARM64 virtio-net](https://github.com/Nik0laic4/SchildTCB/actions/workflows/arm64-net.yml/badge.svg)](https://github.com/Nik0laic4/SchildTCB/actions/workflows/arm64-net.yml)
 [![SPARK Level 4](https://github.com/Nik0laic4/SchildTCB/actions/workflows/spark-badge.yml/badge.svg)](https://github.com/Nik0laic4/SchildTCB/actions/workflows/spark-badge.yml)
@@ -157,7 +157,7 @@ GPL-2.0-only — осознанный выбор: она гарантирует,
 
 ## Автор
 
-Александр Ирганов (Alexander Irganov).
+Александр Ирганов (Aleksandr Irganov).
 
 - Хабр: [Microkernel seL4, Ada/SPARK and formal verification](https://habr.com/ru/articles/1095314/) (16 октября 2026)
 - Хабр: [Доказано ≠ безопасно: как каскады ИИ-агентов заставили меня усилить модель угроз](https://habr.com/ru/articles/1102822/) (3 ноября 2026)
