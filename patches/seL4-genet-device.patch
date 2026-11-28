@@ -1,0 +1,45 @@
+diff --git a/src/plat/bcm2711/overlay-rpi4.dts b/src/plat/bcm2711/overlay-rpi4.dts
+index 18858b20d..aba5b229c 100644
+--- a/src/plat/bcm2711/overlay-rpi4.dts
++++ b/src/plat/bcm2711/overlay-rpi4.dts
+@@ -9,15 +9,16 @@
+ / {
+ 	chosen {
+ 		seL4,elfloader-devices =
+-		    "serial1",
++		    "serial0",
+ 		    &{/soc/firmware},
+ 		    &{/timer};
+ 
+ 		seL4,kernel-devices =
+-		    "serial1",
++		    "serial0",
+ 		    &{/soc/interrupt-controller@40041000},
+ 		    &{/soc/local_intc@40000000},
+-		    &{/timer};
++		    &{/timer},
++		    &{/scb/ethernet@7d580000};
+ 	};
+ 
+ 	/*
+diff --git a/tools/hardware.yml b/tools/hardware.yml
+index 23e02525f..6bd601733 100644
+--- a/tools/hardware.yml
++++ b/tools/hardware.yml
+@@ -205,6 +205,16 @@ devices:
+       - index: 0
+         kernel: CLINT_PPTR
+ 
++  # Broadcom GENET Ethernet (Pi 4) — user-space device, exposed as a device
++  # untyped (no kernel mapping needed beyond the reserved page).
++  - compatible:
++      - brcm,bcm2711-genet-v5
++    regions:
++      - index: 0
++        kernel: GENET_PPTR
++        user: true
++        kernel_size: 0x10000
++
+   # elfloader rules
+   - compatible:
+       - arm,psci-0.2

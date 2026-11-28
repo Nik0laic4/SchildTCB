@@ -109,3 +109,21 @@ GENET MMIO (`0xfd580000`) + DMA-кольца + IRQ (189).
   (фильтр по `paddr < 0x40000000`).
 - 64-битные адреса: буферы всегда в нижнем 1 ГБ, поэтому `address_hi = 0`; достаточно
   `address_lo` (32 бита).
+
+## 7. Статус реализации (2026-11-28, аппаратный прогон на Pi 4)
+
+**Работает end-to-end:** `genet: ARP+ICMP OK` (TX → провод → ноут → ответ → RX → разбор → ICMP).
+
+**Три корневые причины (в порядке решения):**
+1. **TX `uc=1`** — DMA читал чужой U-Boot-дескриптор. Причина: драйвер вёл индекс
+   `tx_index = CONS & 0xff` (слот 80), а DMA брал слот ~0. Фикс — сброс
+   `TDMA/RDMA PROD/CONS` в 0 (по Linux `bcmgenet_init_tx_ring`).
+2. **RGMII-RX мёртв** — любая переинициализация PHY (autoneg-restart `ANRESTART`, с/без
+   `BMCR soft-reset` и RGMII-shadow-записей) гасила RXC-выход PHY. Фикс — **takeover**:
+   не трогать PHY, взять готовый линк, поднятый U-Boot'овским BOOTP/TFTP. `CMD_PROMISC`
+   не понадобился.
+3. **ICMP не отвечал** — нулевые IP/ICMP контрольные суммы, ноут дропал echo-request.
+   Фикс — вычисление сумм по RFC 1071.
+
+Подробный журнал отладки: `docs/technical/GENET_TX_DEBUG_NOTES.md`.
+

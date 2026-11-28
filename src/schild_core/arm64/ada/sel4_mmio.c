@@ -1,4 +1,4 @@
-/* Copyright (C) 2026 Alexander Irganov
+/* Copyright (C) 2026 Aleksandr Irganov
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * Schild TCB -- seL4 AArch64 MMIO mapping shim.
@@ -24,6 +24,17 @@
 #include "virtio_net.h"
 
 extern u64 rt_bootinfo;      /* saved by root_start.S */
+extern u64 rt_ipcbuffer;     /* IPC buffer VA, saved from x1 by root_start.S */
+extern void schild_sel4_debug_putchar(char c);
+
+static void put_hex(u64 v)
+{
+    int i;
+    for (i = 60; i >= 0; i -= 4) {
+        u64 d = (v >> i) & 0xf;
+        schild_sel4_debug_putchar((char)(d < 10 ? '0' + d : 'a' + d - 10));
+    }
+}
 static u64 ipc_buf;          /* BootInfo.ipcBuffer */
 static u64 next_slot;        /* next free CNode slot for retype targets */
 static u64 dev_page_cap;     /* device MMIO large-page cap (root CNode slot) */
@@ -78,9 +89,66 @@ static u64 retype_large_page(u64 untyped_cap, u64 target_slot)
 static u64 map_page(u64 page_cap, u64 vaddr)
 {
     u64 info = (40ULL << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap: label=40, extraCaps=1, len=3 */
+    u64 r;
     set_cap(0, 3);                                 /* EC[0] = VSpace */
     /* MR[0]=vaddr, MR[1]=rights(3=ReadWrite), MR[2]=attr(0) */
-    return info_label(sel4_call(page_cap, info, vaddr, 3, 0, 0));
+    schild_sel4_debug_putchar('a');
+    r = info_label(sel4_call(page_cap, info, vaddr, 3, 0, 0));
+    schild_sel4_debug_putchar('b');
+    return r;
+}
+
+/* Map a large/small page as Normal cacheable (attr=3) — for the DMA frame. */
+static u64 map_page_cached(u64 page_cap, u64 vaddr)
+{
+    u64 info = (40ULL << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap */
+    set_cap(0, 3);
+    return info_label(sel4_call(page_cap, info, vaddr, 3, 3, 0)); /* attr=3 */
+}
+
+/* Cache maintenance for the DMA large page (2 MiB): clean = TX, invalidate = RX. */
+u64 page_clean(u64 start, u64 end)
+{
+    u64 info = (44ULL << 12) | 2ULL; /* ARMPageCleanInvalidate_Data: label=44 (dc civac, clean+invalidate — flushes integrated L2 on A72) */
+    return info_label(sel4_call(dma_page_cap, info, start, end, 0, 0));
+}
+u64 page_invalidate(u64 start, u64 end)
+{
+    u64 info = (43ULL << 12) | 2ULL; /* ARMPageInvalidate_Data: label=43, len=2 */
+    return info_label(sel4_call(dma_page_cap, info, start, end, 0, 0));
+}
+
+/* DEFINITIVE DRAM probe: unmap the cached DMA page, remap it Device (attr=0,
+ * bypasses cache) and read one u32 at `offset`, then restore the cached map.
+ * Returns the u32 read straight from physical RAM. */
+static u64 unmap_frame(u64 page_cap);
+u64 page_read_device(u64 offset)
+{
+    volatile u32 *p = (volatile u32 *)(0x800000ULL + offset);
+    u32 v;
+    unmap_frame(dma_page_cap);
+    map_page(dma_page_cap, 0x800000ULL);      /* attr=0 -> Device nGnRnE */
+    v = *p;
+    unmap_frame(dma_page_cap);
+    map_page_cached(dma_page_cap, 0x800000ULL); /* attr=3 -> Normal WB-WA */
+    return v;
+}
+
+/* Return the frame's base physical address (ARMPageGetAddress, label 46).
+ * The reply MR0 (x2) carries the PA.  Used to cross-check the descriptor PA. */
+u64 page_get_address(void)
+{
+    u64 info = (46ULL << 12) | 0ULL; /* ARMPageGetAddress: label=46, len=0 */
+    register u64 x0 asm("x0") = dma_page_cap;
+    register u64 x1 asm("x1") = info;
+    register u64 x2 asm("x2") = 0;
+    register u64 x7 asm("x7") = -1;   /* seL4_SysCall */
+    __asm__ volatile("svc #0"
+                     : "+r"(x0), "+r"(x1), "+r"(x2)
+                     : "r"(x7)
+                     : "memory");
+    (void)x1;
+    return x2;
 }
 
 /* =============================================================================
@@ -161,6 +229,33 @@ static int untyped_is_used(u64 slot)
     return 0;
 }
 
+/* Track the free PA of device untyped slots, so a second 4 KiB map carves from
+ * the same untyped after a previous map already advanced it (e.g. GENET MMIO
+ * at 0xfd580000 then CLKGEN at 0xfd5e0048). */
+static u64 dev_free_slot[16];
+static u64 dev_free_paddr[16];
+static int  dev_free_count;
+
+static u64 dev_untyped_free(u64 slot, u64 fresh_pa)
+{
+    int i;
+    for (i = 0; i < dev_free_count; i++)
+        if (dev_free_slot[i] == slot) return dev_free_paddr[i];
+    return fresh_pa;
+}
+
+static void dev_untyped_set_free(u64 slot, u64 free_pa)
+{
+    int i;
+    for (i = 0; i < dev_free_count; i++)
+        if (dev_free_slot[i] == slot) { dev_free_paddr[i] = free_pa; return; }
+    if (dev_free_count < 16) {
+        dev_free_slot[dev_free_count] = slot;
+        dev_free_paddr[dev_free_count] = free_pa;
+        dev_free_count++;
+    }
+}
+
 /* Find a RAM (non-device) untyped with at least 2^min_bits bytes, not already
  * used.  Returns the slot, or (u64)-1. */
 static u64 find_ram_untyped(u32 min_bits)
@@ -178,6 +273,49 @@ static u64 find_ram_untyped(u32 min_bits)
             return slot;
     }
     return (u64)-1;
+}
+
+/* Find the HIGHEST-address RAM untyped with at least 2^min_bits bytes.  U-Boot
+ * transmits from the top of the low 1 GiB (reloc ~0x3b000000), so the GENET DMA
+ * may dislike the low 0x600000 area. */
+static u64 find_ram_untyped_high(u32 min_bits)
+{
+    u64 bi = rt_bootinfo;
+    u64 start = bi_word(bi, BI_UNTYPED_START);
+    u64 end = bi_word(bi, BI_UNTYPED_END);
+    u64 slot, found = (u64)-1, found_pa = 0;
+
+    for (slot = start; slot < end; slot++) {
+        u64 desc = bi + BI_UNTYPED_LIST + (slot - start) * 16;
+        u64 paddr = ((volatile u64 *)(desc + 0))[0];
+        u64 sizebits = ((volatile unsigned char *)(desc + 8))[0];
+        u64 isdev = ((volatile unsigned char *)(desc + 9))[0];
+        if (!isdev && sizebits >= min_bits && !untyped_is_used(slot)) {
+            if (paddr > found_pa) { found = slot; found_pa = paddr; }
+        }
+    }
+    return found;
+}
+
+/* Find the HIGHEST RAM untyped still within the low 1 GiB (PA < 0x40000000) —
+ * i.e. the top of the first memory region, matching U-Boot's TX buffer. */
+static u64 find_ram_untyped_top1g(u32 min_bits)
+{
+    u64 bi = rt_bootinfo;
+    u64 start = bi_word(bi, BI_UNTYPED_START);
+    u64 end = bi_word(bi, BI_UNTYPED_END);
+    u64 slot, found = (u64)-1, found_pa = 0;
+
+    for (slot = start; slot < end; slot++) {
+        u64 desc = bi + BI_UNTYPED_LIST + (slot - start) * 16;
+        u64 paddr = ((volatile u64 *)(desc + 0))[0];
+        u64 sizebits = ((volatile unsigned char *)(desc + 8))[0];
+        u64 isdev = ((volatile unsigned char *)(desc + 9))[0];
+        if (!isdev && sizebits >= min_bits && paddr < 0x40000000 && !untyped_is_used(slot)) {
+            if (paddr > found_pa) { found = slot; found_pa = paddr; }
+        }
+    }
+    return found;
 }
 
 /* Retype a notification object (32 bytes, seL4_NotificationBits=5 non-MCS)
@@ -299,7 +437,7 @@ u64 schild_map_mmio(u64 phys, u64 vaddr)
     ipc_buf = bi_word(bi, BI_IPCBUF);
     start   = bi_word(bi, BI_UNTYPED_START);
     end     = bi_word(bi, BI_UNTYPED_END);
-    next_slot = end;         /* first free slot after the untyped region */
+    if (next_slot == 0) next_slot = end;  /* one-time init: first free slot after the untyped region */
 
     /* 1. Find a device untyped covering `phys`. */
     for (slot = start; slot < end; slot++) {
@@ -321,6 +459,73 @@ u64 schild_map_mmio(u64 phys, u64 vaddr)
         }
     }
     return 0;   /* no device untyped covers `phys` */
+}
+
+/* Map a sub-2-MiB device region (e.g. GENET, 64 KiB) using 4 KiB small pages.
+ * Retypes 16 small pages (type=7, size_bits=12) from the device untyped and
+ * maps each at `vaddr`..`vaddr+0xffff`.  Returns the VA of `phys`, or 0. */
+u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
+{
+    u64 bi = rt_bootinfo;
+    u64 start = bi_word(bi, BI_UNTYPED_START);
+    u64 end = bi_word(bi, BI_UNTYPED_END);
+    u64 slot;
+    int i;
+
+    ipc_buf = bi_word(bi, BI_IPCBUF);
+    if (next_slot == 0) next_slot = end;  /* one-time init of the slot allocator */
+    schild_sel4_debug_putchar('I'); put_hex(ipc_buf);
+    schild_sel4_debug_putchar('V'); put_hex(vaddr);
+
+    {
+        u64 best_slot = (u64)-1;
+        u64 best_paddr = 0;
+        u64 best_size = ~0ULL;
+
+        for (slot = start; slot < end; slot++) {
+            u64 desc = bi + BI_UNTYPED_LIST + (slot - start) * 16;
+            u64 paddr = ((volatile u64 *)(desc + 0))[0];
+            u64 sizebits = ((volatile unsigned char *)(desc + 8))[0];
+            u64 isdev = ((volatile unsigned char *)(desc + 9))[0];
+            u64 size = 1ULL << sizebits;
+
+            if (isdev && phys >= paddr && phys < paddr + size && size < best_size) {
+                best_size = size; best_slot = slot; best_paddr = paddr;
+            }
+        }
+        if (best_slot == (u64)-1) { schild_sel4_debug_putchar('N'); return 0; }
+        schild_sel4_debug_putchar('P'); put_hex(best_paddr);
+        schild_sel4_debug_putchar('B'); put_hex(best_size);
+        {
+            /* The device untyped may be a large region (e.g. the whole scb at
+             * 0xfc000000) with the actual device (GENET @ 0xfd580000) inside it.
+             * Advance the untyped's free pointer past the leading 64 KiB chunks
+             * so the next retype starts exactly at `phys`.  The free pointer is
+             * tracked per slot so a second map from the SAME untyped (e.g.
+             * CLKGEN after the GENET MMIO) skips only the remaining chunks. */
+            u64 base = dev_untyped_free(best_slot, best_paddr);
+            u64 offset = phys - base;
+            u64 skip = offset >> 16;
+            u64 j;
+            for (j = 0; j < skip; j++) {
+                u64 uslot = next_slot++;
+                if (retype_object(best_slot, 2 /* root CNode */, uslot, 0 /* UntypedObject */, 16) != 0) {
+                    schild_sel4_debug_putchar('U'); return 0;
+                }
+            }
+        }
+        for (i = 0; i < 16; i++) {
+            u64 fslot = next_slot++;
+            u64 r = retype_object(best_slot, 2 /* root CNode */, fslot, 7 /* SmallPageObject */, 12);
+            if (r != 0) { schild_sel4_debug_putchar('R'); return 0; }
+            schild_sel4_debug_putchar((char)('0' + i));
+            if (map_page(fslot, vaddr + i * 0x1000) != 0) {
+                schild_sel4_debug_putchar('M'); return 0;
+            }
+        }
+        dev_untyped_set_free(best_slot, phys + 16 * 0x1000);
+        return vaddr;
+    }
 }
 
 /* Map the virtio-net device (first virtio-mmio slot @ 0x0a00_3e00) once and
@@ -419,11 +624,14 @@ static inline void mmio32w(volatile u32 *b, u32 off, u32 v) { b[off / 4] = v; }
 
 /* Retype a RAM untyped into a 2 MiB large page mapped at `vaddr`; return its
  * physical address (for DMA), or 0 on failure. */
-static u64 alloc_dma_2m(u64 vaddr)
+u64 alloc_dma_2m(u64 vaddr)
 {
     u64 bi = rt_bootinfo;
     u64 start = bi_word(bi, BI_UNTYPED_START);
-    u64 slot = find_ram_untyped(21);
+    u64 end = bi_word(bi, BI_UNTYPED_END);
+    u64 slot = find_ram_untyped_top1g(21);
+
+    ipc_buf = bi_word(bi, BI_IPCBUF);
 
     if (slot == (u64)-1) return 0;
     {
@@ -432,6 +640,9 @@ static u64 alloc_dma_2m(u64 vaddr)
         u64 target = next_slot++;
         mark_untyped_used(slot);
         if (retype_large_page(slot, target) != 0) return 0;
+        /* Map the DMA frame Device (attr=0, nGnRnE) so CPU writes go straight
+         * to DRAM — no cache clean needed for the non-coherent GENET DMA master,
+         * and no WB-WA/Device mismatched-attribute ambiguity. */
         if (map_page(target, vaddr) != 0) return 0;
         dma_page_cap = target;
         return paddr;

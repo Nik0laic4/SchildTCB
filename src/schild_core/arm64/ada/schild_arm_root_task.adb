@@ -1,4 +1,4 @@
--- Copyright (C) 2026 Alexander Irganov
+-- Copyright (C) 2026 Aleksandr Irganov
 -- SPDX-License-Identifier: GPL-2.0-only
 
 -- =============================================================================
@@ -29,6 +29,12 @@ is
      with Import, Convention => C, External_Name => "schild_net_elf_child_test",
           Global => null;
 
+   --  GENET (Pi 4 Ethernet) ARP + ICMP echo test (192.168.4.2 -> 192.168.4.1).
+   --  Returns 0=OK, 1=init failed, 2=no ARP reply, 3=no ICMP reply.
+   function Genet_Arp_Icmp_Test return Unsigned_64
+     with Import, Convention => C, External_Name => "genet_arp_icmp_test",
+          Global => null;
+
    Counter : Word := 0;
    Mac     : Unsigned_64;
    Hex     : constant String := "0123456789abcdef";
@@ -52,6 +58,21 @@ begin
    Debug_Put_Line ("");
 
    Debug_Put_Line ("Hello from Ada (seL4 AArch64 root task)!");
+
+   --  GENET (Pi 4 Ethernet) ARP + ICMP echo test.
+   declare
+      R : constant Unsigned_64 := Genet_Arp_Icmp_Test;
+   begin
+      case R is
+         when 0 => Debug_Put_Line ("genet: ARP+ICMP OK");
+         when 1 => Debug_Put_Line ("genet: init failed");
+         when 2 => Debug_Put_Line ("genet: no ARP reply");
+         when 3 => Debug_Put_Line ("genet: no ICMP reply");
+         when 4 => Debug_Put_Line ("genet: MMIO map failed");
+         when 5 => Debug_Put_Line ("genet: DMA alloc failed");
+         when others => Debug_Put_Line ("genet: unknown result");
+      end case;
+   end;
 
    --  Map the virtio-mmio device region and read the virtio-net MAC.
    Mac := Get_Virtio_MAC;

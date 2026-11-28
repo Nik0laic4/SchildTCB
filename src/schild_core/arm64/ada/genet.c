@@ -1,0 +1,440 @@
+/* Copyright (C) 2026 Aleksandr Irganov
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
+ * Schild TCB -- Broadcom GENETv5 Ethernet driver (Raspberry Pi 4).
+ *
+ * Minimal TX/RX driver: the descriptor rings live in MMIO (GENET_RX_OFF /
+ * GENET_TX_OFF), RX buffers are a 2 MiB DMA frame retyped from a RAM untyped
+ * (256 descriptors x 2048 bytes).  The PHY is assumed linked at 1 Gbps RGMII
+ * (the external GPHY on the Pi 4); no autonegotiation here -- the link speed
+ * is programmed directly in UMAC_CMD + EXT_RGMII_OOB_CTRL.
+ */
+#include "genet.h"
+
+/* Provided by sel4_mmio.c: map a device untyped, and carve a 2 MiB RAM frame. */
+u64 schild_map_mmio_4k(u64 phys, u64 vaddr);
+u64 alloc_dma_2m(u64 vaddr);
+u64 page_clean(u64 start, u64 end);
+u64 page_invalidate(u64 start, u64 end);
+
+static volatile u8 *mac;          /* GENET MMIO base (mapped) */
+static volatile u8 *rx_bufs;      /* RX DMA buffers (VA) */
+static u64 rx_bufs_pa;            /* RX DMA buffers (PA) */
+static volatile u8 *tx_buf;       /* TX scratch (VA, inside the 2 MiB DMA frame) */
+static u64 tx_buf_pa;             /* TX scratch (PA) */
+
+static int tx_index;
+static int rx_index;
+static u32 rx_c_index;
+
+static inline u32 rd(u32 off) { return ((volatile u32 *)mac)[off / 4]; }
+static inline void wr(u32 off, u32 v) { ((volatile u32 *)mac)[off / 4] = v; }
+
+static void udelay(u32 us)
+{
+    volatile u32 i;
+    for (i = 0; i < us * 2000; i++) __asm__ volatile("nop");
+}
+
+static u32 mdio_read(u32 phy, u32 reg)
+{
+    u32 i, v;
+    wr(MDIO_CMD, MDIO_RD |
+       ((phy & MDIO_PMD_MASK) << MDIO_PMD_SHIFT) |
+       ((reg & MDIO_REG_MASK) << MDIO_REG_SHIFT));
+    wr(MDIO_CMD, rd(MDIO_CMD) | MDIO_START_BUSY);   /* start transaction */
+    for (i = 0; i < 10000; i++) {
+        v = rd(MDIO_CMD);
+        if (!(v & MDIO_START_BUSY)) break;
+    }
+    return rd(MDIO_CMD) & 0xffff;
+}
+
+static void mdio_write(u32 phy, u32 reg, u32 val)
+{
+    u32 i, v;
+    wr(MDIO_CMD, MDIO_WR |
+       ((phy & MDIO_PMD_MASK) << MDIO_PMD_SHIFT) |
+       ((reg & MDIO_REG_MASK) << MDIO_REG_SHIFT) | (val & 0xffff));
+    wr(MDIO_CMD, rd(MDIO_CMD) | MDIO_START_BUSY);   /* start transaction */
+    for (i = 0; i < 10000; i++) {
+        v = rd(MDIO_CMD);
+        if (!(v & MDIO_START_BUSY)) break;
+    }
+}
+
+/* Bring up the GENET250 reference clock (CPRMAN) and power up the GENET block +
+ * external GPHY, mirroring Linux bcmgenet_power_up(GENET_POWER_PASSIVE) and
+ * bcmgenet_phy_power_set().  The DLL generates the RGMII TX clock. */
+static void genet_clock_check(void)
+{
+    volatile u32 *cm = (volatile u32 *)schild_map_mmio_4k(CM_BLOCK_BASE, 0x510000ULL);
+    u32 ctl = cm ? cm[CM_GENET250CTL_OFF / 4] : 0;
+
+    /* EXT_EXT_PWR_MGMT: the firmware left the GENET powered-down (DLL/BIAS/
+     * IDDQ_GLBL_PWR/PHY_* power-down bits set). */
+    {
+        u32 pwr = rd(EXT_EXT_PWR_MGMT);
+        pwr &= ~(EXT_PWR_DOWN_DLL | EXT_PWR_DOWN_BIAS | EXT_ENERGY_DET_MASK);
+        pwr &= ~(EXT_PWR_DOWN_PHY_EN | EXT_PWR_DOWN_PHY_RD | EXT_PWR_DOWN_PHY_SD |
+                 EXT_PWR_DOWN_PHY_RX | EXT_PWR_DOWN_PHY_TX | EXT_IDDQ_GLBL_PWR);
+        pwr |= EXT_PHY_RESET;
+        wr(EXT_EXT_PWR_MGMT, pwr);
+        udelay(1000);            /* mdelay(1) while the external PHY is held in reset */
+        pwr &= ~EXT_PHY_RESET;
+        wr(EXT_EXT_PWR_MGMT, pwr);
+    }
+
+    /* EXT_GPHY_CTRL: power up the external GPHY (BCM54210E) and enable its
+     * 25 MHz clock (Linux bcmgenet_phy_power_set()). */
+    {
+        u32 gphy = rd(EXT_GPHY_CTRL);
+        gphy &= ~EXT_CK25_DIS;
+        wr(EXT_GPHY_CTRL, gphy);
+        udelay(1000);
+        gphy &= ~(EXT_CFG_IDDQ_BIAS | EXT_CFG_PWR_DOWN | EXT_CFG_IDDQ_GLOBAL_PWR);
+        gphy |= EXT_GPHY_RESET;
+        wr(EXT_GPHY_CTRL, gphy);
+        udelay(1000);
+        gphy &= ~EXT_GPHY_RESET;
+        wr(EXT_GPHY_CTRL, gphy);
+        udelay(60);
+    }
+
+    if (cm && !(ctl & CM_ENABLE)) {
+        u32 v = (ctl & ~CM_KILL) | CM_ENABLE;
+        cm[CM_GENET250CTL_OFF / 4] = CM_PASSWD | v;
+    }
+}
+
+/* Configure the BCM54210E PHY for RGMII (Pi 4 = "rgmii-rxid": PHY supplies the
+ * RX skew, the GENET MAC supplies the TX delay).  Mirrors Linux
+ * bcm54xx_config_clock_delay + bcm54xx_phydsp_config + bcm54xx_adjust_rxrefclk.
+ * Shadow-register access: ACR (MII 0x18, auxctl shadow 0x00-0x07) and SHD
+ * (MII 0x1c, shadow 0x00-0x1f).
+ *
+ * NOTE: intentionally UNUSED in the current bring-up — re-initialising the PHY
+ * (BMCR soft-reset OR autoneg restart, with or without these shadow writes)
+ * breaks the RXC output and RX dies.  The driver takes over U-Boot's already-
+ * up link instead (see genet_init).  Kept for the follow-up "proper PHY
+ * re-init" work. */
+static void genet_phy_rgmii_config(void)
+{
+    u32 v;
+
+    /* RGMII RX skew: SET RGMII_SKEW_EN in the MISC auxctl shadow (0x07). */
+    mdio_write(1, 0x18, 0x0007 | (0x07 << 12));   /* select MISC for read */
+    v = mdio_read(1, 0x18);
+    v |= 0x8000;   /* MISC WREN */
+    v |= 0x0100;   /* RGMII_SKEW_EN */
+    mdio_write(1, 0x18, 0x07 | v);
+
+    /* RGMII TX delay: CLEAR GTXCLK_EN (shadow 0x03, MAC supplies the delay). */
+    mdio_write(1, 0x1c, (0x03 & 0x1f) << 10);
+    v = mdio_read(1, 0x1c) & 0x3ff;
+    v &= ~0x0200;
+    mdio_write(1, 0x1c, 0x8000 | ((0x03 & 0x1f) << 10) | v);
+
+    /* PHY DSP: SMDSP clock + TX amplitude (AUXCTL shadow 0x00). */
+    mdio_write(1, 0x18, 0x0C00);   /* SMDSP_ENA(0x0800) | TX_6DB(0x0400) */
+    mdio_write(1, 0x18, 0x0400);   /* TX_6DB only */
+
+    /* Power: keep the PHY DLL powered (SCR3 shadow 0x05) + clear APD_EN
+     * (shadow 0x0a). */
+    mdio_write(1, 0x1c, (0x05 & 0x1f) << 10);
+    v = mdio_read(1, 0x1c) & 0x3ff;
+    v |= 0x0002;   /* SCR3_DLLAPD_DIS */
+    mdio_write(1, 0x1c, 0x8000 | ((0x05 & 0x1f) << 10) | v);
+
+    mdio_write(1, 0x1c, (0x0a & 0x1f) << 10);
+    v = mdio_read(1, 0x1c) & 0x3ff;
+    v &= ~0x0020;   /* clear APD_EN */
+    mdio_write(1, 0x1c, 0x8000 | ((0x0a & 0x1f) << 10) | v);
+}
+
+/* Map the GENET (0x7d580000) + carve the DMA frame.  Returns 1 on success. */
+int genet_init(const u8 *hwaddr)
+{
+    u32 lo, hi, i, dma_ctrl;
+    u64 va;
+
+    va = schild_map_mmio_4k(0xfd580000ULL, 0x500000ULL);
+    if (va == 0) return -1;
+    mac = (volatile u8 *)va;
+
+    genet_clock_check();
+
+    /* DMA frame: 512 KiB RX buffers + 2 KiB TX scratch. */
+    rx_bufs_pa = alloc_dma_2m(0x800000ULL);
+    if (rx_bufs_pa == 0) return -2;
+    rx_bufs = (u8 *)0x800000ULL;
+    tx_buf_pa = rx_bufs_pa + RX_TOTAL_BUFSIZE;
+    tx_buf = rx_bufs + RX_TOTAL_BUFSIZE;
+    tx_index = 0;
+    rx_index = 0;
+
+    /* RBUF flush toggle (U-Boot bcmgenet_umac_reset). */
+    wr(SYS_RBUF_FLUSH_CTRL, rd(SYS_RBUF_FLUSH_CTRL) | 2);
+    udelay(10);
+    wr(SYS_RBUF_FLUSH_CTRL, rd(SYS_RBUF_FLUSH_CTRL) & ~2u);
+    udelay(10);
+    wr(SYS_RBUF_FLUSH_CTRL, 0);
+    udelay(10);
+
+    /* UMAC reset (SW reset + loopback, then clear). */
+    wr(UMAC_CMD, 0);
+    wr(UMAC_CMD, CMD_SW_RESET | CMD_LCL_LOOP_EN);
+    udelay(2);
+    wr(UMAC_CMD, 0);
+
+    /* Clear TX/RX counters. */
+    wr(UMAC_MIB_CTRL, MIB_RESET_RX | MIB_RESET_TX | MIB_RESET_RUNT);
+    wr(UMAC_MIB_CTRL, 0);
+
+    wr(UMAC_MAX_FRAME_LEN, ENET_MAX_MTU_SIZE);
+
+    /* RX buffer 2-byte align — match U-Boot bcmgenet_umac_reset: only
+     * RBUF_ALIGN_2B, no RBUF_64B_EN / RBUF_CHK_CTRL / TBUF_64B_EN. */
+    /* U-Boot config: only RBUF_ALIGN_2B (no RBUF_64B_EN — that switches the
+     * RX buffer to a 64-byte status block and moves the frame to +66). */
+    wr(RBUF_CTRL, rd(RBUF_CTRL) | RBUF_ALIGN_2B);
+    wr(RBUF_TBUF_SIZE_CTRL, 1);
+
+    /* MAC address. */
+    lo = ((u32)hwaddr[0] << 24) | ((u32)hwaddr[1] << 16) |
+         ((u32)hwaddr[2] << 8)  |  (u32)hwaddr[3];
+    hi = ((u32)hwaddr[4] << 8)  |  (u32)hwaddr[5];
+    wr(UMAC_MAC0, lo);
+    wr(UMAC_MAC1, hi);
+
+    /* GPHY port mode (EXT_RGMII_OOB_CTRL is set after PHY link-up below). */
+    wr(SYS_PORT_CTRL, PORT_MODE_EXT_GPHY);
+
+    /* Disable DMA, flush TX. */
+    wr(TDMA_REG_BASE + DMA_CTRL, 0);
+    wr(RDMA_REG_BASE + DMA_CTRL, 0);
+    wr(UMAC_TX_FLUSH, 1);
+    udelay(10);
+    wr(UMAC_TX_FLUSH, 0);
+
+    /* RX ring. */
+    wr(RDMA_REG_BASE + DMA_SCB_BURST_SIZE, DMA_MAX_BURST_LENGTH);
+    wr(RDMA_RING_REG_BASE + DMA_START_ADDR, 0);
+    wr(RDMA_WRITE_PTR, 0);
+    wr(RDMA_READ_PTR, 0);
+    wr(RDMA_RING_REG_BASE + DMA_END_ADDR, RX_DESCS * DMA_DESC_SIZE / 4 - 1);
+    /* Linux-style reset: drive both producer and consumer from 0 so the DMA
+     * and driver agree on descriptor slot 0 (the read-only CONS otherwise
+     * points at U-Boot's stale descriptors). */
+    wr(RDMA_PROD_INDEX, 0);
+    wr(RDMA_CONS_INDEX, 0);
+    rx_c_index = 0;
+    rx_index = 0;
+    wr(RDMA_RING_REG_BASE + DMA_RING_BUF_SIZE,
+       (RX_DESCS << DMA_RING_SIZE_SHIFT) | RX_BUF_LENGTH);
+    wr(RDMA_XON_XOFF_THRESH, DMA_FC_THRESH_VALUE);
+    wr(RDMA_REG_BASE + DMA_RING_CFG, 1 << DEFAULT_Q);
+
+    /* RX descriptors: OWN + buffer address. */
+    for (i = 0; i < RX_DESCS; i++) {
+        u64 pa = rx_bufs_pa + (u64)i * RX_BUF_LENGTH;
+        u32 off = GENET_RX_OFF + i * DMA_DESC_SIZE;
+        u32 len_stat = (RX_BUF_LENGTH << DMA_BUFLENGTH_SHIFT) | DMA_OWN;
+        wr(off + DMA_DESC_ADDRESS_LO, (u32)(pa & 0xffffffff));
+        wr(off + DMA_DESC_ADDRESS_HI, (u32)(pa >> 32));
+        wr(off + DMA_DESC_LENGTH_STATUS, len_stat);
+    }
+
+    /* TX ring. */
+    wr(TDMA_REG_BASE + DMA_SCB_BURST_SIZE, DMA_MAX_BURST_LENGTH);
+    wr(TDMA_RING_REG_BASE + DMA_START_ADDR, 0);
+    wr(TDMA_READ_PTR, 0);
+    wr(TDMA_WRITE_PTR, 0);
+    wr(TDMA_RING_REG_BASE + DMA_END_ADDR, TX_DESCS * DMA_DESC_SIZE / 4 - 1);
+    /* Linux-style reset (same as RX): start producer/consumer at 0. */
+    wr(TDMA_PROD_INDEX, 0);
+    wr(TDMA_CONS_INDEX, 0);
+    tx_index = 0;
+    wr(TDMA_RING_REG_BASE + DMA_MBUF_DONE_THRESH, 0x1);
+    wr(TDMA_FLOW_PERIOD, 0);
+    wr(TDMA_RING_REG_BASE + DMA_RING_BUF_SIZE,
+       (TX_DESCS << DMA_RING_SIZE_SHIFT) | RX_BUF_LENGTH);
+    wr(TDMA_REG_BASE + DMA_RING_CFG, 1 << DEFAULT_Q);
+
+    /* Enable RX/TX DMA. */
+    dma_ctrl = (1 << (DEFAULT_Q + DMA_RING_BUF_EN_SHIFT)) | DMA_EN;
+    wr(TDMA_REG_BASE + DMA_CTRL, dma_ctrl);
+    wr(RDMA_REG_BASE + DMA_CTRL, rd(RDMA_REG_BASE + DMA_CTRL) | dma_ctrl);
+
+    /* Takeover: U-Boot's BOOTP/TFTP already brought the PHY link up (1000Base-T)
+     * and the RXC output is running.  Do NOT reset or re-autoneg the PHY — an
+     * autoneg restart (ANRESTART, with or without BMCR soft-reset or RGMII
+     * shadow writes) breaks the RXC output and RX dies.  Just read link status. */
+    if (!(mdio_read(1, 0x01 /* BMSR */) & 0x0004 /* LSTATUS */))
+        return -3;   /* no link — PHY was not brought up by the bootloader */
+
+    /* RGMII: enable + link + ID_MODE_DIS (after PHY link-up, like U-Boot).
+     * READ-MODIFY-WRITE: the firmware pre-sets RGMII_OOB_CNTL (bits 20..23 = 0xf)
+     * which gate the RGMII TX path; a full write here would clear them and kill
+     * the TX output. */
+    wr(EXT_RGMII_OOB_CTRL, rd(EXT_RGMII_OOB_CTRL) | RGMII_LINK | RGMII_MODE_EN | ID_MODE_DIS);
+
+    /* 1 Gbps + TX/RX enable. */
+    wr(UMAC_CMD, UMAC_SPEED_1000 << CMD_SPEED_SHIFT);
+    wr(UMAC_CMD, rd(UMAC_CMD) | CMD_TX_EN | CMD_RX_EN);
+
+    return 1;
+}
+
+/* Transmit one Ethernet frame.  Returns 0 on success. */
+int genet_send(const u8 *frame, u32 len)
+{
+    u32 desc = GENET_TX_OFF + tx_index * DMA_DESC_SIZE;
+    u32 len_stat, prod, cons;
+    int tries = 100000;
+    u32 i;
+
+    if (len > 1500) return -1;
+
+    for (i = 0; i < len; i++) tx_buf[i] = frame[i];
+    if (len < 60) { /* Ethernet min frame (excl. CRC) — pad the runt */
+        for (i = len; i < 60; i++) tx_buf[i] = 0;
+        len = 60;
+    }
+    page_clean(RX_TOTAL_BUFSIZE, RX_TOTAL_BUFSIZE + 64);
+
+    len_stat = (len << DMA_BUFLENGTH_SHIFT) | (0x3F << DMA_TX_QTAG_SHIFT) |
+               DMA_TX_APPEND_CRC | DMA_SOP | DMA_EOP;
+
+    wr(desc + DMA_DESC_ADDRESS_LO, (u32)(tx_buf_pa & 0xffffffff));
+    wr(desc + DMA_DESC_ADDRESS_HI, (u32)(tx_buf_pa >> 32));
+    wr(desc + DMA_DESC_LENGTH_STATUS, len_stat);
+
+    tx_index = (tx_index + 1) % TX_DESCS;
+    prod = rd(TDMA_PROD_INDEX);
+    __asm__ volatile("dsb sy");
+    wr(TDMA_PROD_INDEX, prod + 1);
+
+    do {
+        cons = rd(TDMA_CONS_INDEX);
+    } while ((cons & 0xffff) < prod + 1 && --tries);
+
+    return tries ? 0 : -2;
+}
+
+/* Poll for one received frame; copy it into `out`, return length (0 = none). */
+int genet_recv(u8 *out)
+{
+    u32 desc = GENET_RX_OFF + rx_index * DMA_DESC_SIZE;
+    u32 prod = rd(RDMA_PROD_INDEX);
+    u32 len_stat, addr_lo;
+    u32 i;
+    const u8 *src;
+
+    if (prod == rx_c_index) return 0;
+
+    page_invalidate(rx_index * RX_BUF_LENGTH, rx_index * RX_BUF_LENGTH + RX_BUF_LENGTH);
+
+    len_stat = rd(desc + DMA_DESC_LENGTH_STATUS);
+    addr_lo = rd(desc + DMA_DESC_ADDRESS_LO);
+    src = rx_bufs + (addr_lo - (u32)(rx_bufs_pa & 0xffffffff)) + RX_BUF_OFFSET;
+    {
+        u32 length = (len_stat >> DMA_BUFLENGTH_SHIFT) & DMA_BUFLENGTH_MASK;
+        u32 n = length - RX_BUF_OFFSET;
+        for (i = 0; i < n; i++) out[i] = src[i];
+
+        /* Recycle: advance consumer index + descriptor pointer. */
+        rx_c_index = (rx_c_index + 1) & 0xffff;
+        wr(RDMA_CONS_INDEX, rx_c_index);
+        rx_index = (rx_index + 1) % RX_DESCS;
+        return (int)n;
+    }
+}
+
+/* Self-test: init the GENET with a fixed MAC; return 1 on success. */
+int genet_self_test(void)
+{
+    static const u8 m[6] = { 0x52, 0x54, 0x00, 0x12, 0x34, 0x56 };
+    return genet_init(m);
+}
+
+/* RFC 1071 internet checksum (1's complement of the 16-bit one's-complement
+ * sum of big-endian 16-bit words over buf[0..len). */
+static u16 internet_checksum(const u8 *buf, int len)
+{
+    u32 sum = 0;
+    int i;
+    for (i = 0; i + 1 < len; i += 2)
+        sum += ((u32)buf[i] << 8) | buf[i + 1];
+    if (len & 1)
+        sum += (u32)buf[len - 1] << 8;
+    while (sum >> 16)
+        sum = (sum & 0xffff) + (sum >> 16);
+    return (u16)~sum;
+}
+
+/* Minimal ARP + ICMP echo test (192.168.4.2 -> 192.168.4.1, the host laptop).
+ * Returns: 1 = init failed, 2 = no ARP reply, 3 = no ICMP reply, 0 = OK. */
+int genet_arp_icmp_test(void)
+{
+    /* Use the REAL Pi MAC so the RX filter matches the laptop's ARP reply
+     * (which targets the MAC the UMAC put on the wire). */
+    static const u8 pi_mac[6] = { 0x88, 0xa2, 0x9e, 0xd0, 0x99, 0x79 };
+    u8 pkt[64];
+    int i, n;
+
+    {
+        int r = genet_init(pi_mac);
+        if (r < 0) return (r == -1) ? 4 : 5;   /* 4=MMIO map, 5=DMA alloc */
+    }
+
+    /* --- ARP who-has 192.168.4.1 (broadcast) --- */
+    pkt[0] = 0xff; pkt[1] = 0xff; pkt[2] = 0xff; pkt[3] = 0xff; pkt[4] = 0xff; pkt[5] = 0xff;
+    for (i = 0; i < 6; i++) pkt[6 + i] = pi_mac[i];
+    pkt[12] = 0x08; pkt[13] = 0x06;            /* EtherType ARP */
+    pkt[14] = 0x00; pkt[15] = 0x01;            /* htype 1 */
+    pkt[16] = 0x08; pkt[17] = 0x00;            /* ptype 0x0800 */
+    pkt[18] = 0x06; pkt[19] = 0x04;            /* hlen 6, plen 4 */
+    pkt[20] = 0x00; pkt[21] = 0x01;            /* op 1 (request) */
+    for (i = 0; i < 6; i++) pkt[22 + i] = pi_mac[i];       /* sender MAC */
+    pkt[28] = 192; pkt[29] = 168; pkt[30] = 4; pkt[31] = 2;   /* sender IP */
+    for (i = 0; i < 6; i++) pkt[32 + i] = 0x00;             /* target MAC */
+    pkt[38] = 192; pkt[39] = 168; pkt[40] = 4; pkt[41] = 1;   /* target IP */
+
+    /* Local loopback: quick TX->RX round-trip self-check inside the MAC. */
+    wr(UMAC_CMD, rd(UMAC_CMD) | CMD_LCL_LOOP_EN);
+    genet_send(pkt, 42);
+    for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv(pkt);
+    wr(UMAC_CMD, rd(UMAC_CMD) & ~CMD_LCL_LOOP_EN);
+
+    if (genet_send(pkt, 42) != 0) return 6;
+
+    for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv(pkt);
+    if (n == 0 || pkt[21] != 0x02) return 2;    /* no ARP reply */
+
+    /* --- ICMP echo to 192.168.4.1 --- */
+    for (i = 0; i < 6; i++) pkt[i] = pkt[22 + i];   /* dst = gw MAC */
+    for (i = 0; i < 6; i++) pkt[6 + i] = pi_mac[i];
+    pkt[12] = 0x08; pkt[13] = 0x00;            /* EtherType IPv4 */
+    pkt[14] = 0x45; pkt[15] = 0x00; pkt[16] = 0x00; pkt[17] = 0x1c;
+    pkt[18] = 0x00; pkt[19] = 0x00; pkt[20] = 0x00; pkt[21] = 0x00;
+    pkt[22] = 0x40; pkt[23] = 0x01;            /* TTL 64, proto ICMP */
+    pkt[24] = 0x00; pkt[25] = 0x00;            /* IP checksum (computed below) */
+    pkt[26] = 192; pkt[27] = 168; pkt[28] = 4; pkt[29] = 2;
+    pkt[30] = 192; pkt[31] = 168; pkt[32] = 4; pkt[33] = 1;
+    pkt[34] = 0x08; pkt[35] = 0x00;            /* ICMP echo request */
+    pkt[36] = 0x00; pkt[37] = 0x00;            /* ICMP checksum (computed below) */
+    pkt[38] = 'p'; pkt[39] = 'i'; pkt[40] = 'n'; pkt[41] = 'g';
+    {
+        u16 ic = internet_checksum(&pkt[34], 8);
+        pkt[36] = (u8)(ic >> 8); pkt[37] = (u8)(ic & 0xff);
+        u16 ip = internet_checksum(&pkt[14], 20);
+        pkt[24] = (u8)(ip >> 8); pkt[25] = (u8)(ip & 0xff);
+    }
+    genet_send(pkt, 42);
+
+    for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv(pkt);
+    if (n == 0 || pkt[23] != 0x01 || pkt[34] != 0x00) return 3;
+
+    return 0;
+}
