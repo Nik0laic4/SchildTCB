@@ -6,6 +6,19 @@
 > *pending* or *target* have not yet been validated. Formal-verification
 > coverage is stated per-module, never as an aggregate percentage.
 
+## v0.59 (2026-11-28) — GENET (Pi 4) Ethernet end-to-end
+
+**Validated on real Raspberry Pi 4 (BCM2711): the Broadcom GENETv5 driver completes ARP + ICMP echo end-to-end (`genet: ARP+ICMP OK`) — TX reaches the wire, unicast RX comes back from the wire, ICMP echo/reply round-trips (tcpdump-verified).**
+
+- **Driver (`genet.{c,h}`, `sel4_mmio.c`):** GENETv5 init (MMIO `0xfd580000`, 256-descriptor DMA rings, UMAC, PHY BCM54210 over MDIO), TX/RX, ARP who-has + ICMP echo test; MMIO/DMA page helpers (`map_mmio_4k`, `alloc_dma_2m`, `page_clean`/`page_invalidate`).
+- **TX root cause (`uc=1`):** the DMA read a stale U-Boot descriptor — the driver indexed `CONS & 0xff` (slot 80) while the DMA used slot 0. Fix: reset `TDMA/RDMA PROD/CONS` to 0 (Linux `bcmgenet_init_tx_ring`).
+- **RX root cause:** any PHY re-init (autoneg restart `ANRESTART`, with or without `BMCR soft-reset` or RGMII shadow writes) kills the PHY RXC output. Fix: take over the link U-Boot's BOOTP/TFTP already brought up (no PHY reset). `CMD_PROMISC` was confirmed unnecessary.
+- **ICMP root cause:** zero IP/ICMP checksums were silently dropped by the peer → RFC 1071 checksum computation.
+- **Kernel patches:** DTB device `ethernet@7d580000` (`seL4-genet-device.patch`) + serial log-ringbuffer capture (`seL4-log-ringbuffer.patch`).
+- **gates:** hardware boot OK, `genet: ARP+ICMP OK` (tcpdump shows the ARP request/reply and ICMP echo/reply on the wire).
+
+*Residual (not blocking):* the driver relies on U-Boot's already-up PHY link; bringing the PHY up "from scratch" without killing RXC is follow-up (see `GENET_TX_DEBUG_NOTES.md`).
+
 ## v0.58 (2026-11-21) — W10 crypto no-OOB + metrics triage
 
 **Validated: two crypto bodies proved no-OOB (`aes_soft_core` On, `schild_sha256_compress` extracted On) + classifier/scaffold metrics triage — `run_tests 25/25`, `verify.sh`/`verify_private.sh` 0, KAT AES 2/2 + HMAC 9/9.**
