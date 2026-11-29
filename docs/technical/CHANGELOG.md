@@ -19,6 +19,13 @@
 
 *Residual (not blocking):* the driver relies on U-Boot's already-up PHY link; bringing the PHY up "from scratch" without killing RXC is follow-up (see `GENET_TX_DEBUG_NOTES.md`).
 
+## v0.63 (2026-11-29) — GENET DNS A query
+
+**Validated on real Raspberry Pi 4: the GENET driver sends a DNS A query (UDP) and parses the reply — `dns: resolved = 8.47.69.0` (example.com via dnsmasq on 192.168.4.1; the IP varies per CDN).**
+
+- **DNS resolver (`genet_dns_test`):** ARP the DNS server, UDP A query for example.com (ID, RD, QDCOUNT=1, QTYPE=A), parse the reply (UDP sport 53, QR, ANCOUNT>0, last-4-bytes A record). Reuses the UDP/IPv4 builders over `genet_send`/`genet_recv`.
+- **gates:** hardware boot OK, `dns: resolved = ...` + `genet dns: OK`.
+
 ## v0.62 (2026-11-29) — GENET TCP client + HTTP GET
 
 **Validated on real Raspberry Pi 4: the GENET driver completes a TCP session (ARP → SYN/SYN-ACK → ACK+HTTP GET → response) and ACKs the received body — `[body] SchildTCB-body`, `genet tcp: HTTP OK`.**

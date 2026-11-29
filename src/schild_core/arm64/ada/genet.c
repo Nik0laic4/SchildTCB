@@ -751,3 +751,81 @@ int genet_tcp_test(void)
         return 0;
     }
 }
+
+/* ---- DNS A query (ported from net_test.c, transport = GENET) ---- */
+
+static void build_dns_query_genet(u8 *p)
+{
+    int i = 0;
+    p[i++] = 0x12; p[i++] = 0x34;   /* ID */
+    p[i++] = 0x01; p[i++] = 0x00;   /* flags: RD */
+    p[i++] = 0x00; p[i++] = 0x01;   /* QDCOUNT = 1 */
+    p[i++] = 0x00; p[i++] = 0x00;   /* ANCOUNT */
+    p[i++] = 0x00; p[i++] = 0x00;   /* NSCOUNT */
+    p[i++] = 0x00; p[i++] = 0x00;   /* ARCOUNT */
+    p[i++] = 7;
+    p[i++] = 'e'; p[i++] = 'x'; p[i++] = 'a'; p[i++] = 'm'; p[i++] = 'p'; p[i++] = 'l'; p[i++] = 'e';
+    p[i++] = 3;
+    p[i++] = 'c'; p[i++] = 'o'; p[i++] = 'm';
+    p[i++] = 0;                      /* name terminator */
+    p[i++] = 0x00; p[i++] = 0x01;    /* QTYPE = A */
+    p[i++] = 0x00; p[i++] = 0x01;    /* QCLASS = IN */
+}
+
+static int parse_dns_reply_genet(const u8 *rxpkt, u8 *ip)
+{
+    const u8 *dns;
+    int udp_len, plen, i;
+    if (rxpkt[12] != 0x08 || rxpkt[13] != 0x00) return 0;  /* EtherType IPv4 */
+    if (rxpkt[23] != 0x11) return 0;                        /* proto UDP */
+    if (rxpkt[34] != 0x00 || rxpkt[35] != 0x35) return 0;   /* UDP sport 53 */
+    dns = rxpkt + 42;                                        /* after Eth+IP+UDP */
+    if (dns[0] != 0x12 || dns[1] != 0x34) return 0;          /* ID */
+    if ((dns[2] & 0x80) == 0) return 0;                      /* QR = response */
+    if ((dns[6] << 8 | dns[7]) == 0) return 0;               /* ANCOUNT > 0 */
+    udp_len = ((u16)rxpkt[38] << 8) | rxpkt[39];
+    plen = udp_len - 8;
+    if (plen < 4) return 0;
+    for (i = 0; i < 4; i++) ip[i] = dns[plen - 4 + i];       /* last 4 bytes = A */
+    return 1;
+}
+
+int genet_dns_test(void)
+{
+    static const u8 pi_ip[4]  = { 192, 168, 4, 2 };
+    static const u8 dns_ip[4] = { 192, 168, 4, 1 };
+    u8 gw_mac[6];
+    u8 pkt[2048];
+    u8 ip[4];
+    int i, n;
+
+    {
+        int r = genet_init(pi_mac);
+        if (r < 0) return (r == -1) ? 4 : 5;
+    }
+
+    /* ARP the DNS server (192.168.4.1 = the gateway). */
+    build_arp_genet(pkt, pi_mac, pi_ip, dns_ip);
+    genet_send(pkt, 42);
+    for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv(pkt);
+    if (n == 0 || pkt[21] != 0x02) { put_str("dns: no ARP reply\n"); return 2; }
+    for (i = 0; i < 6; i++) gw_mac[i] = pkt[22 + i];
+
+    /* Ethernet + IPv4 + UDP + DNS A query for example.com. */
+    for (i = 0; i < 6; i++) pkt[i] = gw_mac[i];
+    for (i = 0; i < 6; i++) pkt[6 + i] = pi_mac[i];
+    pkt[12] = 0x08; pkt[13] = 0x00;
+    build_dns_query_genet(pkt + 14 + 20 + 8);
+    build_udp_genet(pkt + 14 + 20, 53000, 53, pi_ip, dns_ip, pkt + 14 + 20 + 8, 29);
+    build_ipv4_genet(pkt + 14, 20 + 8 + 29, 17, pi_ip, dns_ip);
+
+    genet_send(pkt, 14 + 20 + 8 + 29);
+
+    for (n = 0, i = 0; i < 200000 && n == 0; i++) n = genet_recv(pkt);
+    if (n == 0 || !parse_dns_reply_genet(pkt, ip)) { put_str("dns: no reply\n"); return 3; }
+
+    put_str("dns: resolved = ");
+    for (i = 0; i < 4; i++) { if (i) put_ch('.'); put_dec(ip[i]); }
+    put_str("\n");
+    return 0;
+}

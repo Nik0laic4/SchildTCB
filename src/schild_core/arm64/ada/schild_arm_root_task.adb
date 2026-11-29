@@ -45,6 +45,11 @@ is
      with Import, Convention => C, External_Name => "genet_tcp_test",
           Global => null;
 
+   --  GENET DNS A query (UDP, ARP + query + parse reply).
+   function Genet_Dns_Test return Unsigned_64
+     with Import, Convention => C, External_Name => "genet_dns_test",
+          Global => null;
+
    Counter : Word := 0;
    Mac     : Unsigned_64;
    Hex     : constant String := "0123456789abcdef";
@@ -69,17 +74,17 @@ begin
 
    Debug_Put_Line ("Hello from Ada (seL4 AArch64 root task)!");
 
-   --  GENET (Pi 4 Ethernet) TCP client + HTTP GET test.
+   --  GENET (Pi 4 Ethernet) DNS A query test.
    declare
-      R : constant Unsigned_64 := Genet_Tcp_Test;
+      R : constant Unsigned_64 := Genet_Dns_Test;
    begin
       case R is
-         when 0 => Debug_Put_Line ("genet tcp: HTTP OK");
-         when 2 => Debug_Put_Line ("genet tcp: no ARP reply");
-         when 4 => Debug_Put_Line ("genet tcp: MMIO map failed");
-         when 5 => Debug_Put_Line ("genet tcp: DMA alloc failed");
-         when 6 => Debug_Put_Line ("genet tcp: no SYN-ACK/HTTP reply");
-         when others => Debug_Put_Line ("genet tcp: init failed");
+         when 0 => Debug_Put_Line ("genet dns: OK");
+         when 2 => Debug_Put_Line ("genet dns: no ARP reply");
+         when 3 => Debug_Put_Line ("genet dns: no reply");
+         when 4 => Debug_Put_Line ("genet dns: MMIO map failed");
+         when 5 => Debug_Put_Line ("genet dns: DMA alloc failed");
+         when others => Debug_Put_Line ("genet dns: init failed");
       end case;
    end;
 
