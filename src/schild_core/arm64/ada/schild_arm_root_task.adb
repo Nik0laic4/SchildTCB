@@ -55,6 +55,11 @@ is
      with Import, Convention => C, External_Name => "genet_tcp_server_test",
           Global => null;
 
+   --  GENET consolidated stack: one init -> ARP -> DHCP -> TCP/HTTP -> DNS.
+   function Genet_Net_Run return Unsigned_64
+     with Import, Convention => C, External_Name => "genet_net_run",
+          Global => null;
+
    Counter : Word := 0;
    Mac     : Unsigned_64;
    Hex     : constant String := "0123456789abcdef";
@@ -79,16 +84,19 @@ begin
 
    Debug_Put_Line ("Hello from Ada (seL4 AArch64 root task)!");
 
-   --  GENET (Pi 4 Ethernet) TCP server (passive open) test.
+   --  GENET (Pi 4 Ethernet) consolidated network stack test.
    declare
-      R : constant Unsigned_64 := Genet_Tcp_Server_Test;
+      R : constant Unsigned_64 := Genet_Net_Run;
    begin
       case R is
-         when 0 => Debug_Put_Line ("genet tcp-srv: handshake OK");
-         when 4 => Debug_Put_Line ("genet tcp-srv: MMIO map failed");
-         when 5 => Debug_Put_Line ("genet tcp-srv: DMA alloc failed");
-         when 6 => Debug_Put_Line ("genet tcp-srv: no SYN/ACK");
-         when others => Debug_Put_Line ("genet tcp-srv: init failed");
+         when 0 => Debug_Put_Line ("genet net: full stack OK");
+         when 2 => Debug_Put_Line ("genet net: no ARP reply");
+         when 3 => Debug_Put_Line ("genet net: no DHCP offer");
+         when 4 => Debug_Put_Line ("genet net: MMIO map failed");
+         when 5 => Debug_Put_Line ("genet net: DMA alloc failed");
+         when 6 => Debug_Put_Line ("genet net: no SYN-ACK/HTTP reply");
+         when 7 => Debug_Put_Line ("genet net: no DNS reply");
+         when others => Debug_Put_Line ("genet net: init failed");
       end case;
    end;
 

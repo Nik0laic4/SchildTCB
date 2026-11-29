@@ -12,6 +12,16 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.65 (2026-11-29) — GENET consolidated network stack (genet_net_run)
+
+**Validated on real Raspberry Pi 4: one init runs the full sequence — `net: ARP ok` → `DHCP offered IP = 192.168.4.105` → `[body] SchildTCB-body` → `DNS resolved = 8.6.112.1` → `genet net: full stack OK`.**
+
+- **Consolidated stack (`genet_net_run`):** a single `genet_init`, then ARP → DHCP DISCOVER/OFFER → TCP client + HTTP GET (body + ACK) → DNS A query, reusing the builders/parsers from the individual tests.
+- **Fix:** the DNS poll now skips non-DNS frames (the host's un-ACKed TCP FIN after the HTTP GET), instead of exiting on the first frame.
+- **gates:** hardware boot OK, `genet net: full stack OK`.
+
+*Item 1 of consolidation → isolation → reliability.*
+
 ## v0.64 (2026-11-29) — GENET TCP server (passive open)
 
 **Validated on real Raspberry Pi 4: the GENET driver completes a passive TCP open (ARP reply → SYN → SYN-ACK → ACK) — `tcp-srv: ACK received`, `genet tcp-srv: handshake OK` (curl from the host).**
