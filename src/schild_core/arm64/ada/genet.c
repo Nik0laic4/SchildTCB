@@ -17,6 +17,8 @@ u64 alloc_dma_2m(u64 vaddr);
 u64 page_clean(u64 start, u64 end);
 u64 page_invalidate(u64 start, u64 end);
 void schild_set_dma_cap(u64 cap);
+void schild_set_ipc_buf(u64 va);
+void schild_save_genet_caps(void);
 
 /* PHY bring-up mode:
  *   0 = takeover (the working state: do not touch the PHY, use the bootloader's
@@ -169,25 +171,33 @@ static void genet_phy_rgmii_config(void)
 /* Map the GENET (0x7d580000) + carve the DMA frame.  Returns 1 on success. */
 static int genet_mac_setup(const u8 *hwaddr);
 
-int genet_init(const u8 *hwaddr)
+/* Root-side device init: map the MMIO, power up, carve the DMA frame, and
+ * write the DMA physical base into the TX scratch's first word (the child
+ * reads it).  The child does genet_mac_setup in its own VSpace. */
+int genet_init_device(void)
 {
-    u64 va;
-
-    va = schild_map_mmio_4k(0xfd580000ULL, 0x500000ULL);
-    if (va == 0) return -1;
+    u64 va = schild_map_mmio_4k(0xfd580000ULL, 0x500000ULL);
+    if (va == 0) return 0;
     mac = (volatile u8 *)va;
+    schild_save_genet_caps();   /* save the GENET caps before the CLKGEN map */
 
     genet_clock_check();
 
-    /* DMA frame: 512 KiB RX buffers + 2 KiB TX scratch. */
     rx_bufs_pa = alloc_dma_2m(0x800000ULL);
-    if (rx_bufs_pa == 0) return -2;
+    if (rx_bufs_pa == 0) return 0;
     rx_bufs = (u8 *)0x800000ULL;
     tx_buf_pa = rx_bufs_pa + RX_TOTAL_BUFSIZE;
     tx_buf = rx_bufs + RX_TOTAL_BUFSIZE;
     tx_index = 0;
     rx_index = 0;
 
+    *(volatile u64 *)(rx_bufs + RX_TOTAL_BUFSIZE) = rx_bufs_pa;
+    return 1;
+}
+
+int genet_init(const u8 *hwaddr)
+{
+    if (!genet_init_device()) return -2;
     return genet_mac_setup(hwaddr);
 }
 
@@ -1045,12 +1055,13 @@ static inline void genet_signal(u64 dest)
 void genet_child_main(void)
 {
     mac = (volatile u8 *)0x500000;
-    rx_bufs = (u8 *)0x800000;
+    rx_bufs = (u8 *)0x600000;
     rx_bufs_pa = *(volatile u64 *)(rx_bufs + RX_TOTAL_BUFSIZE);
     tx_buf_pa = rx_bufs_pa + RX_TOTAL_BUFSIZE;
     tx_buf = rx_bufs + RX_TOTAL_BUFSIZE;
     tx_index = 0;
     rx_index = 0;
+    schild_set_ipc_buf(0x900000);   /* the child IPC buffer (root-mapped) */
     schild_set_dma_cap(5);
 
     if (genet_mac_setup(pi_mac) < 0)

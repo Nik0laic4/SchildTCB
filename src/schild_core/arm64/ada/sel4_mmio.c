@@ -25,11 +25,22 @@
 
 extern u64 rt_bootinfo;      /* saved by root_start.S */
 extern u64 rt_ipcbuffer;     /* IPC buffer VA, saved from x1 by root_start.S */
+extern int genet_init_device(void);   /* GENET root-side device init */
 
 static u64 ipc_buf;          /* BootInfo.ipcBuffer */
 static u64 next_slot;        /* next free CNode slot for retype targets */
 static u64 dev_page_cap;     /* device MMIO large-page cap (root CNode slot) */
 static u64 dma_page_cap;     /* DMA large-page cap (root CNode slot) */
+static u64 genet_mmio_caps[16];  /* most recent 16 x 4 KiB small-page caps */
+static u64 genet_dev_caps[16];   /* the GENET MMIO caps (saved before CLKGEN map) */
+
+/* Save the most-recently-mapped 16 small-page caps as the GENET device caps
+ * (genet_clock_check maps the CLKGEN afterward, overwriting genet_mmio_caps). */
+void schild_save_genet_caps(void)
+{
+    int i;
+    for (i = 0; i < 16; i++) genet_dev_caps[i] = genet_mmio_caps[i];
+}
 
 /* ---- IPC buffer helpers ---- */
 static inline void set_mr(int n, u64 v)  { ((volatile u64 *)ipc_buf)[1 + n]   = v; }
@@ -107,6 +118,9 @@ u64 page_invalidate(u64 start, u64 end)
 
 /* Set the DMA-frame cap slot (used by the ELF child to re-attach). */
 void schild_set_dma_cap(u64 cap) { dma_page_cap = cap; }
+
+/* Set the IPC buffer VA (used by the ELF child before its first syscall). */
+void schild_set_ipc_buf(u64 va) { ipc_buf = va; }
 
 /* DEFINITIVE DRAM probe: unmap the cached DMA page, remap it Device (attr=0,
  * bypasses cache) and read one u32 at `offset`, then restore the cached map.
@@ -518,6 +532,7 @@ u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
             if (map_page(fslot, vaddr + i * 0x1000) != 0) {
                 next_slot = saved_slot; return 0;
             }
+            genet_mmio_caps[i] = fslot;
         }
         dev_untyped_set_free(best_slot, phys + 16 * 0x1000);
         return vaddr;
@@ -1619,3 +1634,127 @@ u64 schild_net_elf_child_test(void)
     return sel4_wait(ntfn_slot);
 }
 
+
+/* Root-side: bring the GENET up in the root VSpace, hand MMIO + DMA to a child
+ * in its own VSpace, load the child ELF, grant the caps, run the child, wait
+ * for its badge.  Returns the child's badge (42) on success, 0 on failure. */
+u64 genet_elf_child_test(void)
+{
+    const struct elf64_ehdr *eh = (const struct elf64_ehdr *)child_elf_start;
+    u64 vspace_slot, cnode_slot, ntfn_slot, tcb_slot;
+    u64 pt_untyped, seg_untyped;
+    u64 l2_slot, l1_slot, l0_code_slot, l0_ipc_slot, root_l0_slot;
+    u64 ipc_frame_slot;
+    u64 ram;
+    u64 entry;
+    int i;
+
+    ipc_buf = bi_word(rt_bootinfo, BI_IPCBUF);
+
+    if (eh->e_ident[0] != 0x7f || eh->e_ident[1] != 'E' ||
+        eh->e_ident[2] != 'L' || eh->e_ident[3] != 'F' ||
+        eh->e_ident[4] != 2 || eh->e_ident[5] != 1 ||
+        eh->e_type != 2 || eh->e_machine != 183)
+        return 0;
+
+    /* 1. Bring the device up in the ROOT VSpace (MMIO + DMA frame). */
+    if (!genet_init_device()) return 0;
+
+/* 2. Child VSpace. */
+    vspace_slot = vspace_new();
+    if (vspace_slot == 0) return 0;
+
+/* 3. Page tables: L2 + L1 + L0 code + L0 IPC + root L0. */
+    pt_untyped = find_ram_untyped(15);
+    if (pt_untyped == (u64)-1) return 0;
+    mark_untyped_used(pt_untyped);
+    l2_slot      = next_slot++;
+    l1_slot      = next_slot++;
+    l0_code_slot = next_slot++;
+    l0_ipc_slot  = next_slot++;
+    root_l0_slot = next_slot++;
+    if (retype_object(pt_untyped, CAP_ROOT_CNODE, l2_slot, OBJ_PAGE_TABLE, 12) != 0) return 0;
+    if (retype_object(pt_untyped, CAP_ROOT_CNODE, l1_slot, OBJ_PAGE_TABLE, 12) != 0) return 0;
+    if (retype_object(pt_untyped, CAP_ROOT_CNODE, l0_code_slot, OBJ_PAGE_TABLE, 12) != 0) return 0;
+    if (retype_object(pt_untyped, CAP_ROOT_CNODE, l0_ipc_slot, OBJ_PAGE_TABLE, 12) != 0) return 0;
+    if (retype_object(pt_untyped, CAP_ROOT_CNODE, root_l0_slot, OBJ_PAGE_TABLE, 12) != 0) return 0;
+
+    if (map_page_table(l2_slot, vspace_slot, CHILD_ELF_VA) != 0) return 0;
+    if (map_page_table(l1_slot, vspace_slot, CHILD_ELF_VA) != 0) return 0;
+    if (map_page_table(l0_code_slot, vspace_slot, CHILD_ELF_VA) != 0) return 0;
+    if (map_page_table(l0_ipc_slot, vspace_slot, CHILD_IPC_BUF_VA) != 0) return 0;
+    if (map_page_table(root_l0_slot, CAP_ROOT_VSPACE, COPY_VA) != 0) return 0;
+
+/* 4. Hand the GENET MMIO (16 x 4 KiB) + the DMA frame to the child VSpace. */
+    for (i = 0; i < 16; i++) {
+        if (unmap_frame(genet_dev_caps[i]) != 0) { return 0; }
+        if (map_frame(genet_dev_caps[i], vspace_slot, 0x500000 + (u64)i * 0x1000,
+                      RIGHTS_RW, 0 /* device, uncached */) != 0) { return 0; }
+    }
+    if (unmap_frame(dma_page_cap) != 0) { return 0; }
+    if (map_frame(dma_page_cap, vspace_slot, 0x600000, RIGHTS_RW, 0 /* DMA, uncached */) != 0) { return 0; }
+
+/* 5. Load the child ELF segments. */
+    seg_untyped = find_ram_untyped(17);
+    if (seg_untyped == (u64)-1) return 0;
+    mark_untyped_used(seg_untyped);
+    entry = eh->e_entry;
+    for (i = 0; i < eh->e_phnum; i++) {
+        const struct elf64_phdr *ph = (const struct elf64_phdr *)
+            (child_elf_start + eh->e_phoff + (u64)i * eh->e_phentsize);
+        if (ph->p_type != 1) continue;
+        if (!elf_load_segment(vspace_slot, seg_untyped, child_elf_start, ph)) return 0;
+    }
+
+/* 6. Child IPC buffer. */
+    ram = find_ram_untyped(12);
+    if (ram == (u64)-1) return 0;
+    mark_untyped_used(ram);
+    ipc_frame_slot = next_slot++;
+    if (retype_object(ram, CAP_ROOT_CNODE, ipc_frame_slot, OBJ_SMALL_PAGE, 12) != 0) return 0;
+    if (map_frame(ipc_frame_slot, vspace_slot, CHILD_IPC_BUF_VA, RIGHTS_RW, ATTR_CACHEABLE) != 0) return 0;
+
+/* 7. Child CSpace (16-slot CNode). */
+    cnode_slot = next_slot++;
+    ntfn_slot  = next_slot++;
+    tcb_slot   = next_slot++;
+    ram = find_ram_untyped(9);
+    if (ram == (u64)-1) return 0;
+    mark_untyped_used(ram);
+    if (retype_cnode(ram, cnode_slot, NET_CHILD_CNODE_RADIX) != 0) return 0;
+
+    /* Slot 0 = self CNode. */
+    if (sel4_cnode_mint(cnode_slot, 0, NET_CHILD_CNODE_RADIX,
+                        CAP_ROOT_CNODE, cnode_slot, ROOT_CNODE_DEPTH, 3, 0) != 0) return 0;
+    /* Slot 1 = RAM untyped. */
+    ram = find_ram_untyped(12);
+    if (ram == (u64)-1) return 0;
+    mark_untyped_used(ram);
+    if (sel4_cnode_mint(cnode_slot, 1, NET_CHILD_CNODE_RADIX,
+                        CAP_ROOT_CNODE, ram, ROOT_CNODE_DEPTH, 3, 0) != 0) return 0;
+    /* Slot 3 = the child's own VSpace. */
+    if (sel4_cnode_mint(cnode_slot, 3, NET_CHILD_CNODE_RADIX,
+                        CAP_ROOT_CNODE, vspace_slot, ROOT_CNODE_DEPTH, 3, 0) != 0) return 0;
+    /* Slot 4 = result notification (badged 42). */
+    ram = find_ram_untyped(5);
+    if (ram == (u64)-1) return 0;
+    mark_untyped_used(ram);
+    if (retype_notification(ram, ntfn_slot) != 0) return 0;
+    if (sel4_cnode_mint(cnode_slot, 4, NET_CHILD_CNODE_RADIX,
+                        CAP_ROOT_CNODE, ntfn_slot, ROOT_CNODE_DEPTH, 3, CHILD_BADGE) != 0) return 0;
+    /* Slot 5 = the DMA frame cap (for the child's cache maintenance). */
+    if (sel4_cnode_mint(cnode_slot, 5, NET_CHILD_CNODE_RADIX,
+                        CAP_ROOT_CNODE, dma_page_cap, ROOT_CNODE_DEPTH, 3, 0) != 0) return 0;
+
+/* 8. Child TCB: own CSpace + VSpace + IPC buffer, entry = ELF entry. */
+    ram = find_ram_untyped(11);
+    if (ram == (u64)-1) return 0;
+    mark_untyped_used(ram);
+    if (retype_tcb(ram, tcb_slot) != 0) return 0;
+    if (sel4_tcb_configure(tcb_slot, 0, cnode_slot, 0, vspace_slot, 0, CHILD_IPC_BUF_VA, ipc_frame_slot) != 0)
+        return 0;
+    if (sel4_tcb_write_registers(tcb_slot, entry, 0) != 0) return 0;
+
+/* 9. Wait for the child's result and return its badge. */
+    return sel4_wait(ntfn_slot);
+}
