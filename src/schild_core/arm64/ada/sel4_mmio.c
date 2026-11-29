@@ -25,16 +25,7 @@
 
 extern u64 rt_bootinfo;      /* saved by root_start.S */
 extern u64 rt_ipcbuffer;     /* IPC buffer VA, saved from x1 by root_start.S */
-extern void schild_sel4_debug_putchar(char c);
 
-static void put_hex(u64 v)
-{
-    int i;
-    for (i = 60; i >= 0; i -= 4) {
-        u64 d = (v >> i) & 0xf;
-        schild_sel4_debug_putchar((char)(d < 10 ? '0' + d : 'a' + d - 10));
-    }
-}
 static u64 ipc_buf;          /* BootInfo.ipcBuffer */
 static u64 next_slot;        /* next free CNode slot for retype targets */
 static u64 dev_page_cap;     /* device MMIO large-page cap (root CNode slot) */
@@ -89,13 +80,9 @@ static u64 retype_large_page(u64 untyped_cap, u64 target_slot)
 static u64 map_page(u64 page_cap, u64 vaddr)
 {
     u64 info = (40ULL << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap: label=40, extraCaps=1, len=3 */
-    u64 r;
     set_cap(0, 3);                                 /* EC[0] = VSpace */
     /* MR[0]=vaddr, MR[1]=rights(3=ReadWrite), MR[2]=attr(0) */
-    schild_sel4_debug_putchar('a');
-    r = info_label(sel4_call(page_cap, info, vaddr, 3, 0, 0));
-    schild_sel4_debug_putchar('b');
-    return r;
+    return info_label(sel4_call(page_cap, info, vaddr, 3, 0, 0));
 }
 
 /* Map a large/small page as Normal cacheable (attr=3) — for the DMA frame. */
@@ -478,8 +465,6 @@ u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
     saved_slot = next_slot;               /* restore on any failure: a failed map
                                            * must not corrupt the allocator for
                                            * the next (virtio-net) map. */
-    schild_sel4_debug_putchar('I'); put_hex(ipc_buf);
-    schild_sel4_debug_putchar('V'); put_hex(vaddr);
 
     {
         u64 best_slot = (u64)-1;
@@ -497,9 +482,7 @@ u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
                 best_size = size; best_slot = slot; best_paddr = paddr;
             }
         }
-        if (best_slot == (u64)-1) { schild_sel4_debug_putchar('N'); return 0; }
-        schild_sel4_debug_putchar('P'); put_hex(best_paddr);
-        schild_sel4_debug_putchar('B'); put_hex(best_size);
+        if (best_slot == (u64)-1) return 0;
         {
             /* The device untyped may be a large region (e.g. the whole scb at
              * 0xfc000000) with the actual device (GENET @ 0xfd580000) inside it.
@@ -514,14 +497,12 @@ u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
             if (skip > 0x1000) {  /* > 256 MiB from the untyped base: not a real
                                    * peripheral (e.g. a 2 GiB flash covers 0xfd580000
                                    * on qemu-arm-virt but is NOT the GENET). */
-                schild_sel4_debug_putchar('s');
                 next_slot = saved_slot;
                 return 0;
             }
             for (j = 0; j < skip; j++) {
                 u64 uslot = next_slot++;
                 if (retype_object(best_slot, 2 /* root CNode */, uslot, 0 /* UntypedObject */, 16) != 0) {
-                    schild_sel4_debug_putchar('U');
                     next_slot = saved_slot;
                     return 0;
                 }
@@ -530,10 +511,9 @@ u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
         for (i = 0; i < 16; i++) {
             u64 fslot = next_slot++;
             u64 r = retype_object(best_slot, 2 /* root CNode */, fslot, 7 /* SmallPageObject */, 12);
-            if (r != 0) { schild_sel4_debug_putchar('R'); next_slot = saved_slot; return 0; }
-            schild_sel4_debug_putchar((char)('0' + i));
+            if (r != 0) { next_slot = saved_slot; return 0; }
             if (map_page(fslot, vaddr + i * 0x1000) != 0) {
-                schild_sel4_debug_putchar('M'); next_slot = saved_slot; return 0;
+                next_slot = saved_slot; return 0;
             }
         }
         dev_untyped_set_free(best_slot, phys + 16 * 0x1000);
