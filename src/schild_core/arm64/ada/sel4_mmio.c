@@ -1333,6 +1333,17 @@ static u64 elf_load_segment(u64 vspace, u64 seg_untyped, const u8 *img,
         for (; i < 0x1000; i++)
             ((volatile u8 *)COPY_VA)[i] = 0;
 
+        /* Flush the freshly written frame from the D-cache to the point of
+         * coherency and invalidate the I-cache line at the final VA, so the
+         * child's instruction fetch sees the new code (unmapPage only cleans
+         * the page-table entry + TLB, not the frame's data cache). */
+        for (i = 0; i < 0x1000; i += 64) {
+            __asm__ volatile("dc civac, %0" : : "r"(COPY_VA + i) : "memory");
+            __asm__ volatile("ic ivau, %0" : : "r"(va + i) : "memory");
+        }
+        __asm__ volatile("dsb ish" : : : "memory");
+        __asm__ volatile("isb" : : : "memory");
+
         if (unmap_frame(frame_slot) != 0) return 0;
         if (map_frame(frame_slot, vspace, va, rights, attr) != 0) return 0;
     }
