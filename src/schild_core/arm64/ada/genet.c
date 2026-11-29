@@ -16,6 +16,7 @@ u64 schild_map_mmio_4k(u64 phys, u64 vaddr);
 u64 alloc_dma_2m(u64 vaddr);
 u64 page_clean(u64 start, u64 end);
 u64 page_invalidate(u64 start, u64 end);
+void schild_set_dma_cap(u64 cap);
 
 /* PHY bring-up mode:
  *   0 = takeover (the working state: do not touch the PHY, use the bootloader's
@@ -1025,4 +1026,38 @@ int genet_net_run_attached(void)
     put_str("\n");
 
     return 0;
+}
+
+/* ---- ELF-child entry (own VSpace) ---- */
+
+static inline void genet_signal(u64 dest)
+{
+    register u64 x0 asm("x0") = dest;
+    register u64 x1 asm("x1") = 0;
+    register u64 x7 asm("x7") = -3;   /* seL4_SysSend */
+    __asm__ volatile("svc #0" : "+r"(x0), "+r"(x1) : "r"(x7) : "memory");
+}
+
+/* Child-side entry: the root mapped the GENET MMIO (0xfd580000 -> 0x500000),
+ * the 2 MiB DMA frame (-> 0x800000), wrote the DMA physical base into the first
+ * word of the TX scratch, and granted the DMA-frame cap to the child CNode
+ * slot 5.  Re-attach, run the MAC setup + the stack, signal the result. */
+void genet_child_main(void)
+{
+    mac = (volatile u8 *)0x500000;
+    rx_bufs = (u8 *)0x800000;
+    rx_bufs_pa = *(volatile u64 *)(rx_bufs + RX_TOTAL_BUFSIZE);
+    tx_buf_pa = rx_bufs_pa + RX_TOTAL_BUFSIZE;
+    tx_buf = rx_bufs + RX_TOTAL_BUFSIZE;
+    tx_index = 0;
+    rx_index = 0;
+    schild_set_dma_cap(5);
+
+    if (genet_mac_setup(pi_mac) < 0)
+        genet_signal(4);
+    else
+        genet_net_run_attached();
+
+    genet_signal(4);
+    for (;;) { }
 }

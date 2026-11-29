@@ -105,6 +105,9 @@ u64 page_invalidate(u64 start, u64 end)
     return info_label(sel4_call(dma_page_cap, info, start, end, 0, 0));
 }
 
+/* Set the DMA-frame cap slot (used by the ELF child to re-attach). */
+void schild_set_dma_cap(u64 cap) { dma_page_cap = cap; }
+
 /* DEFINITIVE DRAM probe: unmap the cached DMA page, remap it Device (attr=0,
  * bypasses cache) and read one u32 at `offset`, then restore the cached map.
  * Returns the u32 read straight from physical RAM. */

@@ -71,10 +71,14 @@ rm -rf obj obj_child && mkdir -p obj obj_child
 "$GCC" -c -ffreestanding -nostdlib -nostdinc -fno-builtin \
     -fno-pie -fno-pic -fno-stack-protector -O2 \
     -ffunction-sections -fdata-sections \
+    -o obj_child/genet.o genet.c
+"$GCC" -c -ffreestanding -nostdlib -nostdinc -fno-builtin \
+    -fno-pie -fno-pic -fno-stack-protector -O2 \
+    -ffunction-sections -fdata-sections \
     -o obj_child/sel4_stubs.o sel4_stubs.c
 "$GCC" -c -fno-pie -fno-pic -o obj_child/child_start.o child_start.S
 "$LD" --gc-sections -T child_linker.ld -o obj_child/child.elf \
-    obj_child/child_start.o obj_child/sel4_mmio.o obj_child/net_test.o obj_child/sel4_stubs.o
+    obj_child/child_start.o obj_child/sel4_mmio.o obj_child/net_test.o obj_child/genet.o obj_child/sel4_stubs.o
 
 echo "[root] child.elf: $(wc -c < obj_child/child.elf) bytes"
 LC_ALL=C "$READELF" -h obj_child/child.elf | grep -E 'Type:|Machine:|Entry point'

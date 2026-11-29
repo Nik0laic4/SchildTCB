@@ -1,4 +1,4 @@
-/* Copyright (C) 2026 Alexander Irganov
+/* Copyright (C) 2026 Aleksandr Irganov
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * Schild TCB -- child-process entry point (separate VSpace).
@@ -13,7 +13,7 @@
 _child_start:
     adrp x0, child_stack_top
     add  sp, x0, :lo12:child_stack_top
-    bl   schild_net_elf_child_main
+    bl   genet_child_main
 1:  wfe
     b    1b
 
