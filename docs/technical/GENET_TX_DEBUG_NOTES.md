@@ -1,10 +1,12 @@
-# Schild TCB — GENET TX: журнал отладки (находки и грабли)
+# Schild TCB — GENET TX/RX: журнал отладки (находки и грабли)
 
-**Дата:** 2026-11-28 · **Статус:** «центральный парадокс» (DMA читает мусор, `uc=1`) **РЕШЁН**:
-DMA читал чужой (U-Boot-овский) TX-дескриптор — лечится сбросом `TDMA/RDMA PROD/CONS` в 0.
-Осталось: кадр не выходит на провод (нет ARP-ответа) — отдельная RGMII/clock-проблема.
-**Связь:** `GENET_DRIVER_DESIGN.md`, `ARM64_VIRTIO_NET.md`, `REQUIREMENTS_ARM64_NET.md`.
-**Код:** `src/schild_core/arm64/ada/genet.{c,h}`, `sel4_mmio.c` (незакоммичено).
+**Дата:** 2026-11-28 · **Статус:** **РЕШЕНО полностью** — `genet: ARP+ICMP OK` end-to-end.
+Три корня: (1) DMA читал чужой U-Boot-дескриптор → сброс `TDMA/RDMA PROD/CONS` в 0;
+(2) PHY-reset/autoneg ломал RGMII-RX → takeover (не трогать PHY, брать линк U-Boot);
+(3) нулевые IP/ICMP-суммы → RFC 1071. Детали — §5 (TX) и §5a (RX).
+**Связь:** `GENET_DRIVER_DESIGN.md`, `ARM64_VIRTIO_NET.md`, `REQUIREMENTS_ARM64_NET.md`,
+`../methodology/gotchas.md`, `../methodology/textbook_*.md` (Глава 16).
+**Код:** `src/schild_core/arm64/ada/genet.{c,h}`, `sel4_mmio.c`.
 
 > Рабочий журнал отладки реального железа (Pi 4 / BCM2711 / GENETv5 под seL4 AArch64 non-SMP).
 > Фиксирует, что подтверждено, что исключено, и какие грабли уже наступались.
@@ -23,8 +25,10 @@ DMA читал чужой (U-Boot-овский) TX-дескриптор — ле
 | DMA включён (`DMA_STATUS` бит0=0, `CTRL=0x20001`, `RING_CFG=0x10000`) | ✅ |
 | TX-DMA потребляет дескриптор | ✅ `TDMA_CONS` уходит за `PROD`, `pkts=1` |
 | **dst классифицируется верно** | ✅ после фикса `CONS/PROD=0` (`bcast=1`/`mca=1`) |
-| **кадр выходит на провод** | ❌ пусто (нет ARP-ответа) |
+| **кадр выходит на провод** | ✅ (tcpdump: `88:a2:9e:d0:99:79 > ff:ff:ff:ff:ff:ff ARP`) |
 | **внутренний loopback** | ✅ после фикса (`l1`, `g` = корректный dst) |
+| **RX из провода** | ✅ после takeover без PHY-reset (`ucast=1`, §5a) |
+| **ARP+ICMP end-to-end** | ✅ `genet: ARP+ICMP OK` |
 
 ---
 

@@ -37,6 +37,23 @@
     публичном типе → синхронно обновить `private/root_task/*.adb`, иначе
     `verify_private.sh` падает `no selector`.
 
+## GENET (Pi 4 Ethernet, BCM2711)
+
+11. **`TBUF_CTRL` — смещение `0x900`, НЕ `0x600`.** TBUF-блок внутри RBUF:
+    `GENET_RBUF_OFF(0x300) + tbuf_offset(0x600) = 0x900`. Запись по `0x600`
+    бьёт в чужой регистр (артефакт «TBUF_64B_EN → pkts=0»).
+12. **`RBUF_64B_EN` сдвигает кадр на `+66`.** Он включает 64-байтовый RSB
+    (Receive Status Block), кадр переезжает на `+66`, а не `+2`. Не ставить без
+    смены `RX_BUF_OFFSET`.
+13. **PHY-reset / autoneg-restart ломает RGMII-RX.** Любая переинициализация
+    PHY (BMCR soft-reset, `ANRESTART`, RGMII-shadow) гасит RXC-выход. Фикс —
+    takeover: не трогать PHY, брать линк, поднятый U-Boot.
+14. **ICMP/IP контрольные суммы обязательны.** Ядро Linux дропает echo-request
+    с суммой 0 — считать по RFC 1071.
+15. **`TDMA/RDMA PROD/CONS` сбрасывать в 0**, не выравнивать `PROD=CONS` + `&0xff`
+    (иначе DMA читает чужой U-Boot-дескриптор — «центральный парадокс», см.
+    [`cases.md`](cases.md)).
+
 ## Прочее
 
 - **Stateful FS.** Next_Free_LBA, Strict_Read_Only — глобалы: boot 1 PASS ≠

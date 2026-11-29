@@ -6,10 +6,10 @@
 
 | | |
 |---|---|
-| **Source of moments** | docs/technical/CHANGELOG.md (v0.8.0-pre → v0.56) |
+| **Source of moments** | docs/technical/CHANGELOG.md (v0.8.0-pre → v0.59) |
 | **Material untangled from repository files** | commit `8d67ecc` (2026-11-20) |
 | **Chapter format** | moment → code → why it happened → lesson for the community |
-| **Prepared by** | Alexander Irganov (project author) |
+| **Prepared by** | Aleksandr Irganov (project author) |
 | **Stack** | Ada/SPARK + seL4 + QEMU + real laptops |
 | **Date** | November 21, 2026 |
 | **Concept DOI (all versions)** | [10.5281/zenodo.24446686](https://doi.org/10.5281/zenodo.24446686) |
@@ -35,6 +35,7 @@
 - [Chapter 13. Two build lists: the mechanical-drift class](#chapter-13-two-build-lists-the-mechanical-drift-class)
 - [Chapter 14. Patches on a verified kernel: reviewed ≠ re-proven](#chapter-14-patches-on-a-verified-kernel-reviewed--re-proven)
 - [Chapter 15. The dead gate: verifying the verifier](#chapter-15-the-dead-gate-verifying-the-verifier)
+- [Chapter 16. The hardware remembers: a stale descriptor and the PHY that already worked](#chapter-16-the-hardware-remembers-a-stale-descriptor-and-the-phy-that-already-worked)
 - [Appendix A. The verified basis of this collection: where every number comes from](#appendix-a-the-verified-basis-of-this-collection-where-every-number-comes-from)
 - [Appendix B. How to reproduce what you read](#appendix-b-how-to-reproduce-what-you-read)
 
@@ -471,6 +472,32 @@ fi
 ```
 
 > **Lesson.** Verify the verifier. A gate is an artifact like any code, and its logic must be audited: "green gate" ≠ "gate works". A broken gate is worse than none, because it creates a false sense of checking. Give "audit the scripts" its own line — an external reader of the scripts sees what a run does not.
+
+---
+
+## Chapter 16. The hardware remembers: a stale descriptor and the PHY that already worked
+
+The changelog moment is dated November 28 (v0.59): the Broadcom GENET Ethernet controller on a Raspberry Pi 4, driven from the seL4 root task, completed ARP+ICMP end-to-end — after two failures that share one root: **the bootloader leaves the hardware in a working state, and a driver that re-initializes it wrongly breaks it.**
+
+The first failure looked impossible. Every frame handed to the DMA engine was classified by the MAC as *unicast* (`uc=1`) — even when the destination was broadcast, even when the buffer was mapped Device (uncached), even when the descriptor address was shifted by six bytes. A "2 MiB fill + MIB" bisection — fill the whole DMA frame with a known pattern, watch which MIB counter flips — narrowed the read to a single word of the *U-Boot image still resident in RAM*. The DMA was not reading the driver's descriptor at all: the driver wrote its descriptor into slot `CONS & 0xff = 80`, while the DMA read slot ~0 — the descriptor U-Boot left behind, pointing at its own BOOTP transmit buffer. The cure is the Linux idiom `bcmgenet_init_tx_ring`: reset `TDMA/RDMA PROD/CONS` to 0 and count from there.
+
+The second failure was RX silence. U-Boot's TFTP had received the 474,960-byte image over the same wire, so the hardware demonstrably worked — yet the port received nothing, and the register dump "matched U-Boot". The dump was a red herring: it was taken from a *stopped* U-Boot. The real difference was dynamic — the port reset the PHY (`BMCR` soft-reset) and restarted autonegotiation, and every autoneg restart, with or without the RGMII shadow writes, killed the PHY's RXC receive clock. The cure is a *takeover*: do not touch the PHY at all; read the link status and use the link the bootloader already brought up.
+
+> `src/schild_core/arm64/ada/genet.c`, `genet_init` (ring reset + PHY takeover)
+
+```c
+/* reset the DMA rings to slot 0 (Linux bcmgenet_init_tx_ring) */
+wr(TDMA_PROD_INDEX, 0); wr(TDMA_CONS_INDEX, 0); tx_index = 0;
+wr(RDMA_PROD_INDEX, 0); wr(RDMA_CONS_INDEX, 0); rx_c_index = rx_index = 0;
+/* …later: do NOT reset the PHY — the bootloader's TFTP already brought the link up */
+if (!(mdio_read(1, 0x01 /* BMSR */) & 0x0004 /* LSTATUS */)) return -3;
+```
+
+Why the community should read this chapter: it is the embedded twin of the "proved ≠ works" class. Both failures live in the *environment outside the model* — the bootloader's leftover state — and neither proof nor a register diff catches them: the dump looked identical, but the *dynamic* state (the PHY's receive clock, the DMA's leftover ring) did not. Two habits earned this chapter: **the "fill + MIB" bisection**, which turns "the DMA reads garbage" into "the DMA reads word N of a stale image", and **the takeover experiment**, which answers "what does my re-initialization break" by simply not re-initializing.
+
+A bonus from the same release — a third, smallest failure: the laptop silently dropped the ICMP echo request because the IP and ICMP checksums were zero. A kernel on the other end of the wire is as unforgiving as the hardware — "host tolerates zero checksum" was wishful thinking. Compute both checksums (RFC 1071).
+
+> **Lesson.** The bootloader leaves the hardware working, and your driver inherits that state. Reset what you *own* (the DMA ring indices), but do not tear down what the bootloader already brought up (the PHY link) — and when hardware "reads garbage", bisect with a fill pattern before re-reading the datasheet.
 
 ---
 
