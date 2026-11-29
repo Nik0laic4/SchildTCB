@@ -1072,3 +1072,15 @@ void genet_child_main(void)
     genet_signal(4);
     for (;;) { }
 }
+
+/* Child dispatcher: the root writes the mode flag into the IPC buffer's first
+ * word before the TCB launch (1 = GENET/Pi 4, 0 = virtio-net/QEMU). */
+void schild_net_elf_child_main(void);
+
+void child_dispatch(void)
+{
+    if (*(volatile u64 *)0x900000 == 1)
+        genet_child_main();
+    else
+        schild_net_elf_child_main();
+}

@@ -13,7 +13,7 @@
 _child_start:
     adrp x0, child_stack_top
     add  sp, x0, :lo12:child_stack_top
-    bl   genet_child_main
+    bl   child_dispatch
 1:  wfe
     b    1b
 

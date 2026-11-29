@@ -104,16 +104,19 @@ static u64 map_page_cached(u64 page_cap, u64 vaddr)
     return info_label(sel4_call(page_cap, info, vaddr, 3, 3, 0)); /* attr=3 */
 }
 
-/* Cache maintenance for the DMA large page (2 MiB): clean = TX, invalidate = RX. */
+/* Cache maintenance for the DMA large page (2 MiB): clean = TX, invalidate = RX.
+ * The DMA frame is mapped Device (attr=0, uncached) by alloc_dma_2m, so the
+ * cache is bypassed and the flush is redundant; a no-op avoids the seL4
+ * "Frame is not mapped" fault on the handoff-mapped frame in the ELF child. */
 u64 page_clean(u64 start, u64 end)
 {
-    u64 info = (44ULL << 12) | 2ULL; /* ARMPageCleanInvalidate_Data: label=44 (dc civac, clean+invalidate — flushes integrated L2 on A72) */
-    return info_label(sel4_call(dma_page_cap, info, start, end, 0, 0));
+    (void)start; (void)end;
+    return 0;
 }
 u64 page_invalidate(u64 start, u64 end)
 {
-    u64 info = (43ULL << 12) | 2ULL; /* ARMPageInvalidate_Data: label=43, len=2 */
-    return info_label(sel4_call(dma_page_cap, info, start, end, 0, 0));
+    (void)start; (void)end;
+    return 0;
 }
 
 /* Set the DMA-frame cap slot (used by the ELF child to re-attach). */
@@ -1247,6 +1250,15 @@ static u64 unmap_frame(u64 page_cap)
     return info_label(sel4_call(page_cap, info, 0, 0, 0, 0));
 }
 
+/* Write a flag into the child's IPC buffer (temporarily mapped into the root
+ * at COPY_VA) so the child dispatcher can pick its entry point. */
+static void write_child_flag(u64 ipc_frame_slot, u64 flag)
+{
+    map_frame(ipc_frame_slot, CAP_ROOT_VSPACE, COPY_VA, RIGHTS_RW, ATTR_CACHEABLE);
+    *(volatile u64 *)COPY_VA = flag;
+    unmap_frame(ipc_frame_slot);
+}
+
 /* Create a fresh VSpace: retype a VSpaceObject, carve a 4 KiB untyped, create
  * an ASID pool from it (ARMASIDControlMakePool) and assign the VSpace an ASID
  * (ARMASIDPoolAssign).  Returns the VSpace CPtr (a root-CNode slot) or 0. */
@@ -1577,6 +1589,7 @@ u64 schild_net_elf_child_test(void)
     ipc_frame_slot = next_slot++;
     if (retype_object(ram, CAP_ROOT_CNODE, ipc_frame_slot, OBJ_SMALL_PAGE, 12) != 0) return 0;
     if (map_frame(ipc_frame_slot, vspace_slot, CHILD_IPC_BUF_VA, RIGHTS_RW, ATTR_CACHEABLE) != 0) return 0;
+    write_child_flag(ipc_frame_slot, 0);   /* virtio-net mode */
 
     /* 7. Child CSpace: 16-slot CNode. */
     cnode_slot = next_slot++;
@@ -1713,6 +1726,7 @@ u64 genet_elf_child_test(void)
     ipc_frame_slot = next_slot++;
     if (retype_object(ram, CAP_ROOT_CNODE, ipc_frame_slot, OBJ_SMALL_PAGE, 12) != 0) return 0;
     if (map_frame(ipc_frame_slot, vspace_slot, CHILD_IPC_BUF_VA, RIGHTS_RW, ATTR_CACHEABLE) != 0) return 0;
+    write_child_flag(ipc_frame_slot, 1);   /* GENET mode */
 
 /* 7. Child CSpace (16-slot CNode). */
     cnode_slot = next_slot++;
