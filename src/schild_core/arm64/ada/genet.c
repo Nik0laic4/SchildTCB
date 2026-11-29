@@ -166,9 +166,10 @@ static void genet_phy_rgmii_config(void)
 }
 
 /* Map the GENET (0x7d580000) + carve the DMA frame.  Returns 1 on success. */
+static int genet_mac_setup(const u8 *hwaddr);
+
 int genet_init(const u8 *hwaddr)
 {
-    u32 lo, hi, i, dma_ctrl;
     u64 va;
 
     va = schild_map_mmio_4k(0xfd580000ULL, 0x500000ULL);
@@ -185,6 +186,15 @@ int genet_init(const u8 *hwaddr)
     tx_buf = rx_bufs + RX_TOTAL_BUFSIZE;
     tx_index = 0;
     rx_index = 0;
+
+    return genet_mac_setup(hwaddr);
+}
+
+/* MAC-side setup (RBUF flush, UMAC reset, rings, PHY link, RGMII, TX/RX) —
+ * runs in whichever VSpace owns `mac`/`rx_bufs` (the root maps them). */
+static int genet_mac_setup(const u8 *hwaddr)
+{
+    u32 lo, hi, i, dma_ctrl;
 
     /* RBUF flush toggle (U-Boot bcmgenet_umac_reset). */
     wr(SYS_RBUF_FLUSH_CTRL, rd(SYS_RBUF_FLUSH_CTRL) | 2);
@@ -914,7 +924,17 @@ int genet_tcp_server_test(void)
 
 /* ---- Consolidated network stack: one init, then the full sequence ---- */
 
+int genet_net_run_attached(void);
+
 int genet_net_run(void)
+{
+    int r = genet_init(pi_mac);
+    if (r < 0) return (r == -1) ? 4 : 5;
+    return genet_net_run_attached();
+}
+
+/* The protocol sequence (ARP -> DHCP -> TCP/HTTP -> DNS), after the init. */
+int genet_net_run_attached(void)
 {
     static const u8 pi_ip[4]   = { 192, 168, 4, 2 };   /* our static IP (pre-DHCP) */
     static const u8 host_ip[4] = { 192, 168, 4, 1 };   /* gateway + DHCP/DNS/HTTP host */
@@ -923,11 +943,6 @@ int genet_net_run(void)
     u8 gw_mac[6], offered_ip[4], resolved_ip[4];
     u8 pkt[2048];
     int i, n;
-
-    {
-        int r = genet_init(pi_mac);
-        if (r < 0) return (r == -1) ? 4 : 5;
-    }
 
     /* --- ARP: resolve the gateway MAC --- */
     build_arp_genet(pkt, pi_mac, pi_ip, host_ip);
