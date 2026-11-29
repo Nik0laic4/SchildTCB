@@ -1588,8 +1588,8 @@ u64 schild_net_elf_child_test(void)
     mark_untyped_used(ram);
     ipc_frame_slot = next_slot++;
     if (retype_object(ram, CAP_ROOT_CNODE, ipc_frame_slot, OBJ_SMALL_PAGE, 12) != 0) return 0;
+    write_child_flag(ipc_frame_slot, 0);   /* virtio-net mode (before the child map) */
     if (map_frame(ipc_frame_slot, vspace_slot, CHILD_IPC_BUF_VA, RIGHTS_RW, ATTR_CACHEABLE) != 0) return 0;
-    write_child_flag(ipc_frame_slot, 0);   /* virtio-net mode */
 
     /* 7. Child CSpace: 16-slot CNode. */
     cnode_slot = next_slot++;
@@ -1725,8 +1725,8 @@ u64 genet_elf_child_test(void)
     mark_untyped_used(ram);
     ipc_frame_slot = next_slot++;
     if (retype_object(ram, CAP_ROOT_CNODE, ipc_frame_slot, OBJ_SMALL_PAGE, 12) != 0) return 0;
+    write_child_flag(ipc_frame_slot, 1);   /* GENET mode (before the child map) */
     if (map_frame(ipc_frame_slot, vspace_slot, CHILD_IPC_BUF_VA, RIGHTS_RW, ATTR_CACHEABLE) != 0) return 0;
-    write_child_flag(ipc_frame_slot, 1);   /* GENET mode */
 
 /* 7. Child CSpace (16-slot CNode). */
     cnode_slot = next_slot++;
