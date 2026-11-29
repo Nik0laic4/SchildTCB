@@ -5,19 +5,12 @@
 > Policy: this changelog records **verified results only**. Items marked
 > *pending* or *target* have not yet been validated. Formal-verification
 > coverage is stated per-module, never as an aggregate percentage.
-
-## v0.59 (2026-11-28) — GENET (Pi 4) Ethernet end-to-end
-
-**Validated on real Raspberry Pi 4 (BCM2711): the Broadcom GENETv5 driver completes ARP + ICMP echo end-to-end (`genet: ARP+ICMP OK`) — TX reaches the wire, unicast RX comes back from the wire, ICMP echo/reply round-trips (tcpdump-verified).**
-
-- **Driver (`genet.{c,h}`, `sel4_mmio.c`):** GENETv5 init (MMIO `0xfd580000`, 256-descriptor DMA rings, UMAC, PHY BCM54210 over MDIO), TX/RX, ARP who-has + ICMP echo test; MMIO/DMA page helpers (`map_mmio_4k`, `alloc_dma_2m`, `page_clean`/`page_invalidate`).
-- **TX root cause (`uc=1`):** the DMA read a stale U-Boot descriptor — the driver indexed `CONS & 0xff` (slot 80) while the DMA used slot 0. Fix: reset `TDMA/RDMA PROD/CONS` to 0 (Linux `bcmgenet_init_tx_ring`).
-- **RX root cause:** any PHY re-init (autoneg restart `ANRESTART`, with or without `BMCR soft-reset` or RGMII shadow writes) kills the PHY RXC output. Fix: take over the link U-Boot's BOOTP/TFTP already brought up (no PHY reset). `CMD_PROMISC` was confirmed unnecessary.
-- **ICMP root cause:** zero IP/ICMP checksums were silently dropped by the peer → RFC 1071 checksum computation.
-- **Kernel patches:** DTB device `ethernet@7d580000` (`seL4-genet-device.patch`) + serial log-ringbuffer capture (`seL4-log-ringbuffer.patch`).
-- **gates:** hardware boot OK, `genet: ARP+ICMP OK` (tcpdump shows the ARP request/reply and ICMP echo/reply on the wire).
-
-*Residual (not blocking):* the driver relies on U-Boot's already-up PHY link; bringing the PHY up "from scratch" without killing RXC is follow-up (see `GENET_TX_DEBUG_NOTES.md`).
+>
+> Versioning: entries are listed **newest-first**. `v1.0.0-pre` (Aug–Nov 1)
+> was the original x86_64/T580 line; the project then re-based to a fresh
+> `v0.x` milestone series (`v0.8`→`v0.9`→`v1.0.0-pre`→`v0.23`→…→`v0.64`).
+> The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
+> milestone track, not a regression from `v1.0.0-pre`.
 
 ## v0.64 (2026-11-29) — GENET TCP server (passive open)
 
@@ -61,6 +54,19 @@
 - **gates:** hardware boot OK, `genet: ARP+ICMP OK` from-scratch (no U-Boot link).
 
 *Note:* `GENET_PHY_REINIT=0` (takeover) remains the default; `=1` is the from-scratch path with the `RMT_LOOP` fix.
+
+## v0.59 (2026-11-28) — GENET (Pi 4) Ethernet end-to-end
+
+**Validated on real Raspberry Pi 4 (BCM2711): the Broadcom GENETv5 driver completes ARP + ICMP echo end-to-end (`genet: ARP+ICMP OK`) — TX reaches the wire, unicast RX comes back from the wire, ICMP echo/reply round-trips (tcpdump-verified).**
+
+- **Driver (`genet.{c,h}`, `sel4_mmio.c`):** GENETv5 init (MMIO `0xfd580000`, 256-descriptor DMA rings, UMAC, PHY BCM54210 over MDIO), TX/RX, ARP who-has + ICMP echo test; MMIO/DMA page helpers (`map_mmio_4k`, `alloc_dma_2m`, `page_clean`/`page_invalidate`).
+- **TX root cause (`uc=1`):** the DMA read a stale U-Boot descriptor — the driver indexed `CONS & 0xff` (slot 80) while the DMA used slot 0. Fix: reset `TDMA/RDMA PROD/CONS` to 0 (Linux `bcmgenet_init_tx_ring`).
+- **RX root cause:** any PHY re-init (autoneg restart `ANRESTART`, with or without `BMCR soft-reset` or RGMII shadow writes) kills the PHY RXC output. Fix: take over the link U-Boot's BOOTP/TFTP already brought up (no PHY reset). `CMD_PROMISC` was confirmed unnecessary.
+- **ICMP root cause:** zero IP/ICMP checksums were silently dropped by the peer → RFC 1071 checksum computation.
+- **Kernel patches:** DTB device `ethernet@7d580000` (`seL4-genet-device.patch`) + serial log-ringbuffer capture (`seL4-log-ringbuffer.patch`).
+- **gates:** hardware boot OK, `genet: ARP+ICMP OK` (tcpdump shows the ARP request/reply and ICMP echo/reply on the wire).
+
+*Residual (not blocking):* the driver relies on U-Boot's already-up PHY link; bringing the PHY up "from scratch" without killing RXC is follow-up (see `GENET_TX_DEBUG_NOTES.md`).
 
 ## v0.58 (2026-11-21) — W10 crypto no-OOB + metrics triage
 
@@ -1431,24 +1437,27 @@ passes all 18 markers. **IOMMU stays experimental/flaky; not a PASS.**
 
 ---
 
-### Verification snapshot (current)
+### Verification snapshot (current, v0.64)
 
 | Check | Result |
 |---|---|
-| Standalone build | 177 objects, 0 errors (Ada compiled with `-gnato -gnatVa` runtime checks) |
-| SPARK L4 | Core MLS Policy + system contracts verified via verify.gpr; HW primitives `SPARK_Mode => Off` |
-| MLS policy (gnatprove) | 11/11 subprograms, 0 unproved |
+| Bare-metal build | 0 errors (`./build.sh`) |
+| seL4 build (ARM64) | 0 errors (`build_root.sh` + `ninja`) |
+| SPARK L4 (kernel) | 189 swept / 179 in-proof / **133 proved** / 44 skipped / 2 no-output / 10 scaffold (0 unproved) |
+| Root-task daemons SPARK | `verify.sh` / `verify_private.sh` 0 unproved |
+| run_tests | 25/25 |
 | HMAC-SHA256 KAT | 9/9 (RFC 4231 + NIST), CI |
 | AES-128 KAT | 2/2 (FIPS-197), CI |
-| ACPI KAT | 4/4 (RSDP/XSDT/DMAR), CI |
-| MLS self-tests | 8/8 |
-| seL4 IPC (Root Task → MLS → NetServer) | 0 faults |
-| QEMU boot | `==== Root Task ready ====` (seL4) / `[NET] Stack ready` (standalone) |
+| GENET (Pi 4, hardware) | ARP + ICMP + DHCP + TCP client/HTTP + DNS + TCP server end-to-end |
+| I219-V (T580, hardware) | HTTP over MSI-driven RX in the Ring-3 NetServer |
+| QEMU | seL4 24/24 markers + virtio-net E2E in an ELF child |
 
 ### Remaining (not yet validated)
 
-- e1000e IRQ-driven RX / tap backend (polling confirmed on QEMU + real I219-V).
-- e1000e 82574 validation (I219-V init + link + TCP handshake confirmed on T580;
-  HTTP response fixed, pending hardware re-verification).
-- IOMMU / PCI-scan + MSI detection (P1).
+- GENET: consolidate the six protocol tests into one stack (`genet_net_run`) and
+  validate on Pi 4 — in progress.
+- GENET: isolate the driver + stack in an ELF child with its own VSpace
+  (`ARM64-HLR-4/5`) — planned.
+- GENET: fold link-down recovery (from-scratch + `RMT_LOOP`) into the runtime.
+- IOMMU (VT-d) — experimental/flaky (upstream sporadic SC race).
 - Throughput benchmarking of the shared-DMA path.
