@@ -499,6 +499,8 @@ A bonus from the same release — a third, smallest failure: the laptop silently
 
 > **Lesson.** The bootloader leaves the hardware working, and your driver inherits that state. Reset what you *own* (the DMA ring indices), but do not tear down what the bootloader already brought up (the PHY link) — and when hardware "reads garbage", bisect with a fill pattern before re-reading the datasheet.
 
+**Postscript (v0.60, 2026-11-29):** the residual — bringing the PHY up "from scratch" — is now closed. After twenty failed variants of the bring-up sequence (register dumps, PHY shadow registers, the full U-Boot `probe → eth_start` structure, expansion registers), the fix was a single **remote-loopback pulse** on the UMAC after the link came up: `UMAC_CMD |= CMD_RMT_LOOP_EN` for 100 ms, then clear. The autoneg alone brought the link up (`L=1`) but the PHY's receive clock never reached the MAC; the pulse re-synchronizes the UMAC receive path with the PHY RXC. The moral is the same, sharpened: when a register dump and a write sequence match the working path bit-for-bit but the behavior still differs, the missing piece is a *dynamic resynchronization step*, not a register.
+
 ---
 
 ## Appendix A. The verified basis of this collection: where every number comes from

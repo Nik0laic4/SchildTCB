@@ -19,6 +19,17 @@
 
 *Residual (not blocking):* the driver relies on U-Boot's already-up PHY link; bringing the PHY up "from scratch" without killing RXC is follow-up (see `GENET_TX_DEBUG_NOTES.md`).
 
+## v0.60 (2026-11-29) — GENET PHY from-scratch bring-up (RMT_LOOP fix)
+
+**Validated on real Raspberry Pi 4: the GENET driver now brings the PHY up "from scratch" (no U-Boot link) — `genet: ARP+ICMP OK` after a remote-loopback pulse.**
+
+- **Root cause:** the autoneg brought the link up (`L=1`) but the PHY receive clock (RXC) never reached the UMAC — the receive path stayed dead (`RX-MIB u=0`, only internal loopback). The PHY registers matched the working U-Boot path bit-for-bit; the difference was UMAC/RXC re-sync after link-up.
+- **Fix:** after the autoneg, pulse the UMAC remote loopback — `UMAC_CMD |= CMD_RMT_LOOP_EN` (bit 25) for 100 ms, then clear — to re-synchronize the UMAC RX with the PHY RXC.
+- **Isolation (hardware):** force-master (`CTRL1000 0x09` bits 12/11) alone still failed; the `RMT_LOOP` pulse alone succeeds.
+- **gates:** hardware boot OK, `genet: ARP+ICMP OK` from-scratch (no U-Boot link).
+
+*Note:* `GENET_PHY_REINIT=0` (takeover) remains the default; `=1` is the from-scratch path with the `RMT_LOOP` fix.
+
 ## v0.58 (2026-11-21) — W10 crypto no-OOB + metrics triage
 
 **Validated: two crypto bodies proved no-OOB (`aes_soft_core` On, `schild_sha256_compress` extracted On) + classifier/scaffold metrics triage — `run_tests 25/25`, `verify.sh`/`verify_private.sh` 0, KAT AES 2/2 + HMAC 9/9.**
