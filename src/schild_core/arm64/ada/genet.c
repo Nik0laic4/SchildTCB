@@ -35,6 +35,9 @@ static int tx_index;
 static int rx_index;
 static u32 rx_c_index;
 
+/* Real Raspberry Pi 4 MAC (the RX filter must match it). */
+static const u8 pi_mac[6] = { 0x88, 0xa2, 0x9e, 0xd0, 0x99, 0x79 };
+
 static inline u32 rd(u32 off) { return ((volatile u32 *)mac)[off / 4]; }
 static inline void wr(u32 off, u32 v) { ((volatile u32 *)mac)[off / 4] = v; }
 
@@ -406,7 +409,6 @@ int genet_arp_icmp_test(void)
 {
     /* Use the REAL Pi MAC so the RX filter matches the laptop's ARP reply
      * (which targets the MAC the UMAC put on the wire). */
-    static const u8 pi_mac[6] = { 0x88, 0xa2, 0x9e, 0xd0, 0x99, 0x79 };
     u8 pkt[64];
     int i, n;
 
@@ -543,7 +545,6 @@ static int parse_dhcp_offer_genet(const u8 *rxpkt, u8 *offered_ip)
 
 int genet_dhcp_test(void)
 {
-    static const u8 pi_mac[6] = { 0x88, 0xa2, 0x9e, 0xd0, 0x99, 0x79 };
     static const u8 zero_ip[4]  = { 0, 0, 0, 0 };
     static const u8 bcast_ip[4] = { 255, 255, 255, 255 };
     u8 pkt[2048];
@@ -578,4 +579,175 @@ int genet_dhcp_test(void)
     }
     put_str("\n");
     return 0;
+}
+
+/* ---- TCP client + HTTP GET (ported from net_test.c, transport = GENET) ---- */
+
+static void build_tcp_genet(u8 *p, u16 sport, u16 dport, u32 seq, u32 ack, u8 flags,
+                            const u8 *src_ip, const u8 *dst_ip,
+                            const u8 *payload, int plen)
+{
+    u32 sum = 0; u16 c; int i;
+    p[0] = (u8)(sport >> 8); p[1] = (u8)sport;
+    p[2] = (u8)(dport >> 8); p[3] = (u8)dport;
+    p[4] = (u8)(seq >> 24); p[5] = (u8)(seq >> 16);
+    p[6] = (u8)(seq >> 8); p[7] = (u8)seq;
+    p[8] = (u8)(ack >> 24); p[9] = (u8)(ack >> 16);
+    p[10] = (u8)(ack >> 8); p[11] = (u8)ack;
+    p[12] = 0x50; p[13] = flags;
+    p[14] = 0x20; p[15] = 0x00;   /* window 8192 */
+    p[16] = 0x00; p[17] = 0x00;
+    p[18] = 0x00; p[19] = 0x00;
+    for (i = 0; i < plen; i++) p[20 + i] = payload[i];
+    for (i = 0; i < 4; i += 2) sum += ((u32)src_ip[i] << 8) | src_ip[i + 1];
+    for (i = 0; i < 4; i += 2) sum += ((u32)dst_ip[i] << 8) | dst_ip[i + 1];
+    sum += 6;
+    sum += 20 + plen;
+    for (i = 0; i + 1 < 20 + plen; i += 2)
+        sum += ((u32)p[i] << 8) | p[i + 1];
+    if (i < 20 + plen) sum += (u32)p[i] << 8;
+    while (sum >> 16) sum = (sum & 0xffff) + (sum >> 16);
+    c = (u16)~sum;
+    p[16] = (u8)(c >> 8); p[17] = (u8)c;
+}
+
+static void build_tcp_frame_genet(u8 *pkt, const u8 *dst_mac,
+                                  const u8 *src_ip, const u8 *dst_ip,
+                                  u16 sport, u16 dport,
+                                  u32 seq, u32 ack, u8 flags,
+                                  const u8 *payload, int plen)
+{
+    int i;
+    for (i = 0; i < 6; i++) pkt[i] = dst_mac[i];
+    for (i = 0; i < 6; i++) pkt[6 + i] = pi_mac[i];
+    pkt[12] = 0x08; pkt[13] = 0x00;
+    build_tcp_genet(pkt + 14 + 20, sport, dport, seq, ack, flags, src_ip, dst_ip, payload, plen);
+    build_ipv4_genet(pkt + 14, 20 + 20 + plen, 6, src_ip, dst_ip);
+}
+
+static int parse_tcp_genet(const u8 *rxpkt, u32 *seq, u32 *ack, u8 *flags,
+                           const u8 **payload, int *plen)
+{
+    int ihl, doff, total;
+    const u8 *tcp;
+    if (rxpkt[12] != 0x08 || rxpkt[13] != 0x00) return 0;
+    if (rxpkt[23] != 0x06) return 0;
+    ihl = (rxpkt[14] & 0x0f) * 4;
+    tcp = rxpkt + 14 + ihl;
+    doff = (tcp[12] >> 4) * 4;
+    *seq = ((u32)tcp[4] << 24) | ((u32)tcp[5] << 16) | ((u32)tcp[6] << 8) | tcp[7];
+    *ack = ((u32)tcp[8] << 24) | ((u32)tcp[9] << 16) | ((u32)tcp[10] << 8) | tcp[11];
+    *flags = tcp[13];
+    *payload = tcp + doff;
+    total = ((u16)rxpkt[16] << 8) | rxpkt[17];
+    *plen = total - ihl - doff;
+    if (*plen < 0) *plen = 0;
+    return 1;
+}
+
+static void print_http_body_genet(const u8 *p, int len)
+{
+    int i, j;
+    for (i = 0; i + 3 < len; i++) {
+        if (p[i] == '\r' && p[i+1] == '\n' && p[i+2] == '\r' && p[i+3] == '\n') {
+            put_str("[body] ");
+            for (j = i + 4; j < len; j++) put_ch((char)p[j]);
+            put_str("\n");
+            return;
+        }
+    }
+}
+
+/* ARP who-has `dst_ip` from `src_ip`. */
+static void build_arp_genet(u8 *pkt, const u8 *mac, const u8 *src_ip, const u8 *dst_ip)
+{
+    int i;
+    for (i = 0; i < 6; i++) pkt[i] = 0xff;
+    for (i = 0; i < 6; i++) pkt[6 + i] = mac[i];
+    pkt[12] = 0x08; pkt[13] = 0x06;
+    pkt[14] = 0x00; pkt[15] = 0x01;
+    pkt[16] = 0x08; pkt[17] = 0x00;
+    pkt[18] = 0x06; pkt[19] = 0x04;
+    pkt[20] = 0x00; pkt[21] = 0x01;
+    for (i = 0; i < 6; i++) pkt[22 + i] = mac[i];
+    for (i = 0; i < 4; i++) pkt[28 + i] = src_ip[i];
+    for (i = 0; i < 6; i++) pkt[32 + i] = 0x00;
+    for (i = 0; i < 4; i++) pkt[38 + i] = dst_ip[i];
+}
+
+int genet_tcp_test(void)
+{
+    static const u8 pi_ip[4]   = { 192, 168, 4, 2 };
+    static const u8 host_ip[4] = { 192, 168, 4, 1 };
+    static const u8 http_get[18] = "GET / HTTP/1.0\r\n\r\n";
+    const u32 isn = 0x12345678u;
+    u32 server_isn = 0;
+    u8 gw_mac[6];
+    u8 pkt[2048];
+    int i, n;
+
+    {
+        int r = genet_init(pi_mac);
+        if (r < 0) return (r == -1) ? 4 : 5;
+    }
+
+    /* ARP 192.168.4.1 -> gw MAC. */
+    build_arp_genet(pkt, pi_mac, pi_ip, host_ip);
+    genet_send(pkt, 42);
+    for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv(pkt);
+    if (n == 0 || pkt[21] != 0x02) { put_str("tcp: no ARP reply\n"); return 2; }
+    for (i = 0; i < 6; i++) gw_mac[i] = pkt[22 + i];
+
+    /* TCP SYN. */
+    build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080, isn, 0, 0x02, 0, 0);
+    genet_send(pkt, 14 + 20 + 20);
+    for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv(pkt);
+    {
+        const u8 *pl; u32 seq, ack; u8 fl; int plen;
+        if (n == 0 || !parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) ||
+            (fl & 0x12) != 0x12 || ack != isn + 1) {
+            put_str("tcp: no SYN-ACK\n"); return 6;
+        }
+        server_isn = seq;
+    }
+
+    /* ACK + HTTP GET. */
+    build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080,
+                          isn + 1, server_isn + 1, 0x18, http_get, 18);
+    genet_send(pkt, 14 + 20 + 20 + 18);
+
+    /* Receive the HTTP response: first the "HTTP/" headers segment (may be
+     * preceded by a pure ACK), then the body segment (http.server splits them). */
+    {
+        const u8 *pl; u32 seq, ack; u8 fl; int plen, j;
+        for (i = 0; i < 200000; i++) {
+            n = genet_recv(pkt);
+            if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+                (fl & 0x10) && plen >= 5 && pl[0] == 'H' && pl[1] == 'T' &&
+                pl[2] == 'T' && pl[3] == 'P' && pl[4] == '/')
+                break;
+        }
+        if (i == 200000) { put_str("tcp: no HTTP reply\n"); return 6; }
+        put_str("[body] ");
+        for (i = 0; i < 100000; i++) {
+            n = genet_recv(pkt);
+            if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) && plen > 0) {
+                for (j = 0; j < plen; j++) put_ch((char)pl[j]);
+                put_str("\n");
+                /* ACK the body so the peer stops retransmitting. */
+                build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080,
+                                      isn + 1, seq + plen, 0x10, 0, 0);
+                genet_send(pkt, 14 + 20 + 20);
+                put_str("[ack]\n");
+                return 0;
+            }
+        }
+        put_str("\n");
+        /* No separate body segment — the headers segment already carried it. */
+        build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080,
+                              isn + 1, seq + plen, 0x10, 0, 0);
+        genet_send(pkt, 14 + 20 + 20);
+        put_str("[ack]\n");
+        return 0;
+    }
 }

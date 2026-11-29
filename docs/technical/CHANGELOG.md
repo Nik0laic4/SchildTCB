@@ -19,6 +19,14 @@
 
 *Residual (not blocking):* the driver relies on U-Boot's already-up PHY link; bringing the PHY up "from scratch" without killing RXC is follow-up (see `GENET_TX_DEBUG_NOTES.md`).
 
+## v0.62 (2026-11-29) — GENET TCP client + HTTP GET
+
+**Validated on real Raspberry Pi 4: the GENET driver completes a TCP session (ARP → SYN/SYN-ACK → ACK+HTTP GET → response) and ACKs the received body — `[body] SchildTCB-body`, `genet tcp: HTTP OK`.**
+
+- **TCP client (`genet_tcp_test`):** ARP the gateway, TCP SYN (ISN), parse the SYN-ACK, ACK + HTTP/1.0 GET, parse the response (headers + body segments), ACK `seq+plen`. Reuses the IPv4/TCP builders ported from `net_test.c` (SPARK-proven protocol logic) over `genet_send`/`genet_recv`.
+- **Fix (tcpdump-verified):** the first ACK was for the headers only (`ack 186`), so the host retransmitted the FIN+PSH body. Reading the body segment and ACKing `seq+plen=200` stopped the retransmits.
+- **gates:** hardware boot OK, `[body] SchildTCB-body` + `genet tcp: HTTP OK` (no retransmit).
+
 ## v0.61 (2026-11-29) — GENET DHCP (DISCOVER/OFFER)
 
 **Validated on real Raspberry Pi 4: the GENET driver sends a DHCP DISCOVER (broadcast) and parses the OFFER — `dhcp: offered IP = 192.168.4.105` (dnsmasq on the host, `enp0s31f6`).**
