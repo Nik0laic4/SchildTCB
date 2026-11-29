@@ -12,6 +12,17 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.66 (2026-11-29) — GENET ELF-child isolation (own VSpace)
+
+**Validated on real Raspberry Pi 4: the GENET driver + stack run in an ELF child with its own VSpace — `net: ARP ok` → `DHCP offered IP = 192.168.4.105` → `[body] SchildTCB-body` → `net: [ack]` → `genet child: OK (own VSpace)` (badge 42).**
+
+- **Child isolation (`genet_elf_child_test`):** the root maps GENET MMIO + DMA, creates a child VSpace + page tables, hands 16×4 KiB MMIO caps + the DMA frame, loads the child ELF, mints a 16-slot CNode (slot 4 = result notification, badge 42) and launches the child. The child re-attaches (`genet_child_main`: `schild_set_ipc_buf`/`schild_set_dma_cap`) and runs `genet_mac_setup` + `genet_net_run_attached`.
+- **Child entry dispatcher:** a mode flag written into the child IPC buffer selects `genet_child_main` (Pi 4) vs `schild_net_elf_child_main` (QEMU virtio), so the virtio child test is not broken.
+- **Fix (D-cache/I-cache staleness):** `elf_load_segment` copies each page via a temporary COPY_VA then remaps it at the final child VA; `unmapPage` cleans only the page-table entry + TLB, not the frame's data cache, so the child's instruction fetch hit a stale I-cache line (`udf #0`, ESR `0x02000000` EC=0) in `build_ipv4_genet`. Add `dc civac` over COPY_VA + `ic ivau` over the final VA + `dsb ish`/`isb` after each page copy.
+- **gates:** hardware boot OK, `genet child: OK (own VSpace)`.
+
+*Item 2 of consolidation → isolation → reliability. Known residual: the child's DNS A query times out (`net: no DNS reply`) while the root's `genet_net_run` resolves it — to investigate next.*
+
 ## v0.65 (2026-11-29) — GENET consolidated network stack (genet_net_run)
 
 **Validated on real Raspberry Pi 4: one init runs the full sequence — `net: ARP ok` → `DHCP offered IP = 192.168.4.105` → `[body] SchildTCB-body` → `DNS resolved = 8.6.112.1` → `genet net: full stack OK`.**
