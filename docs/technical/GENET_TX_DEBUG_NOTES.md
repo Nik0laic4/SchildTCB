@@ -159,13 +159,37 @@ RX-MIB до фикса: `pkts=1 bcast=1 ucast=0 good=1` (только loopback).
 переинициализация PHY, дропающая линк, ломает RXC. Корректный путь для этого boot-flow — takeover
 (не трогать PHY, U-Boot уже поднял линк).
 
-**«From scratch» НЕ достижим (2026-11-29, проверено на железе):** перепробованы и все дают
-`no ARP reply` (RX мёртв): (1) re-apply RGMII после link-up (конфиг порта); (2) конфиг Linux
-(`SCR3: DLLAPD_DIS=0, RXCTXC_DIS=1`; `APD: APD_EN=1`) + re-apply после; (3) полный soft-reset
-(`BMCR=0x8000`) → конфиг Linux ДО autoneg → advertise → `ANRESTART` → линк. Вывод: на BCM54210E
-**RXC поднимается однократно из power-on** и не переживает повторный autoneg/soft-reset; в
-boot-flow U-Boot→порт (U-Boot уже сделал первый autoneg через BOOTP/TFTP) поднять PHY «с нуля»
-нельзя. **Takeover — единственно корректный путь** для этого flow.
+**«From scratch» bring-up — полное расследование (2026-11-29):** диагностика `-4` (линк) показала,
+что наш autoneg **поднимает линк** (`L=1`), но **RXC не встаёт** — RX-MIB `u=0` (принят только
+внутренний loopback, с провода ничего). Проверено на железе 10 вариантов, все `no ARP reply`:
+
+1. `OOB_DISABLE` сброс (EXT_RGMII_OOB_CTRL, как U-Boot `clrsetbits_32`).
+2. re-order: MAC-сторона (RGMII_MODE_EN + скорость + TX/RX) ДО autoneg, RGMII_LINK после.
+3. advertise (только `MII_CTRL1000=0x0200`, затем полный `MII_ADVERTISE=0x01e1`).
+4. loopback (`CMD_LCL_LOOP_EN`) включённым через autoneg («ensure a stable rxclk»).
+5. DMA включён ПОСЛЕ link-up.
+6. два autoneg (loopback ON → autoneg → OFF → autoneg).
+7. полный Linux-конфиг (`config_init`: SMDSP + skew + SCR3 RXCTXC_DIS=1 + APD_EN=1).
+8. `GTXCLK_EN=1` (shadow 0x03, как в рабочем состоянии U-Boot).
+9. точный U-Boot genphy (полный advertise, без shadow-записей).
+10. первый autoneg (loopback ON) ДО DMA + второй ПОСЛЕ DMA (структура `probe → eth_start`).
+
+**Живой дамп регистров из U-Boot (`mdio`, рабочее состояние после `tftp`) — идентичен from-scratch:**
+
+| регистр | рабочий (U-Boot) | from-scratch |
+|---|---|---|
+| MISC 0x18 | `0x71e7` (RGMII_EN+SKEW_EN) | `0x71e7` |
+| SCR3 0x05 | `0x1f` (DLLAPD_DIS=1) | `0x1f` |
+| CLK_CTL 0x03 | `0x200` (GTXCLK_EN=1) | =прошивка (=1) |
+| APD 0x0a | `0x01` | =прошивка |
+| RGMII_MODE 0x0b | `0x00` | `0x00` |
+| MODE 0x1f | `0xa0` | `0xa0` |
+| EEE MMD7 0x3c | `0x6` | =прошивка |
+
+**Вывод:** регистры и последовательность (вплоть до точной структуры U-Boot `probe → eth_start`)
+идентичны рабочему пути, но **RXC — внутреннее динамическое состояние PHY, которое не выводится
+из регистровой карты**. Наш autoneg поднимает линк, но PHY не начинает выдавать приёмный такт.
+Без даташита BCM54210E (NDA) дальше не продвинуть. **Takeover — единственно рабочий путь.**
 
 **Код вычищен** (убраны диагностические маркеры/заливка); `genet_phy_rgmii_config` оставлен
 намеренно неиспользуемым (эталон Linux-конфига, если когда-нибудь понадобится первичный bring-up
