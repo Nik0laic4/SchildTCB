@@ -126,8 +126,10 @@ GENET MMIO (`0xfd580000`) + DMA-кольца + IRQ (189).
    Фикс — вычисление сумм по RFC 1071.
 
 **Residual (не блокирует):** драйвер полагается на линк, поднятый загрузчиком (takeover).
-Поднять PHY «с нуля», не ломая RXC, пока не решено — кандидаты: re-apply RGMII-конфига
-после link-up, либо отдельный сброс RXC-домена.
+Поднять PHY «с нуля» в boot-flow U-Boot→порт **невозможно**: на BCM54210E RXC поднимается
+однократно из power-on и не переживает повторный autoneg/soft-reset (проверено: re-apply RGMII,
+Linux-конфиг `RXCTXC_DIS`, полный soft-reset — все дают `no ARP reply`). Takeover — единственно
+корректный путь.
 
 Подробный журнал отладки: `docs/technical/GENET_TX_DEBUG_NOTES.md`.
 

@@ -17,6 +17,14 @@ u64 alloc_dma_2m(u64 vaddr);
 u64 page_clean(u64 start, u64 end);
 u64 page_invalidate(u64 start, u64 end);
 
+/* PHY bring-up mode:
+ *   0 = takeover (the working state: do not touch the PHY, use the bootloader's
+ *       link — U-Boot's BOOTP/TFTP already brought it up, and the RXC is a
+ *       one-shot that does NOT survive a second autoneg restart / soft-reset)
+ *   1 = re-init "from scratch" (experiments failed: every variant of autoneg
+ *       restart + RGMII re-apply left the RX dead — see §5a of the debug notes) */
+#define GENET_PHY_REINIT 0
+
 static volatile u8 *mac;          /* GENET MMIO base (mapped) */
 static volatile u8 *rx_bufs;      /* RX DMA buffers (VA) */
 static u64 rx_bufs_pa;            /* RX DMA buffers (PA) */
@@ -139,16 +147,18 @@ static void genet_phy_rgmii_config(void)
     mdio_write(1, 0x18, 0x0C00);   /* SMDSP_ENA(0x0800) | TX_6DB(0x0400) */
     mdio_write(1, 0x18, 0x0400);   /* TX_6DB only */
 
-    /* Power: keep the PHY DLL powered (SCR3 shadow 0x05) + clear APD_EN
-     * (shadow 0x0a). */
+    /* Power (Linux bcm54xx_adjust_rxrefclk for BCM54210E with
+     * PHY_BRCM_AUTO_PWRDWN_ENABLE | PHY_BRCM_DIS_TXCRXC_NOENRGY):
+     *   SCR3: DLLAPD_DIS = 0, RXCTXC_DIS = 1;  APD: APD_EN = 1. */
     mdio_write(1, 0x1c, (0x05 & 0x1f) << 10);
     v = mdio_read(1, 0x1c) & 0x3ff;
-    v |= 0x0002;   /* SCR3_DLLAPD_DIS */
+    v &= ~0x0002;   /* SCR3_DLLAPD_DIS = 0 */
+    v |= 0x0100;    /* SCR3_RXCTXC_DIS = 1 */
     mdio_write(1, 0x1c, 0x8000 | ((0x05 & 0x1f) << 10) | v);
 
     mdio_write(1, 0x1c, (0x0a & 0x1f) << 10);
     v = mdio_read(1, 0x1c) & 0x3ff;
-    v &= ~0x0020;   /* clear APD_EN */
+    v |= 0x0020;   /* APD_EN = 1 */
     mdio_write(1, 0x1c, 0x8000 | ((0x0a & 0x1f) << 10) | v);
 }
 
@@ -266,12 +276,29 @@ int genet_init(const u8 *hwaddr)
     wr(TDMA_REG_BASE + DMA_CTRL, dma_ctrl);
     wr(RDMA_REG_BASE + DMA_CTRL, rd(RDMA_REG_BASE + DMA_CTRL) | dma_ctrl);
 
+#if GENET_PHY_REINIT
+    /* PHY re-init "from scratch" (experiment): full soft-reset to clear U-Boot's
+     * state, then Linux's order — RGMII config BEFORE autoneg, advertise, RMW
+     * autoneg restart, wait for link. */
+    mdio_write(1, 0x00 /* BMCR */, 0x8000 /* soft reset */);
+    for (i = 0; i < 10000; i++) {
+        if (!(mdio_read(1, 0x00) & 0x8000)) break;
+    }
+    genet_phy_rgmii_config();   /* RGMII config BEFORE autoneg (Linux config_init) */
+    mdio_write(1, 0x09 /* MII_CTRL1000 */, 0x0200 /* advertise 1000Full */);
+    mdio_write(1, 0x00 /* BMCR */, mdio_read(1, 0x00) | 0x1200 /* ANENABLE|ANRESTART */);
+    for (i = 0; i < 2000000; i++) {
+        if (mdio_read(1, 0x01 /* BMSR */) & 0x0004 /* LSTATUS */) break;
+        udelay(20);
+    }
+#else
     /* Takeover: U-Boot's BOOTP/TFTP already brought the PHY link up (1000Base-T)
      * and the RXC output is running.  Do NOT reset or re-autoneg the PHY — an
      * autoneg restart (ANRESTART, with or without BMCR soft-reset or RGMII
      * shadow writes) breaks the RXC output and RX dies.  Just read link status. */
     if (!(mdio_read(1, 0x01 /* BMSR */) & 0x0004 /* LSTATUS */))
         return -3;   /* no link — PHY was not brought up by the bootloader */
+#endif
 
     /* RGMII: enable + link + ID_MODE_DIS (after PHY link-up, like U-Boot).
      * READ-MODIFY-WRITE: the firmware pre-sets RGMII_OOB_CNTL (bits 20..23 = 0xf)

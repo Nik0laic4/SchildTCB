@@ -157,11 +157,19 @@ RX-MIB до фикса: `pkts=1 bcast=1 ucast=0 good=1` (только loopback).
 **autoneg-restart (`ANRESTART`)** — сам по себе, без BMCR soft-reset и без RGMII-shadow-записей
 (проверено: RMW-вариант в стиле U-Boot `BMCR |= ANENABLE|ANRESTART` тоже убивает RX). Т.е. любая
 переинициализация PHY, дропающая линк, ломает RXC. Корректный путь для этого boot-flow — takeover
-(не трогать PHY, U-Boot уже поднял линк). Остаток: понять, как поднимать PHY «с нуля», не ломая RXC
-(возможно, нужен re-apply RGMII-конфига ПОСЛЕ link-up, или специальный сброс RXC-домена).
+(не трогать PHY, U-Boot уже поднял линк).
+
+**«From scratch» НЕ достижим (2026-11-29, проверено на железе):** перепробованы и все дают
+`no ARP reply` (RX мёртв): (1) re-apply RGMII после link-up (конфиг порта); (2) конфиг Linux
+(`SCR3: DLLAPD_DIS=0, RXCTXC_DIS=1`; `APD: APD_EN=1`) + re-apply после; (3) полный soft-reset
+(`BMCR=0x8000`) → конфиг Linux ДО autoneg → advertise → `ANRESTART` → линк. Вывод: на BCM54210E
+**RXC поднимается однократно из power-on** и не переживает повторный autoneg/soft-reset; в
+boot-flow U-Boot→порт (U-Boot уже сделал первый autoneg через BOOTP/TFTP) поднять PHY «с нуля»
+нельзя. **Takeover — единственно корректный путь** для этого flow.
 
 **Код вычищен** (убраны диагностические маркеры/заливка); `genet_phy_rgmii_config` оставлен
-намеренно неиспользуемым (для будущей корректной реинициализации).
+намеренно неиспользуемым (эталон Linux-конфига, если когда-нибудь понадобится первичный bring-up
+на другой платформе без U-Boot). `GENET_PHY_REINIT=0` — по умолчанию takeover.
 
 ### Грабли (дополнение к §4)
 - **`TBUF_CTRL` — абсолютное смещение `0x900`, НЕ `0x600`** (TBUF-блок внутри RBUF:
