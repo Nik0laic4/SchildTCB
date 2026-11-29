@@ -19,6 +19,16 @@
 
 *Residual (not blocking):* the driver relies on U-Boot's already-up PHY link; bringing the PHY up "from scratch" without killing RXC is follow-up (see `GENET_TX_DEBUG_NOTES.md`).
 
+## v0.64 (2026-11-29) — GENET TCP server (passive open)
+
+**Validated on real Raspberry Pi 4: the GENET driver completes a passive TCP open (ARP reply → SYN → SYN-ACK → ACK) — `tcp-srv: ACK received`, `genet tcp-srv: handshake OK` (curl from the host).**
+
+- **TCP server (`genet_tcp_server_test`):** answer the host's ARP who-has for 192.168.4.2, then the handshake — parse the incoming SYN (dport 8081), SYN-ACK, wait for the client ACK (`ack == sisn + 1`).
+- **ARP responder (`build_arp_reply_genet`):** the passive-open path must answer ARP (the host ARPs for our IP before it can send the SYN); the earlier tests only sent who-has.
+- **gates:** hardware boot OK, `tcp-srv: ACK received` + `genet tcp-srv: handshake OK`.
+
+*This completes `ARM64-HLR-3` (ARP + ICMP + DHCP + TCP client/HTTP + DNS + TCP server).*
+
 ## v0.63 (2026-11-29) — GENET DNS A query
 
 **Validated on real Raspberry Pi 4: the GENET driver sends a DNS A query (UDP) and parses the reply — `dns: resolved = 8.47.69.0` (example.com via dnsmasq on 192.168.4.1; the IP varies per CDN).**

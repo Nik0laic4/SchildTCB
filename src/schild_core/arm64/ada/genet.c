@@ -675,6 +675,23 @@ static void build_arp_genet(u8 *pkt, const u8 *mac, const u8 *src_ip, const u8 *
     for (i = 0; i < 4; i++) pkt[38 + i] = dst_ip[i];
 }
 
+/* Build an ARP reply to a who-has request (the request is in `pkt`). */
+static void build_arp_reply_genet(u8 *pkt, const u8 *mac, const u8 *our_ip)
+{
+    u8 req_mac[6], req_ip[4];
+    int j;
+    for (j = 0; j < 6; j++) req_mac[j] = pkt[6 + j];   /* requester MAC */
+    for (j = 0; j < 4; j++) req_ip[j] = pkt[28 + j];   /* requester IP */
+    for (j = 0; j < 6; j++) pkt[j] = req_mac[j];       /* dst = requester */
+    for (j = 0; j < 6; j++) pkt[6 + j] = mac[j];       /* src = ours */
+    pkt[12] = 0x08; pkt[13] = 0x06;
+    pkt[20] = 0x00; pkt[21] = 0x02;                    /* op = reply */
+    for (j = 0; j < 6; j++) pkt[22 + j] = mac[j];      /* sender MAC */
+    for (j = 0; j < 4; j++) pkt[28 + j] = our_ip[j];   /* sender IP */
+    for (j = 0; j < 6; j++) pkt[32 + j] = req_mac[j];  /* target MAC */
+    for (j = 0; j < 4; j++) pkt[38 + j] = req_ip[j];   /* target IP */
+}
+
 int genet_tcp_test(void)
 {
     static const u8 pi_ip[4]   = { 192, 168, 4, 2 };
@@ -828,4 +845,69 @@ int genet_dns_test(void)
     for (i = 0; i < 4; i++) { if (i) put_ch('.'); put_dec(ip[i]); }
     put_str("\n");
     return 0;
+}
+
+/* ---- TCP server (passive open, ported from net_test.c) ---- */
+
+int genet_tcp_server_test(void)
+{
+    static const u8 pi_ip[4]   = { 192, 168, 4, 2 };
+    static const u8 host_ip[4] = { 192, 168, 4, 1 };
+    const u32 sisn = 0x87654321u;
+    u32 client_isn = 0;
+    u16 client_port = 0;
+    u8 client_mac[6];
+    u8 pkt[2048];
+    int i, j, n;
+
+    {
+        int r = genet_init(pi_mac);
+        if (r < 0) return (r == -1) ? 4 : 5;
+    }
+
+    /* Wait for the incoming SYN on port 8081, answering ARP who-has for our IP
+     * (the host ARPs for 192.168.4.2 before it can send the SYN). */
+    put_str("tcp-srv: waiting for SYN on 8081\n");
+    for (i = 0; i < 100000; i++) {
+        const u8 *pl; u32 seq, ack; u8 fl; int plen;
+        n = genet_recv(pkt);
+        if (n) {
+            if (pkt[12] == 0x08 && pkt[13] == 0x06 &&
+                pkt[20] == 0x00 && pkt[21] == 0x01 &&
+                pkt[38] == 192 && pkt[39] == 168 && pkt[40] == 4 && pkt[41] == 2) {
+                build_arp_reply_genet(pkt, pi_mac, pi_ip);
+                genet_send(pkt, 42);
+            }
+            if (parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+                (fl & 0x02) && !(fl & 0x10) &&
+                (((u16)pkt[36] << 8) | pkt[37]) == 8081) {
+                client_isn = seq;
+                client_port = ((u16)pkt[34] << 8) | pkt[35];
+                for (j = 0; j < 6; j++) client_mac[j] = pkt[6 + j];
+                break;
+            }
+        }
+        udelay(100);
+    }
+    if (i == 100000) { put_str("tcp-srv: no SYN\n"); return 6; }
+
+    /* SYN-ACK. */
+    build_tcp_frame_genet(pkt, client_mac, pi_ip, host_ip, 8081, client_port,
+                          sisn, client_isn + 1, 0x12, 0, 0);
+    genet_send(pkt, 14 + 20 + 20);
+
+    /* Wait for the client ACK (ack == sisn + 1). */
+    for (i = 0; i < 100000; i++) {
+        const u8 *pl; u32 seq, ack; u8 fl; int plen;
+        n = genet_recv(pkt);
+        if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+            (fl & 0x10) && !(fl & 0x02) && ack == sisn + 1 &&
+            (((u16)pkt[36] << 8) | pkt[37]) == 8081) {
+            put_str("tcp-srv: ACK received\n");
+            return 0;
+        }
+        udelay(100);
+    }
+    put_str("tcp-srv: no ACK\n");
+    return 6;
 }
