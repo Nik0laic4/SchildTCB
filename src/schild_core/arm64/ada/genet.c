@@ -277,20 +277,20 @@ int genet_init(const u8 *hwaddr)
     wr(RDMA_REG_BASE + DMA_CTRL, rd(RDMA_REG_BASE + DMA_CTRL) | dma_ctrl);
 
 #if GENET_PHY_REINIT
-    /* PHY re-init "from scratch" (experiment): full soft-reset to clear U-Boot's
-     * state, then Linux's order — RGMII config BEFORE autoneg, advertise, RMW
-     * autoneg restart, wait for link. */
-    mdio_write(1, 0x00 /* BMCR */, 0x8000 /* soft reset */);
-    for (i = 0; i < 10000; i++) {
-        if (!(mdio_read(1, 0x00) & 0x8000)) break;
-    }
-    genet_phy_rgmii_config();   /* RGMII config BEFORE autoneg (Linux config_init) */
+    /* From-scratch (Э4 only): genphy autoneg, then an RMT_LOOP pulse. */
+    mdio_write(1, 0x04 /* MII_ADVERTISE */, 0x01e1 /* 10/100 full/half + CSMA */);
     mdio_write(1, 0x09 /* MII_CTRL1000 */, 0x0200 /* advertise 1000Full */);
     mdio_write(1, 0x00 /* BMCR */, mdio_read(1, 0x00) | 0x1200 /* ANENABLE|ANRESTART */);
-    for (i = 0; i < 2000000; i++) {
+    for (i = 0; i < 200000; i++) {   /* ~4 s */
         if (mdio_read(1, 0x01 /* BMSR */) & 0x0004 /* LSTATUS */) break;
         udelay(20);
     }
+    if (!(mdio_read(1, 0x01 /* BMSR */) & 0x0004 /* LSTATUS */))
+        return -4;   /* link did not come up from the autoneg */
+    /* RMT_LOOP pulse (Э4): re-sync the UMAC RX with the PHY RXC. */
+    wr(UMAC_CMD, rd(UMAC_CMD) | CMD_RMT_LOOP_EN);
+    udelay(100000);   /* 100 ms */
+    wr(UMAC_CMD, rd(UMAC_CMD) & ~CMD_RMT_LOOP_EN);
 #else
     /* Takeover: U-Boot's BOOTP/TFTP already brought the PHY link up (1000Base-T)
      * and the RXC output is running.  Do NOT reset or re-autoneg the PHY — an

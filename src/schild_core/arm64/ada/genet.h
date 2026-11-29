@@ -83,6 +83,7 @@ typedef unsigned char      u8;
 #define UMAC_SPEED_2500  3
 #define CMD_SW_RESET     (1u << 13)
 #define CMD_LCL_LOOP_EN  (1u << 15)
+#define CMD_RMT_LOOP_EN  (1u << 25)
 #define CMD_PROMISC      (1u << 4)
 
 /* MIB reset bits */
