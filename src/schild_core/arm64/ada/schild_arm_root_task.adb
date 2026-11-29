@@ -35,6 +35,11 @@ is
      with Import, Convention => C, External_Name => "genet_arp_icmp_test",
           Global => null;
 
+   --  GENET DHCP DISCOVER/OFFER test (broadcast to a DHCP server).
+   function Genet_Dhcp_Test return Unsigned_64
+     with Import, Convention => C, External_Name => "genet_dhcp_test",
+          Global => null;
+
    Counter : Word := 0;
    Mac     : Unsigned_64;
    Hex     : constant String := "0123456789abcdef";
@@ -59,18 +64,16 @@ begin
 
    Debug_Put_Line ("Hello from Ada (seL4 AArch64 root task)!");
 
-   --  GENET (Pi 4 Ethernet) ARP + ICMP echo test.
+   --  GENET (Pi 4 Ethernet) DHCP DISCOVER/OFFER test.
    declare
-      R : constant Unsigned_64 := Genet_Arp_Icmp_Test;
+      R : constant Unsigned_64 := Genet_Dhcp_Test;
    begin
       case R is
-         when 0 => Debug_Put_Line ("genet: ARP+ICMP OK");
-         when 1 => Debug_Put_Line ("genet: init failed");
-         when 2 => Debug_Put_Line ("genet: no ARP reply");
-         when 3 => Debug_Put_Line ("genet: no ICMP reply");
-         when 4 => Debug_Put_Line ("genet: MMIO map failed");
-         when 5 => Debug_Put_Line ("genet: DMA alloc failed");
-         when others => Debug_Put_Line ("genet: unknown result");
+         when 0 => Debug_Put_Line ("genet dhcp: OK");
+         when 2 => Debug_Put_Line ("genet dhcp: no offer");
+         when 4 => Debug_Put_Line ("genet dhcp: MMIO map failed");
+         when 5 => Debug_Put_Line ("genet dhcp: DMA alloc failed");
+         when others => Debug_Put_Line ("genet dhcp: init failed");
       end case;
    end;
 

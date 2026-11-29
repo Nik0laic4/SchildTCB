@@ -19,6 +19,13 @@
 
 *Residual (not blocking):* the driver relies on U-Boot's already-up PHY link; bringing the PHY up "from scratch" without killing RXC is follow-up (see `GENET_TX_DEBUG_NOTES.md`).
 
+## v0.61 (2026-11-29) — GENET DHCP (DISCOVER/OFFER)
+
+**Validated on real Raspberry Pi 4: the GENET driver sends a DHCP DISCOVER (broadcast) and parses the OFFER — `dhcp: offered IP = 192.168.4.105` (dnsmasq on the host, `enp0s31f6`).**
+
+- **DHCP client (`genet_dhcp_test`):** Ethernet + IPv4 + UDP + BOOTP DISCOVER (op=BOOTREQUEST, xid, chaddr, cookie, option 53 = DISCOVER), then parse the OFFER (EtherType IPv4, proto UDP, UDP dport 68, op=BOOTREPLY, `yiaddr`). Reuses the IPv4/UDP/checksum builders ported from `net_test.c` (SPARK-proven protocol logic), swapping the virtio transport for `genet_send`/`genet_recv`.
+- **gates:** hardware boot OK, `dhcp: offered IP = 192.168.4.105` + `genet dhcp: OK`.
+
 ## v0.60 (2026-11-29) — GENET PHY from-scratch bring-up (RMT_LOOP fix)
 
 **Validated on real Raspberry Pi 4: the GENET driver now brings the PHY up "from scratch" (no U-Boot link) — `genet: ARP+ICMP OK` after a remote-loopback pulse.**

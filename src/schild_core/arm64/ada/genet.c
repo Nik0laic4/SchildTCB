@@ -465,3 +465,117 @@ int genet_arp_icmp_test(void)
 
     return 0;
 }
+
+/* ---- DHCP DISCOVER/OFFER (ported from net_test.c, transport = GENET) ---- */
+
+extern void schild_sel4_debug_putchar(char c);
+static void put_ch(char c) { schild_sel4_debug_putchar(c); }
+static void put_str(const char *s) { while (*s) put_ch(*s++); }
+static void put_dec(u8 v)
+{
+    if (v >= 100) put_ch((char)('0' + v / 100));
+    if (v >= 10) put_ch((char)('0' + (v / 10) % 10));
+    put_ch((char)('0' + v % 10));
+}
+
+static void build_ipv4_genet(u8 *p, int total_len, int proto,
+                             const u8 *src_ip, const u8 *dst_ip)
+{
+    int i; u16 c;
+    p[0] = 0x45; p[1] = 0x00;
+    p[2] = (u8)(total_len >> 8); p[3] = (u8)total_len;
+    p[4] = 0x00; p[5] = 0x01;
+    p[6] = 0x00; p[7] = 0x00;
+    p[8] = 0x40; p[9] = (u8)proto;
+    p[10] = 0x00; p[11] = 0x00;
+    for (i = 0; i < 4; i++) p[12 + i] = src_ip[i];
+    for (i = 0; i < 4; i++) p[16 + i] = dst_ip[i];
+    c = internet_checksum(p, 20);
+    p[10] = (u8)(c >> 8); p[11] = (u8)c;
+}
+
+static void build_udp_genet(u8 *p, u16 sport, u16 dport,
+                            const u8 *src_ip, const u8 *dst_ip,
+                            const u8 *payload, int plen)
+{
+    u32 sum = 0; u16 c; int i;
+    p[0] = (u8)(sport >> 8); p[1] = (u8)sport;
+    p[2] = (u8)(dport >> 8); p[3] = (u8)dport;
+    p[4] = (u8)((8 + plen) >> 8); p[5] = (u8)(8 + plen);
+    p[6] = 0x00; p[7] = 0x00;
+    for (i = 0; i < plen; i++) p[8 + i] = payload[i];
+    for (i = 0; i < 4; i += 2) sum += ((u32)src_ip[i] << 8) | src_ip[i + 1];
+    for (i = 0; i < 4; i += 2) sum += ((u32)dst_ip[i] << 8) | dst_ip[i + 1];
+    sum += 17;
+    sum += 8 + plen;
+    for (i = 0; i + 1 < 8 + plen; i += 2)
+        sum += ((u32)p[i] << 8) | p[i + 1];
+    if (i < 8 + plen) sum += (u32)p[i] << 8;
+    while (sum >> 16) sum = (sum & 0xffff) + (sum >> 16);
+    c = (u16)~sum;
+    if (c == 0) c = 0xffff;
+    p[6] = (u8)(c >> 8); p[7] = (u8)c;
+}
+
+static void build_dhcp_discover_genet(u8 *p, const u8 *mac)
+{
+    int i;
+    for (i = 0; i < 300; i++) p[i] = 0x00;
+    p[0] = 0x01; p[1] = 0x01; p[2] = 0x06;              /* BOOTREQUEST, ETH, 6 */
+    p[4] = 0x12; p[5] = 0x34; p[6] = 0x56; p[7] = 0x78; /* xid */
+    p[10] = 0x80;                                        /* flags = broadcast */
+    for (i = 0; i < 6; i++) p[28 + i] = mac[i];          /* chaddr */
+    p[236] = 0x63; p[237] = 0x82; p[238] = 0x53; p[239] = 0x63; /* cookie */
+    p[240] = 53; p[241] = 1; p[242] = 1;                 /* msg type DISCOVER */
+    p[243] = 255;                                        /* end */
+}
+
+static int parse_dhcp_offer_genet(const u8 *rxpkt, u8 *offered_ip)
+{
+    int i;
+    if (rxpkt[12] != 0x08 || rxpkt[13] != 0x00) return 0;  /* EtherType IPv4 */
+    if (rxpkt[23] != 0x11) return 0;                        /* proto UDP */
+    if (rxpkt[36] != 0x00 || rxpkt[37] != 0x44) return 0;   /* UDP dport 68 */
+    if (rxpkt[42] != 0x02) return 0;                        /* BOOTREPLY */
+    for (i = 0; i < 4; i++) offered_ip[i] = rxpkt[42 + 16 + i]; /* yiaddr */
+    return 1;
+}
+
+int genet_dhcp_test(void)
+{
+    static const u8 pi_mac[6] = { 0x88, 0xa2, 0x9e, 0xd0, 0x99, 0x79 };
+    static const u8 zero_ip[4]  = { 0, 0, 0, 0 };
+    static const u8 bcast_ip[4] = { 255, 255, 255, 255 };
+    u8 pkt[2048];
+    u8 offered[4];
+    int i, n;
+
+    {
+        int r = genet_init(pi_mac);
+        if (r < 0) return (r == -1) ? 4 : 5;
+    }
+
+    /* Ethernet + IPv4 + UDP + DHCP DISCOVER (broadcast). */
+    for (i = 0; i < 6; i++) pkt[i] = 0xff;
+    for (i = 0; i < 6; i++) pkt[6 + i] = pi_mac[i];
+    pkt[12] = 0x08; pkt[13] = 0x00;
+    build_dhcp_discover_genet(pkt + 14 + 20 + 8, pi_mac);
+    build_udp_genet(pkt + 14 + 20, 68, 67, zero_ip, bcast_ip, pkt + 14 + 20 + 8, 300);
+    build_ipv4_genet(pkt + 14, 20 + 8 + 300, 17, zero_ip, bcast_ip);
+
+    genet_send(pkt, 14 + 20 + 8 + 300);
+
+    for (n = 0, i = 0; i < 200000 && n == 0; i++) n = genet_recv(pkt);
+    if (n == 0 || !parse_dhcp_offer_genet(pkt, offered)) {
+        put_str("dhcp: no offer\n");
+        return 2;
+    }
+
+    put_str("dhcp: offered IP = ");
+    for (i = 0; i < 4; i++) {
+        if (i) put_ch('.');
+        put_dec(offered[i]);
+    }
+    put_str("\n");
+    return 0;
+}
