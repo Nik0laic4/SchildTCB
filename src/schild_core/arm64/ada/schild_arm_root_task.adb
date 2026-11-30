@@ -89,19 +89,6 @@ begin
 
    Debug_Put_Line ("Hello from Ada (seL4 AArch64 root task)!");
 
-   --  GENET (Pi 4) consolidated stack in the root task, IRQ-driven RX.
-   declare
-      RN : constant Unsigned_64 := Genet_Net_Run;
-   begin
-      if RN = 0 then
-         Debug_Put_Line ("genet net: full stack OK");
-      else
-         Debug_Put_Str ("genet net: failed ");
-         Debug_Put_Hex (RN);
-         Debug_Put_Line ("");
-      end if;
-   end;
-
    --  GENET (Pi 4 Ethernet) stack in an ELF child (own VSpace).
    declare
       R : constant Unsigned_64 := Genet_Elf_Child_Test;
