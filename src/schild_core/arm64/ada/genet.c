@@ -44,10 +44,27 @@ static const u8 pi_mac[6] = { 0x88, 0xa2, 0x9e, 0xd0, 0x99, 0x79 };
 static inline u32 rd(u32 off) { return ((volatile u32 *)mac)[off / 4]; }
 static inline void wr(u32 off, u32 v) { ((volatile u32 *)mac)[off / 4] = v; }
 
+/* ARM generic timer: the seL4 head.S enables EL0 counter access (CNTKCTL_EL1
+ * EL0PCTEN/EL0VCTEN), so the root task can read the physical counter directly. */
+static inline u64 timer_read(void)
+{
+    u64 v;
+    __asm__ volatile("mrs %0, cntpct_el0" : "=r"(v));
+    return v;
+}
+
 static void udelay(u32 us)
 {
-    volatile u32 i;
-    for (i = 0; i < us * 2000; i++) __asm__ volatile("nop");
+    static u32 freq;              /* cached CNTFRQ_EL0 (Hz) */
+    u64 start, target;
+
+    if (freq == 0)
+        __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(freq));
+
+    start = timer_read();
+    target = start + (u64)us * freq / 1000000ULL;
+    while (timer_read() < target)
+        ;                         /* calibrated hardware wait */
 }
 
 static u32 mdio_read(u32 phy, u32 reg)
