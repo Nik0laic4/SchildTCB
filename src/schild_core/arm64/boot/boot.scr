@@ -1,0 +1,10 @@
+# U-Boot script: load the seL4/GENET image over TFTP and run it, so the Pi 4
+# boots without a manual interrupt + tftp + go.
+#
+# Place on the boot FAT partition (e.g. the SSD's /boot) either as this raw
+# text (U-Boot `source` runs it) or compiled:
+#   mkimage -T script -C none -n "Schild TCB boot" -d boot.scr boot.scr.uimg
+setenv ipaddr 192.168.4.2
+setenv serverip 192.168.4.1
+tftp 0x10000000 sel4test-driver-image-arm-bcm2711
+go 0x10000000
