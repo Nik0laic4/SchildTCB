@@ -20,7 +20,7 @@ Moves the GENET DMA frame from Device/uncached to Normal cacheable (WB-WA) with 
 
 - **`sel4_mmio.c`:** `alloc_dma_2m(vaddr, cached)` — `cached` selects Normal cacheable (`map_page_cached`, attr=3) vs Device; `page_clean`/`page_invalidate` are now real `dc civac` + `dsb sy` over absolute VAs (previously no-ops); the GENET child maps its DMA frame `ATTR_CACHEABLE`.
 - **`genet.c`:** `genet_send` cleans the full TX `len` (was a fixed 64 bytes); `genet_recv` invalidates the RX buffer by absolute VA; `genet_init_device` cleans the PA-handoff word to DRAM before the root unmaps the frame (seL4 `ARMPageUnmap` clears PTE+TLB, not D-cache); `genet_child_main` invalidates that word before reading it.
-- **Kernel (out-of-tree, `/tmp/sel4arm`):** `makeUserPagePTE` forces Inner-Shareable (`SMP_SHARE`) for cacheable user pages even in a non-SMP build — required so `dc civac` reaches DRAM where the non-coherent GENET reads. **Not yet captured as a `patches/` file** (reproducibility gap; see ROADMAP §6.2).
+- **Kernel (out-of-tree, `/tmp/sel4arm`):** `makeUserPagePTE` forces Inner-Shareable (`SMP_SHARE`) for cacheable user pages even in a non-SMP build — required so `dc civac` reaches DRAM where the non-coherent GENET reads. Deliberately **not** a `patches/` file: `SMP_TERNARY(SMP_SHARE, 0)` already yields Inner-Shareable when SMP is enabled, so this temporary non-SMP edit disappears with task (3) SMP (avoid-patches policy, `AS8_UPSTREAM_PLAYBOOK.md`).
 - **Requirement IDs:** `GENET-HLR-8`, `GENET-LLR-8.1` (`REQUIREMENTS_ARM64_NET.md` §6).
 - **gates:** `build_root.sh` PASS (root_task.elf + child.elf); hardware boot PASS on Pi 4 (serial log markers above).
 
