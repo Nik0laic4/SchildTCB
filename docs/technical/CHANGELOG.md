@@ -12,6 +12,15 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.71 (2026-11-30) — GENET DMA cache-coherency (Normal + `dc civac`) — *pending*
+
+**Code landed, hardware validation pending.** Moves the GENET DMA frame from Device/uncached to Normal cacheable (WB-WA) with explicit `dc civac` maintenance around every RX/TX hand-off; the virtio-net polygon keeps its frame Device/uncached (unchanged).
+
+- **`sel4_mmio.c`:** `alloc_dma_2m(vaddr, cached)` — `cached` selects Normal cacheable (`map_page_cached`, attr=3) vs Device; `page_clean`/`page_invalidate` are now real `dc civac` + `dsb sy` over absolute VAs (previously no-ops); the GENET child maps its DMA frame `ATTR_CACHEABLE`.
+- **`genet.c`:** `genet_send` cleans the full TX `len` (was a fixed 64 bytes); `genet_recv` invalidates the RX buffer by absolute VA; `genet_init_device` cleans the PA-handoff word to DRAM before the root unmaps the frame (seL4 `ARMPageUnmap` clears PTE+TLB, not D-cache); `genet_child_main` invalidates that word before reading it.
+- **Requirement IDs:** `GENET-HLR-8`, `GENET-LLR-8.1` (`REQUIREMENTS_ARM64_NET.md` §6).
+- **gates:** `build_root.sh` PASS (root_task.elf + child.elf). Hardware run on Pi 4 **pending** — this is a coherency-sensitive change (the "no ARP reply" class); do not mark validated until `genet child: OK (own VSpace)` prints on a cacheable frame.
+
 ## v0.70 (2026-11-30) — GENET hardware-timer IRQ (PPI 30)
 
 **Validated on real Raspberry Pi 4: the ARM generic timer IRQ is wired through the GIC — `CNTP_TVAL_EL0`/`CNTP_CTL_EL0` (PPI 30) → seL4 IRQ 30 → badged notification → waiter → `timer: fired` → `genet timer: OK`, followed by the full child stack (`genet child: OK (own VSpace)`).**

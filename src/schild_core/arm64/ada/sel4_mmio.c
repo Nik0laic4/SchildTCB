@@ -99,7 +99,9 @@ static u64 map_page(u64 page_cap, u64 vaddr)
     return info_label(sel4_call(page_cap, info, vaddr, 3, 0, 0));
 }
 
-/* Map a large/small page as Normal cacheable (attr=3) — for the DMA frame. */
+/* Map a large/small page as Normal cacheable (attr=3) — for the DMA frame.
+ * attr bit0 = seL4_ARM_PageCacheable (Normal WB-WA via the kernel MAIR);
+ * bit1 (parity) is a no-op outside hyp mode. */
 static u64 map_page_cached(u64 page_cap, u64 vaddr)
 {
     u64 info = (40ULL << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap */
@@ -107,18 +109,36 @@ static u64 map_page_cached(u64 page_cap, u64 vaddr)
     return info_label(sel4_call(page_cap, info, vaddr, 3, 3, 0)); /* attr=3 */
 }
 
-/* Cache maintenance for the DMA large page (2 MiB): clean = TX, invalidate = RX.
- * The DMA frame is mapped Device (attr=0, uncached) by alloc_dma_2m, so the
- * cache is bypassed and the flush is redundant; a no-op avoids the seL4
- * "Frame is not mapped" fault on the handoff-mapped frame in the ELF child. */
+/* GENET-LLR-8.1: cache maintenance for the DMA frame (2 MiB, Normal cacheable).
+ * The GENET DMA master is non-coherent (it reads/writes DRAM directly), so the
+ * CPU must clean (TX) / invalidate (RX) by virtual address to the point of
+ * coherency before handing a buffer over.  `dc civac` (clean + invalidate) is
+ * used for both directions per the GENET dossier (`dc civac`, not `dc cvac`);
+ * for RX it is safe because the RX buffers are never CPU-written, so there is
+ * no dirty data for the "clean" half to overwrite.
+ *
+ * `start`/`end` are *absolute* VAs in the current VSpace: the root passes its
+ * 0x800000-based VA, the ELF child passes 0x600000.  (A no-op previously hid a
+ * "frame not mapped" fault when the child flushed the root's VA; absolute VAs
+ * make the maintenance target the frame mapped in the running VSpace.) */
+static inline void cache_maint_va_range(u64 start, u64 end)
+{
+    u64 va;
+    start &= ~63ULL;                 /* 64-byte cache line (Cortex-A72) */
+    end = (end + 63ULL) & ~63ULL;
+    for (va = start; va < end; va += 64)
+        __asm__ volatile("dc civac, %0" : : "r"(va) : "memory");
+    __asm__ volatile("dsb sy" : : : "memory");
+}
+
 u64 page_clean(u64 start, u64 end)
 {
-    (void)start; (void)end;
+    cache_maint_va_range(start, end);
     return 0;
 }
 u64 page_invalidate(u64 start, u64 end)
 {
-    (void)start; (void)end;
+    cache_maint_va_range(start, end);
     return 0;
 }
 
@@ -640,8 +660,9 @@ static inline void mmio32w(volatile u32 *b, u32 off, u32 v) { b[off / 4] = v; }
 
 
 /* Retype a RAM untyped into a 2 MiB large page mapped at `vaddr`; return its
- * physical address (for DMA), or 0 on failure. */
-u64 alloc_dma_2m(u64 vaddr)
+ * physical address (for DMA), or 0 on failure.  `cached` selects Normal
+ * cacheable (attr=3, WB-WA) vs Device (attr=0, nGnRnE). */
+u64 alloc_dma_2m(u64 vaddr, u64 cached)
 {
     u64 bi = rt_bootinfo;
     u64 start = bi_word(bi, BI_UNTYPED_START);
@@ -659,10 +680,15 @@ u64 alloc_dma_2m(u64 vaddr)
         u64 target = next_slot++;
         mark_untyped_used(slot);
         if (retype_large_page(slot, target) != 0) return 0;
-        /* Map the DMA frame Device (attr=0, nGnRnE) so CPU writes go straight
-         * to DRAM — no cache clean needed for the non-coherent GENET DMA master,
-         * and no WB-WA/Device mismatched-attribute ambiguity. */
-        if (map_page(target, vaddr) != 0) return 0;
+        /* GENET-LLR-8.1: the non-coherent GENET DMA master runs with the frame
+         * Normal cacheable (WB-WA) + explicit `dc civac` around RX/TX; the
+         * virtio-net polygon keeps the frame Device/uncached (no cache maint
+         * there). */
+        if (cached) {
+            if (map_page_cached(target, vaddr) != 0) return 0;
+        } else {
+            if (map_page(target, vaddr) != 0) return 0;
+        }
         dma_page_cap = target;
         return paddr;
     }
@@ -907,7 +933,7 @@ int virtio_net_init_device(void)
             VIRTIO_STATUS_ACKNOWLEDGE | VIRTIO_STATUS_DRIVER | VIRTIO_STATUS_FEATURES_OK);
     mmio32w(net_regs, 0x028, 4096);
 
-    dma_pa = alloc_dma_2m(0x600000ULL);
+    dma_pa = alloc_dma_2m(0x600000ULL, 0 /* virtio: Device/uncached */);
     if (dma_pa == 0) return 0;
     dma = (volatile u8 *)0x600000ULL;
     net_dma = dma;
@@ -1676,7 +1702,7 @@ u64 schild_elf_child_test(void)
  *
  * Handoff layout (fixed; mirrored by the root and the child entry):
  *   device MMIO  0x200000 (large page, uncached)   -> registers at 0x203e00
- *   DMA frame    0x600000 (large page, uncached)
+ *   DMA frame    0x600000 (large page, cacheable — GENET; virtio keeps it uncached)
  *   child IPC    0x900000 (4 KiB, cacheable)
  *   child CSpace: 0=self CNode, 1=RAM untyped, 2=IRQ handler, 3=VSpace,
  *                 4=result ntfn (badge 42), 5..8=IRQ retype targets.
@@ -1929,7 +1955,7 @@ u64 genet_elf_child_test(void)
                       RIGHTS_RW, 0 /* device, uncached */) != 0) { return 0; }
     }
     if (unmap_frame(dma_page_cap) != 0) { return 0; }
-    if (map_frame(dma_page_cap, vspace_slot, 0x600000, RIGHTS_RW, 0 /* DMA, uncached */) != 0) { return 0; }
+    if (map_frame(dma_page_cap, vspace_slot, 0x600000, RIGHTS_RW, ATTR_CACHEABLE /* DMA, Normal (GENET-LLR-8.1) */) != 0) { return 0; }
 
 /* 5. Load the child ELF segments. */
     seg_untyped = find_ram_untyped(17);

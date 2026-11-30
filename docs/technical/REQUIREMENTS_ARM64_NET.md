@@ -106,6 +106,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-HLR-5` | Автозагрузка (U-Boot `BOOTMETH_SCRIPT` + `boot.scr.uimg`) |
 | `GENET-HLR-6` | IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189 → notification → waiter) в root и child |
 | `GENET-HLR-7` | Таймер IRQ (`CNTP_TVAL/CTL` + PPI 30 → seL4 IRQ 30 → ntfn → waiter) + `udelay`-sleep + deadline (в коде `GENET-TIMER-1`) |
+| `GENET-HLR-8` | DMA cache-coherency: DMA-фрейм Normal cacheable (WB-WA) + `dc civac` вокруг RX/TX (не Device/uncached) |
 
 ### 6.3 Low-level требования
 
@@ -116,6 +117,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-LLR-4.1` | `KernelArmExportPCNTUser=ON` (`cntkctl_el1.EL0PCTEN`) — НЕ через `head.S` |
 | `GENET-LLR-6.1` | IRQ: `IRQControl_Get(189)` → badged ntfn → waiter (`seL4_Wait`→`IRQHandler_Ack`→`genet_irq_ack`) |
 | `GENET-LLR-7.1` | `KernelArmExportPTMRUser=ON` (`cntkctl_el1.EL0PTEN`); `IRQControl_Get(30)` → ntfn → timer-waiter |
+| `GENET-LLR-8.1` | DMA-фрейм маппится Normal cacheable (`ARMPageMap` attr `seL4_ARM_PageCacheable`); `page_clean`/`page_invalidate` = `dc civac` + `dsb sy` по абсолютному VA; handoff-слово (PA) чистится в root до `ARMPageUnmap` и инвалидируется в child до чтения |
 
 ### 6.4 Матрица трассировки
 
@@ -132,6 +134,8 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-LLR-6.1` | `sel4_mmio.c` | `sel4_irq_control_get(189)`, `sel4_irq_handler_set_ntfn`, `genet_irq_ack` | (покрывается `HLR-6`) |
 | `GENET-HLR-7` | `sel4_mmio.c`, `genet.c` | `genet_timer_irq_setup`, `genet_timer_waiter`, `genet_timer_set`/`genet_timer_ack`, `udelay`, `genet_recv_wait` | `timer: fired` → `genet timer: OK` |
 | `GENET-LLR-7.1` | ядро seL4 | `KernelArmExportPTMRUser=ON`; `sel4_irq_control_get(30)` | `genet timer: OK` |
+| `GENET-HLR-8` | `sel4_mmio.c`, `genet.c` | `alloc_dma_2m(…, cached)`, `map_page_cached`, `page_clean`/`page_invalidate` (`dc civac`), `genet_send`/`genet_recv` | (pending: `genet child: OK` на cacheable-фрейме) |
+| `GENET-LLR-8.1` | `sel4_mmio.c` | `cache_maint_va_range` (`dc civac` + `dsb sy`), `map_frame(…, ATTR_CACHEABLE)` | (покрывается `HLR-8`) |
 
 ---
 

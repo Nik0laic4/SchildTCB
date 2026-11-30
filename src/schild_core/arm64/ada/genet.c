@@ -13,7 +13,7 @@
 
 /* Provided by sel4_mmio.c: map a device untyped, and carve a 2 MiB RAM frame. */
 u64 schild_map_mmio_4k(u64 phys, u64 vaddr);
-u64 alloc_dma_2m(u64 vaddr);
+u64 alloc_dma_2m(u64 vaddr, u64 cached);
 u64 page_clean(u64 start, u64 end);
 u64 page_invalidate(u64 start, u64 end);
 void schild_set_dma_cap(u64 cap);
@@ -234,7 +234,7 @@ int genet_init_device(void)
 
     genet_clock_check();
 
-    rx_bufs_pa = alloc_dma_2m(0x800000ULL);
+    rx_bufs_pa = alloc_dma_2m(0x800000ULL, 1 /* Normal cacheable, GENET-LLR-8.1 */);
     if (rx_bufs_pa == 0) return 0;
     rx_bufs = (u8 *)0x800000ULL;
     tx_buf_pa = rx_bufs_pa + RX_TOTAL_BUFSIZE;
@@ -243,6 +243,11 @@ int genet_init_device(void)
     rx_index = 0;
 
     *(volatile u64 *)(rx_bufs + RX_TOTAL_BUFSIZE) = rx_bufs_pa;
+    /* GENET-LLR-8.1: clean the handoff word to DRAM before the frame is unmapped
+     * from the root VSpace and remapped into the child — seL4 ARMPageUnmap clears
+     * the PTE + TLB but not the D-cache, so a dirty write-back line here would be
+     * lost (same class as the ELF-loader I-cache gotcha). */
+    page_clean((u64)tx_buf, (u64)tx_buf + 8);
     inited = 1;
     return 1;
 }
@@ -404,7 +409,10 @@ int genet_send(const u8 *frame, u32 len)
         for (i = len; i < 60; i++) tx_buf[i] = 0;
         len = 60;
     }
-    page_clean(RX_TOTAL_BUFSIZE, RX_TOTAL_BUFSIZE + 64);
+    /* GENET-LLR-8.1: flush the TX frame to DRAM (dc civac) before the descriptor
+     * + producer-index kick tell the non-coherent GENET to read it.  Cover the
+     * full `len` (the old fixed 64 bytes would under-clean a >64-byte frame). */
+    page_clean((u64)tx_buf, (u64)tx_buf + len);
 
     len_stat = (len << DMA_BUFLENGTH_SHIFT) | (0x3F << DMA_TX_QTAG_SHIFT) |
                DMA_TX_APPEND_CRC | DMA_SOP | DMA_EOP;
@@ -436,7 +444,10 @@ int genet_recv(u8 *out)
 
     if (prod == rx_c_index) return 0;
 
-    page_invalidate(rx_index * RX_BUF_LENGTH, rx_index * RX_BUF_LENGTH + RX_BUF_LENGTH);
+    /* GENET-LLR-8.1: the non-coherent GENET wrote this RX buffer straight to
+     * DRAM; drop the stale D-cache line before the CPU reads it. */
+    page_invalidate((u64)rx_bufs + rx_index * RX_BUF_LENGTH,
+                    (u64)rx_bufs + rx_index * RX_BUF_LENGTH + RX_BUF_LENGTH);
 
     len_stat = rd(desc + DMA_DESC_LENGTH_STATUS);
     addr_lo = rd(desc + DMA_DESC_ADDRESS_LO);
@@ -1197,6 +1208,10 @@ void genet_child_main(void)
 {
     mac = (volatile u8 *)0x500000;
     rx_bufs = (u8 *)0x600000;
+    /* GENET-LLR-8.1: drop any stale line before reading the handoff word the
+     * root cleaned to DRAM (the child maps the same frame at 0x600000). */
+    page_invalidate((u64)(rx_bufs + RX_TOTAL_BUFSIZE),
+                    (u64)(rx_bufs + RX_TOTAL_BUFSIZE) + 8);
     rx_bufs_pa = *(volatile u64 *)(rx_bufs + RX_TOTAL_BUFSIZE);
     tx_buf_pa = rx_bufs_pa + RX_TOTAL_BUFSIZE;
     tx_buf = rx_bufs + RX_TOTAL_BUFSIZE;
