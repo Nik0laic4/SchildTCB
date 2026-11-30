@@ -12,6 +12,17 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.70 (2026-11-30) — GENET hardware-timer IRQ (PPI 30)
+
+**Validated on real Raspberry Pi 4: the ARM generic timer IRQ is wired through the GIC — `CNTP_TVAL_EL0`/`CNTP_CTL_EL0` (PPI 30) → seL4 IRQ 30 → badged notification → waiter → `timer: fired` → `genet timer: OK`, followed by the full child stack (`genet child: OK (own VSpace)`).**
+
+- **Timer IRQ (`genet.c`):** `genet_timer_set(us)` (CNTP_TVAL = us·freq/1e6, CNTP_CTL = ENABLE) + `genet_timer_ack()` (CNTP_CTL = 0).
+- **seL4 timer path (`sel4_mmio.c`):** `genet_timer_irq_setup()` (IRQControl_Get PPI 30 → badged notification → waiter TCB), `genet_timer_waiter()` (`seL4_Wait` → `IRQHandler_Ack` → `genet_timer_ack` → signal), `genet_timer_poll()`.
+- **Kernel config:** `KernelArmExportPTMRUser=ON` (EL0 write access to CNTP_TVAL/CTL, `cntkctl_el1.EL0PTEN`).
+- **gates:** hardware boot OK, `timer: fired` + `genet timer: OK`.
+
+*Item 2 (timer) — the IRQ infrastructure is validated; replacing the busy-wait `udelay` and adding the IRQ-wait timeout are the remaining wiring.*
+
 ## v0.69 (2026-11-30) — GENET IRQ-driven RX (root task)
 
 **Validated on real Raspberry Pi 4: both the root `genet_net_run` and the ELF child now receive via the GENET interrupt instead of busy-polling — GIC SPI 157 → seL4 IRQ 189 → badged notification → waiter thread (`seL4_Wait` → `IRQHandler_Ack` → `genet_irq_ack`) → `genet_recv`; the full stack prints `genet net: full stack OK` (root) and `genet child: OK (own VSpace)` (child).**
