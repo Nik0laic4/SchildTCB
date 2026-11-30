@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: 794px 1123px; margin: 0; }
+  :root {
+    --c-bg: #f3f4f4;
+    --c-accent: #1a6e97;
+    --c-text: #161819;
+    --c-muted: #777d81;
+    --c-mid: #436475;
+  }
+  html, body { margin: 0; padding: 0; width: 794px; height: 1123px; background: var(--c-bg); font-family: 'Noto Sans SC', 'DejaVu Sans', sans-serif; }
+  @media screen {
+    html { height: auto; display: flex; justify-content: center; min-height: 100vh; background: var(--c-bg); }
+    body { transform-origin: top center; scale: min(1, calc(100vw / 794), calc(100vh / 1123)); margin: 0 auto; box-shadow: 0 0 40px rgba(0,0,0,0.12); }
+  }
+  .cover { width: 794px; height: 1123px; position: relative; }
+  .layer1 { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
+  .grid-bg {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(26,110,151,0.05) 0.5px, transparent 0.5px),
+      linear-gradient(90deg, rgba(26,110,151,0.05) 0.5px, transparent 0.5px);
+    background-size: 50px 50px;
+  }
+  .layer2 { position: absolute; inset: 0; z-index: 2; }
+  .anchor-line { position: absolute; left: 95px; top: 112px; bottom: 112px; width: 6px; background: var(--c-mid); }
+  .layer3 { position: absolute; inset: 0; z-index: 3; }
+  .kicker { position: absolute; left: 143px; top: 168px; font-size: 15px; font-weight: 400; letter-spacing: 3px; color: var(--c-muted); text-transform: uppercase; }
+  .title-main { position: absolute; left: 143px; top: 320px; max-width: 560px; font-size: 58px; font-weight: 700; line-height: 1.15; color: var(--c-text); }
+  .title-sub { position: absolute; left: 143px; top: 396px; max-width: 560px; font-size: 58px; font-weight: 700; line-height: 1.15; color: var(--c-accent); }
+  .summary { position: absolute; left: 143px; top: 585px; max-width: 476px; font-size: 16px; line-height: 1.6; color: #3d4245; }
+  .meta { position: absolute; left: 143px; top: 810px; font-size: 15px; line-height: 1.7; color: #3d4245; }
+  .meta b { color: var(--c-text); }
+  .meta .dim { color: var(--c-muted); }
+  .footer { position: absolute; left: 143px; bottom: 132px; font-size: 13px; letter-spacing: 2.5px; color: var(--c-muted); text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div class="cover">
+  <div class="layer1"><div class="grid-bg"></div></div>
+  <div class="layer2"><div class="anchor-line"></div></div>
+  <div class="layer3">
+    <div class="kicker">Открытый исследовательский проект</div>
+    <div class="title-main">SchildTCB</div>
+    <div class="title-sub">Обзор проекта</div>
+    <div class="summary">Как устроена доверенная вычислительная база, корректность которой проверена математически: микроядро seL4, системный код на Ada/SPARK и периферия, изолированная от доказанного ядра. Без сертификатов и маркетинга — только то, что проверено машиной или явно помечено как незакрытое.</div>
+    <div class="meta">
+      <b>Платформы:</b> <span class="dim">x86_64 (QEMU, ThinkPad T580) · ARM64 (QEMU, Raspberry Pi 4B)</span><br>
+      <b>Авторы:</b> <span class="dim">Ирганов А.Н. · проект развивается как человеко-машинный конвейер с ИИ-агентом</span>
+    </div>
+    <div class="footer">nik0laic4.github.io/SchildTCB</div>
+  </div>
+</div>
+</body>
+</html>

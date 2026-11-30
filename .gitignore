@@ -22,6 +22,7 @@ __pycache__/
 # Landing-page deliverable PDF (served via GitHub Pages) — a publication
 # artifact, not an auto-generated report.
 !docs/SchildTCB_textbook.pdf
+!docs/SchildTCB_overview.pdf
 
 # Two-circuit build (SCHILD_PROFILE=private): the full daemon bodies live in
 # private/root_task/ and are OVERLAID over the stubs in tools/sel4/src by

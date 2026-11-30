@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { width: 900px; background: #ffffff; font-family: 'Noto Sans SC', 'DejaVu Sans', sans-serif; }
+  .canvas { width: 900px; padding: 24px 28px; background: #ffffff; }
+  .tier { border-radius: 8px; padding: 16px 18px 14px; margin-bottom: 0; }
+  .tier-a { background: #eef4f7; border: 2px solid #344853; }
+  .tier-b { background: #f4f6f7; border: 1.5px solid #abc0ca; }
+  .tier-c { background: #f8f9fa; border: 1.5px dashed #bbc5ca; }
+  .tier-head { display: flex; align-items: baseline; margin-bottom: 10px; }
+  .tier-badge { font-size: 15px; font-weight: 700; color: #ffffff; background: #344853; border-radius: 4px; padding: 3px 10px; margin-right: 12px; white-space: nowrap; }
+  .tier-b .tier-badge { background: #4c6571; }
+  .tier-c .tier-badge { background: #858b8e; }
+  .tier-title { font-size: 15px; font-weight: 700; color: #151718; }
+  .tier-claim { font-size: 12.5px; color: #237ca9; font-weight: 600; margin-left: 14px; }
+  .tier-body { font-size: 12px; color: #33373a; line-height: 1.55; }
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .chip { background: #ffffff; border: 1px solid #abc0ca; border-radius: 5px; padding: 4px 10px; font-size: 11.5px; color: #33373a; }
+  .connector { display: flex; align-items: center; justify-content: center; height: 46px; position: relative; }
+  .arrow-line { position: absolute; left: 50%; top: 4px; bottom: 20px; width: 2px; background: #4c6571; }
+  .arrow-head { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 10px solid #4c6571; }
+  .connector-label { position: relative; z-index: 2; background: #ffffff; border: 1px solid #abc0ca; border-radius: 10px; font-size: 10.5px; color: #4c6571; padding: 2px 12px; }
+  .caption-note { font-size: 11px; color: #858b8e; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <div class="tier tier-c">
+    <div class="tier-head">
+      <span class="tier-badge">Уровень C</span>
+      <span class="tier-title">Внешний код и заготовки</span>
+      <span class="tier-claim">сформулирован явно, не доказан</span>
+    </div>
+    <div class="tier-body">То, что сознательно вынесено за границу доверия: наборы правил фаервола, криптография фильтра пакетов, приложения. Ничего из этого не заявлено доказанным.</div>
+  </div>
+
+  <div class="connector">
+    <div class="arrow-line"></div>
+    <div class="arrow-head"></div>
+    <span class="connector-label">интеграция без права записи в ядро</span>
+  </div>
+
+  <div class="tier tier-b">
+    <div class="tier-head">
+      <span class="tier-badge">Уровень B</span>
+      <span class="tier-title">Изолированная периферия</span>
+      <span class="tier-claim">надёжность через изоляцию</span>
+    </div>
+    <div class="tier-body">Сетевые драйверы (e1000e/I219-V на x86, GENET на Raspberry Pi 4) и хранилище (NVMe + SchildFS) — работают в собственных доменах со своими таблицами страниц. У формального доказательства нет «спецификации железа», поэтому драйвер изолируется: его сбой поглощается и не достигает уровня A.</div>
+  </div>
+
+  <div class="connector">
+    <div class="arrow-line"></div>
+    <div class="arrow-head"></div>
+    <span class="connector-label">только проверенные вызовы через шов syscalls</span>
+  </div>
+
+  <div class="tier tier-a">
+    <div class="tier-head">
+      <span class="tier-badge">Уровень A</span>
+      <span class="tier-title">Доказанное ядро</span>
+      <span class="tier-claim">0 недоказанных условий верификации</span>
+    </div>
+    <div class="tier-body">seL4 (микроядро с математическим доказательством функциональной корректности) + корневая задача и демоны на Ada/SPARK: мандатная модель доступа (MLS Bell-LaPadula), менеджер загрузки A/B с защитой от циклических сбоев, аудит-журнал, вердикты фаервола.</div>
+    <div class="grid">
+      <span class="chip">seL4 — ~186 КБ</span>
+      <span class="chip">MLS: 5 уровней секретности</span>
+      <span class="chip">SPARK Level 4</span>
+      <span class="chip">~239 КБ корневая задача</span>
+    </div>
+  </div>
+
+  <div class="caption-note">Всё взаимодействие между уровнями — через мандаты (capabilities) и IPC; прямой доступ к памяти чужого уровня невозможен архитектурно.</div>
+</div>
+</body>
+</html>
