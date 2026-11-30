@@ -134,7 +134,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-LLR-6.1` | `sel4_mmio.c` | `sel4_irq_control_get(189)`, `sel4_irq_handler_set_ntfn`, `genet_irq_ack` | (покрывается `HLR-6`) |
 | `GENET-HLR-7` | `sel4_mmio.c`, `genet.c` | `genet_timer_irq_setup`, `genet_timer_waiter`, `genet_timer_set`/`genet_timer_ack`, `udelay`, `genet_recv_wait` | `timer: fired` → `genet timer: OK` |
 | `GENET-LLR-7.1` | ядро seL4 | `KernelArmExportPTMRUser=ON`; `sel4_irq_control_get(30)` | `genet timer: OK` |
-| `GENET-HLR-8` | `sel4_mmio.c`, `genet.c` | `alloc_dma_2m(…, cached)`, `map_page_cached`, `page_clean`/`page_invalidate` (`dc civac`), `genet_send`/`genet_recv` | (pending: `genet child: OK` на cacheable-фрейме) |
+| `GENET-HLR-8` | `sel4_mmio.c`, `genet.c` | `alloc_dma_2m(…, cached)`, `map_page_cached`, `page_clean`/`page_invalidate` (`dc civac`), `genet_send`/`genet_recv` | `genet child: OK (own VSpace)` на cacheable-фрейме (v0.71, Pi 4) |
 | `GENET-LLR-8.1` | `sel4_mmio.c` | `cache_maint_va_range` (`dc civac` + `dsb sy`), `map_frame(…, ATTR_CACHEABLE)` | (покрывается `HLR-8`) |
 
 ---

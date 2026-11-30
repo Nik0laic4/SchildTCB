@@ -12,14 +12,17 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
-## v0.71 (2026-11-30) — GENET DMA cache-coherency (Normal + `dc civac`) — *pending*
+## v0.71 (2026-11-30) — GENET DMA cache-coherency (Normal + `dc civac`)
 
-**Code landed, hardware validation pending.** Moves the GENET DMA frame from Device/uncached to Normal cacheable (WB-WA) with explicit `dc civac` maintenance around every RX/TX hand-off; the virtio-net polygon keeps its frame Device/uncached (unchanged).
+**Validated on real Raspberry Pi 4: the GENET DMA frame runs Normal cacheable (WB-WA) with explicit `dc civac` maintenance, and the full child stack still passes — `genet timer: OK` → `net: ARP ok` → `net: DHCP offered IP = 192.168.4.105` → `net: [body] SchildTCB-body` → `net: [ack]` → `net: DNS resolved` → `genet child: OK (own VSpace)`. No `net: no ARP reply` (TX reaches the wire, so the clean reaches DRAM).**
+
+Moves the GENET DMA frame from Device/uncached to Normal cacheable (WB-WA) with explicit `dc civac` maintenance around every RX/TX hand-off; the virtio-net polygon keeps its frame Device/uncached (unchanged).
 
 - **`sel4_mmio.c`:** `alloc_dma_2m(vaddr, cached)` — `cached` selects Normal cacheable (`map_page_cached`, attr=3) vs Device; `page_clean`/`page_invalidate` are now real `dc civac` + `dsb sy` over absolute VAs (previously no-ops); the GENET child maps its DMA frame `ATTR_CACHEABLE`.
 - **`genet.c`:** `genet_send` cleans the full TX `len` (was a fixed 64 bytes); `genet_recv` invalidates the RX buffer by absolute VA; `genet_init_device` cleans the PA-handoff word to DRAM before the root unmaps the frame (seL4 `ARMPageUnmap` clears PTE+TLB, not D-cache); `genet_child_main` invalidates that word before reading it.
+- **Kernel (out-of-tree, `/tmp/sel4arm`):** `makeUserPagePTE` forces Inner-Shareable (`SMP_SHARE`) for cacheable user pages even in a non-SMP build — required so `dc civac` reaches DRAM where the non-coherent GENET reads. **Not yet captured as a `patches/` file** (reproducibility gap; see ROADMAP §6.2).
 - **Requirement IDs:** `GENET-HLR-8`, `GENET-LLR-8.1` (`REQUIREMENTS_ARM64_NET.md` §6).
-- **gates:** `build_root.sh` PASS (root_task.elf + child.elf). Hardware run on Pi 4 **pending** — this is a coherency-sensitive change (the "no ARP reply" class); do not mark validated until `genet child: OK (own VSpace)` prints on a cacheable frame.
+- **gates:** `build_root.sh` PASS (root_task.elf + child.elf); hardware boot PASS on Pi 4 (serial log markers above).
 
 ## v0.70 (2026-11-30) — GENET hardware-timer IRQ (PPI 30)
 
