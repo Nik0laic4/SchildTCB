@@ -318,7 +318,7 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
    окружении сборки. CI-автоматизация ✅ (`.github/workflows/arm64-net.yml`).
 2. **Production-фаза GENET (Pi 4), по порядку:**
    - ✅ (1) IRQ-driven RX (root + child) — v0.69;
-   - ⬜ (2) таймер IRQ (`CNTP_TVAL/CTL` + GIC PPI 30, `KernelArmExportPTMRUser=ON`) вместо busy-wait `udelay` + таймауты IRQ-ожидания;
+   - ✅ (2) таймер IRQ (`CNTP_TVAL/CTL` + GIC PPI 30, `KernelArmExportPTMRUser=ON`) + `udelay`-sleep + deadline — v0.70 (deadline — root `genet_net_run`, не прогонялся изолированно);
    - ⬜ (3) SMP на 4 ядра Cortex-A72;
    - ⬜ (4) DMA cache-coherency (Normal + `dc civac`);
    - ⬜ (5) SPARK-верификация протокольных билдеров/парсеров (подъём в Tier A, как x86_64 `T1`).
