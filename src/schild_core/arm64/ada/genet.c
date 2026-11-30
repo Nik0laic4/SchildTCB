@@ -28,6 +28,7 @@ u32  genet_irq_poll(void);
 int  schild_genet_irq_setup(void);   /* child-side IRQ path (own CSpace) */
 int  genet_timer_irq_setup(void);    /* GENET-TIMER-1: PPI 30 -> ntfn + waiter */
 u32  genet_timer_poll(void);         /* GENET-TIMER-1: block until the timer IRQ */
+extern int genet_timer_ready;        /* 1 = timer IRQ bound (udelay may sleep) */
 
 /* PHY bring-up mode:
  *   0 = takeover (the working state: do not touch the PHY, use the bootloader's
@@ -56,6 +57,7 @@ static inline void wr(u32 off, u32 v) { ((volatile u32 *)mac)[off / 4] = v; }
 /* IRQ0 service (defined below); forward-declared for genet_init. */
 void genet_irq_enable_rx(void);
 u32 genet_irq_ack(void);
+void genet_timer_set(u32 us);       /* defined below; used by udelay */
 
 /* Debug console (defined below); forward-declared for the timer test. */
 static void put_str(const char *s);
@@ -74,6 +76,14 @@ static void udelay(u32 us)
 {
     static u32 freq;              /* cached CNTFRQ_EL0 (Hz) */
     u64 start, target;
+
+    /* GENET-TIMER-1: if the timer IRQ is bound (root), sleep instead of
+     * busy-spinning; the child (no timer IRQ) keeps the calibrated spin. */
+    if (genet_timer_ready) {
+        genet_timer_set(us);
+        (void)genet_timer_poll();
+        return;
+    }
 
     if (freq == 0)
         __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(freq));

@@ -1109,6 +1109,7 @@ static u64 genet_timer_ntfn;      /* badged timer IRQ notification cap */
 static u64 genet_timer_handler;   /* timer IRQ handler cap */
 static u64 genet_timer_main_ntfn; /* timer waiter -> main "timer fired" */
 static u32 genet_timer_count;
+int genet_timer_ready;            /* 1 = timer IRQ bound (udelay may sleep) */
 
 static void __attribute__((noreturn)) genet_timer_waiter(void)
 {
@@ -1157,6 +1158,7 @@ int genet_timer_irq_setup(void)
     if (sel4_tcb_configure(tcb_slot, 0, 2, 0, 3, 0, 0, 0) != 0) return 0;
     if (sel4_tcb_write_registers(tcb_slot, (u64)genet_timer_waiter, GENET_WAITER_SP) != 0) return 0;
 
+    genet_timer_ready = 1;
     return 1;
 }
 
