@@ -12,6 +12,15 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.69 (2026-11-30) — GENET IRQ-driven RX (root task)
+
+**Validated on real Raspberry Pi 4: the root `genet_net_run` now receives via the GENET interrupt instead of busy-polling — GIC SPI 157 → seL4 IRQ 189 → badged notification → waiter thread (`seL4_Wait` → `IRQHandler_Ack` → `genet_irq_ack`) → `genet_recv`; the full stack prints `genet net: full stack OK`.**
+
+- **IRQ registers (`genet.h`/`genet.c`):** INTRL2_0 block (`0x200`), `UMAC_IRQ_RXDMA_DONE = 1<<13` (Rx buffer-done, ring 16), `INTRL2_CPU_MASK_CLEAR` unmasks it, `DMA_MBUF_DONE_THRESH=1` (`0x24`) fires per buffer; `genet_irq_enable_rx()`/`genet_irq_ack()`.
+- **seL4 IRQ path (`sel4_mmio.c`):** `genet_irq_setup()` (`IRQControl_Get` GENET_IRQ 189 + mint badged notification + `IRQHandler_SetNotification` + waiter TCB), `genet_irq_waiter()`, `genet_irq_poll()`.
+- **Ordering:** the RX IRQ is enabled only *after* the handler is bound, so a stale U-Boot RX buffer cannot fire an `Undelivered IRQ`; `genet_init_device` is idempotent (the root stack + the child spawn both call it).
+- **Residual:** the ELF child still busy-polls (`genet_irq_mode=0`); wiring the child's own IRQ cap is the next step. The IRQ wait has no timeout (deferred to the timer-IRQ step).
+
 ## v0.68 (2026-11-30) — GENET autoboot (U-Boot script bootmeth)
 
 **Validated on real Raspberry Pi 4: the Pi boots the image automatically with no manual `tftp`/`go` — `Hit any key to stop autoboot` (not interrupted) → `bootflow scan` → `with script` → TFTP `sel4test-driver-image-arm-bcm2711` → `go 0x10000000` → `net: ARP ok` → `DHCP offered IP` → `genet child: OK (own VSpace)`.**
