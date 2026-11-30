@@ -29,6 +29,8 @@ int  schild_genet_irq_setup(void);   /* child-side IRQ path (own CSpace) */
 int  genet_timer_irq_setup(void);    /* GENET-TIMER-1: PPI 30 -> ntfn + waiter */
 u32  genet_timer_poll(void);         /* GENET-TIMER-1: block until the timer IRQ */
 extern int genet_timer_ready;        /* 1 = timer IRQ bound (udelay may sleep) */
+void genet_timer_fired_clear(void);  /* GENET-TIMER-1: clear the deadline flag */
+int  genet_timer_fired_get(void);    /* GENET-TIMER-1: read the deadline flag */
 
 /* PHY bring-up mode:
  *   0 = takeover (the working state: do not touch the PHY, use the bootloader's
@@ -522,8 +524,16 @@ static int genet_recv_wait(u8 *pkt)
 {
     int n = genet_recv(pkt);
     while (genet_irq_mode && n == 0) {
+        /* GENET-TIMER-1: arm a deadline (root only); genet_irq_poll returns on
+         * the GENET RX IRQ or the timer IRQ (both signal the main notification).
+         * The child has no timer IRQ, so it blocks on the GENET IRQ alone. */
+        if (genet_timer_ready) {
+            genet_timer_fired_clear();
+            genet_timer_set(2000000);   /* 2 s deadline */
+        }
         (void)genet_irq_poll();
         n = genet_recv(pkt);
+        if (n == 0 && genet_timer_fired_get()) break;   /* the deadline */
     }
     return n;
 }

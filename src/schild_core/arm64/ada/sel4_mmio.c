@@ -1110,6 +1110,10 @@ static u64 genet_timer_handler;   /* timer IRQ handler cap */
 static u64 genet_timer_main_ntfn; /* timer waiter -> main "timer fired" */
 static u32 genet_timer_count;
 int genet_timer_ready;            /* 1 = timer IRQ bound (udelay may sleep) */
+static volatile int genet_timer_fired;   /* set by the waiter on each timer IRQ */
+
+void genet_timer_fired_clear(void) { genet_timer_fired = 0; }
+int  genet_timer_fired_get(void)   { return genet_timer_fired; }
 
 static void __attribute__((noreturn)) genet_timer_waiter(void)
 {
@@ -1117,7 +1121,9 @@ static void __attribute__((noreturn)) genet_timer_waiter(void)
         (void)sel4_wait(genet_timer_ntfn);
         (void)sel4_irq_handler_ack(genet_timer_handler);
         genet_timer_ack();
-        sel4_signal(genet_timer_main_ntfn);
+        genet_timer_fired = 1;
+        sel4_signal(genet_timer_main_ntfn);   /* for genet_timer_poll / udelay */
+        sel4_signal(genet_main_ntfn);          /* for the IRQ-wait deadline */
     }
 }
 
