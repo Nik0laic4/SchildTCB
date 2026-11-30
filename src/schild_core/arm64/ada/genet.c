@@ -44,6 +44,10 @@ static const u8 pi_mac[6] = { 0x88, 0xa2, 0x9e, 0xd0, 0x99, 0x79 };
 static inline u32 rd(u32 off) { return ((volatile u32 *)mac)[off / 4]; }
 static inline void wr(u32 off, u32 v) { ((volatile u32 *)mac)[off / 4] = v; }
 
+/* IRQ0 service (defined below); forward-declared for genet_init. */
+void genet_irq_enable_rx(void);
+u32 genet_irq_ack(void);
+
 /* ARM generic timer: the seL4 kernel is built with KernelArmExportPCNTUser=ON,
  * so EL0 can read CNTPCT_EL0 / CNTFRQ_EL0 (check_export_arch_timer sets
  * CNTKCTL_EL1.EL0PCTEN). */
@@ -352,6 +356,11 @@ static int genet_mac_setup(const u8 *hwaddr)
     wr(UMAC_CMD, UMAC_SPEED_1000 << CMD_SPEED_SHIFT);
     wr(UMAC_CMD, rd(UMAC_CMD) | CMD_TX_EN | CMD_RX_EN);
 
+    /* RX "buffer done" interrupt (ring 16).  The GIC SPI 157 is still masked
+     * until the root task binds it to a seL4 notification, so polling keeps
+     * working unchanged; once bound, genet_irq_ack() services it. */
+    genet_irq_enable_rx();
+
     return 1;
 }
 
@@ -418,6 +427,26 @@ int genet_recv(u8 *out)
         rx_index = (rx_index + 1) % RX_DESCS;
         return (int)n;
     }
+}
+
+/* Enable the RX "buffer done" interrupt on the default Rx queue (ring 16).
+ * DMA_MBUF_DONE_THRESH is the number of completed buffers before the IRQ
+ * fires (1 = every buffer).  INTRL2_CPU_MASK_CLEAR clears the mask bit for
+ * UMAC_IRQ_RXDMA_DONE (the per-ring "done" mask is active-low). */
+void genet_irq_enable_rx(void)
+{
+    wr(RDMA_RING_REG_BASE + DMA_MBUF_DONE_THRESH, 1);
+    wr(INTRL2_CPU_MASK_CLEAR, UMAC_IRQ_RXDMA_DONE);
+}
+
+/* Acknowledge + clear pending GENET IRQ0 interrupts; returns the pending
+ * status so the caller can drain the matching rings. */
+u32 genet_irq_ack(void)
+{
+    u32 status = rd(INTRL2_CPU_STAT) & ~rd(INTRL2_CPU_MASK_STATUS);
+    if (status)
+        wr(INTRL2_CPU_CLEAR, status);
+    return status;
 }
 
 /* Self-test: init the GENET with a fixed MAC; return 1 on success. */

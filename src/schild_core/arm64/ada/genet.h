@@ -217,6 +217,34 @@ typedef unsigned char      u8;
 #define RDMA_XON_XOFF_THRESH (RDMA_RING_REG_BASE + 0x28)
 #define RDMA_READ_PTR       (RDMA_RING_REG_BASE + 0x2c)
 
+/* ------------------------------------------------------------------ */
+/* INTRL2_0 interrupt block (GENET_INTRL2_0_OFF = 0x0200, Linux bcmgenet.h).
+ * The mask bits are active-low for the per-ring "done" IRQs: writing a bit to
+ * INTRL2_CPU_MASK_CLEAR clears the mask (enables the IRQ), MASK_SET masks it. */
+/* ------------------------------------------------------------------ */
+#define GENET_INTRL2_0_OFF      0x0200
+#define INTRL2_CPU_STAT         (GENET_INTRL2_0_OFF + 0x00)   /* 0x200 */
+#define INTRL2_CPU_SET          (GENET_INTRL2_0_OFF + 0x04)   /* 0x204 */
+#define INTRL2_CPU_CLEAR        (GENET_INTRL2_0_OFF + 0x08)   /* 0x208 */
+#define INTRL2_CPU_MASK_STATUS  (GENET_INTRL2_0_OFF + 0x0c)   /* 0x20c */
+#define INTRL2_CPU_MASK_SET     (GENET_INTRL2_0_OFF + 0x10)   /* 0x210 */
+#define INTRL2_CPU_MASK_CLEAR   (GENET_INTRL2_0_OFF + 0x14)   /* 0x214 */
+
+/* INTRL2 instance 0 interrupt bits (Linux bcmgenet.h). */
+#define UMAC_IRQ_RXDMA_MBDONE   (1u << 13)
+#define UMAC_IRQ_RXDMA_PDONE    (1u << 14)
+#define UMAC_IRQ_RXDMA_BDONE    (1u << 15)
+#define UMAC_IRQ_RXDMA_DONE     UMAC_IRQ_RXDMA_MBDONE
+#define UMAC_IRQ_TXDMA_MBDONE   (1u << 16)
+#define UMAC_IRQ_TXDMA_PDONE    (1u << 17)
+#define UMAC_IRQ_TXDMA_BDONE    (1u << 18)
+#define UMAC_IRQ_TXDMA_DONE     UMAC_IRQ_TXDMA_MBDONE
+
+/* GENET GIC interrupt: bcm2711.dtsi wires the GENET to GIC_SPI 157 (IRQ0)
+ * and 158 (IRQ1).  seL4 numbers IRQs as 32 (PPIs) + SPI. */
+#define GENET_GIC_SPI           157
+#define GENET_IRQ               (32 + GENET_GIC_SPI)   /* seL4 IRQ 189 */
+
 #define TDMA_REG_BASE       (GENET_TDMA_REG_OFF + DMA_RINGS_SIZE)
 #define RDMA_REG_BASE       (GENET_RDMA_REG_OFF + DMA_RINGS_SIZE)
 #define DMA_RING_CFG        0x00
