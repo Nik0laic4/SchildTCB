@@ -105,6 +105,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-HLR-4` | Аппаратный таймер `udelay` (`CNTPCT_EL0`/`CNTFRQ_EL0`, `KernelArmExportPCNTUser=ON`) |
 | `GENET-HLR-5` | Автозагрузка (U-Boot `BOOTMETH_SCRIPT` + `boot.scr.uimg`) |
 | `GENET-HLR-6` | IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189 → notification → waiter) в root и child |
+| `GENET-HLR-7` | Таймер IRQ (`CNTP_TVAL/CTL` + PPI 30 → seL4 IRQ 30 → ntfn → waiter) + `udelay`-sleep + deadline (в коде `GENET-TIMER-1`) |
 
 ### 6.3 Low-level требования
 
@@ -114,6 +115,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-LLR-3.1` | Child-spawn: VSpace + page tables + ELF-segments + I/D-cache flush после копии страницы |
 | `GENET-LLR-4.1` | `KernelArmExportPCNTUser=ON` (`cntkctl_el1.EL0PCTEN`) — НЕ через `head.S` |
 | `GENET-LLR-6.1` | IRQ: `IRQControl_Get(189)` → badged ntfn → waiter (`seL4_Wait`→`IRQHandler_Ack`→`genet_irq_ack`) |
+| `GENET-LLR-7.1` | `KernelArmExportPTMRUser=ON` (`cntkctl_el1.EL0PTEN`); `IRQControl_Get(30)` → ntfn → timer-waiter |
 
 ### 6.4 Матрица трассировки
 
@@ -128,6 +130,8 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-HLR-5` | `boot/boot.scr.uimg`, U-Boot | `bootflow scan` → `script` → `tftp`+`go` | `with script` |
 | `GENET-HLR-6` | `sel4_mmio.c`, `genet.c` | `genet_irq_setup`, `genet_irq_waiter`, `genet_recv_wait` | `genet net: full stack OK` + `genet child: OK` |
 | `GENET-LLR-6.1` | `sel4_mmio.c` | `sel4_irq_control_get(189)`, `sel4_irq_handler_set_ntfn`, `genet_irq_ack` | (покрывается `HLR-6`) |
+| `GENET-HLR-7` | `sel4_mmio.c`, `genet.c` | `genet_timer_irq_setup`, `genet_timer_waiter`, `genet_timer_set`/`genet_timer_ack`, `udelay`, `genet_recv_wait` | `timer: fired` → `genet timer: OK` |
+| `GENET-LLR-7.1` | ядро seL4 | `KernelArmExportPTMRUser=ON`; `sel4_irq_control_get(30)` | `genet timer: OK` |
 
 ---
 
