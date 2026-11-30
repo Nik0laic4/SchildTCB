@@ -1124,11 +1124,18 @@ static void __attribute__((noreturn)) genet_timer_waiter(void)
 int genet_timer_irq_setup(void)
 {
     u64 ram;
-    u64 irq_handler_slot = next_slot++;
-    u64 ntfn_slot = next_slot++;
-    u64 badged_slot = next_slot++;
-    u64 main_ntfn_slot = next_slot++;
-    u64 tcb_slot = next_slot++;
+    u64 irq_handler_slot, ntfn_slot, badged_slot, main_ntfn_slot, tcb_slot;
+
+    /* The timer smoke test runs before genet_init_device()/schild_map_mmio,
+     * so the seL4 IPC buffer and the slot allocator are not yet set up here. */
+    ipc_buf = bi_word(rt_bootinfo, BI_IPCBUF);
+    if (next_slot == 0) next_slot = bi_word(rt_bootinfo, BI_UNTYPED_END);
+
+    irq_handler_slot = next_slot++;
+    ntfn_slot = next_slot++;
+    badged_slot = next_slot++;
+    main_ntfn_slot = next_slot++;
+    tcb_slot = next_slot++;
 
     if (sel4_irq_control_get(4, GENET_TIMER_IRQ, irq_handler_slot, ROOT_CNODE_DEPTH) != 0) return 0;
 
