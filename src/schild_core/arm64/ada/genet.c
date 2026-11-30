@@ -204,7 +204,12 @@ static int genet_mac_setup(const u8 *hwaddr);
  * reads it).  The child does genet_mac_setup in its own VSpace. */
 int genet_init_device(void)
 {
-    u64 va = schild_map_mmio_4k(0xfd580000ULL, 0x500000ULL);
+    static int inited;
+    u64 va;
+
+    if (inited) return 1;   /* idempotent: already mapped + DMA allocated */
+
+    va = schild_map_mmio_4k(0xfd580000ULL, 0x500000ULL);
     if (va == 0) return 0;
     mac = (volatile u8 *)va;
     schild_save_genet_caps();   /* save the GENET caps before the CLKGEN map */
@@ -220,6 +225,7 @@ int genet_init_device(void)
     rx_index = 0;
 
     *(volatile u64 *)(rx_bufs + RX_TOTAL_BUFSIZE) = rx_bufs_pa;
+    inited = 1;
     return 1;
 }
 
