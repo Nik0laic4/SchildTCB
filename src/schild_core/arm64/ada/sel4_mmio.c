@@ -1067,6 +1067,39 @@ int genet_irq_setup(void)
     return 1;
 }
 
+#define NET_CHILD_CNODE_RADIX 4   /* 16 slots (also defined below for the virtio child) */
+
+/* Child-side GENET IRQ setup.  The root minted the IRQ handler into the child
+ * CNode slot 6 (and the RAM untyped into slot 1, the VSpace into slot 3).
+ * Retype a notification (7) + badged copy (8) + main notification (9) + waiter
+ * TCB (10) in the child's own CSpace, bind the IRQ, launch the waiter, and
+ * enable IRQ-driven RX.  The child's DMA frame is at 0x600000 (not the root's
+ * 0x800000), so the waiter stack is parked at the top of that frame. */
+int schild_genet_irq_setup(void)
+{
+    u64 cnode = 0;    /* the child's self CNode */
+    u64 ram   = 1;    /* the child's RAM untyped */
+    u64 vspace = 3;   /* the child's VSpace */
+    u64 irq_handler = 6;   /* the child's IRQ handler cap (root-minted) */
+    const u64 waiter_sp = 0x7f4000ULL;   /* top of the child 2 MiB DMA frame */
+
+    if (retype_object(ram, cnode, 7, 3 /* NotificationObject */, 5) != 0) return 0;
+    if (sel4_cnode_mint(cnode, 8, NET_CHILD_CNODE_RADIX,
+                        cnode, 7, NET_CHILD_CNODE_RADIX, 3, GENET_IRQ) != 0) return 0;
+    if (sel4_irq_handler_set_ntfn(irq_handler, 8) != 0) return 0;
+    genet_irq_ntfn = 8;
+    genet_irq_handler = irq_handler;
+
+    if (retype_object(ram, cnode, 9, 3, 5) != 0) return 0;
+    genet_main_ntfn = 9;
+
+    if (retype_object(ram, cnode, 10, 1 /* TCBObject */, 11) != 0) return 0;
+    if (sel4_tcb_configure(10, 0, cnode, 0, vspace, 0, 0, 0) != 0) return 0;
+    if (sel4_tcb_write_registers(10, (u64)genet_irq_waiter, waiter_sp) != 0) return 0;
+
+    return 1;
+}
+
 /* =============================================================================
  * Child-domain spawn (isolation demo, increment 1).
  *
@@ -1873,6 +1906,14 @@ u64 genet_elf_child_test(void)
     /* Slot 5 = the DMA frame cap (for the child's cache maintenance). */
     if (sel4_cnode_mint(cnode_slot, 5, NET_CHILD_CNODE_RADIX,
                         CAP_ROOT_CNODE, dma_page_cap, ROOT_CNODE_DEPTH, 3, 0) != 0) return 0;
+    /* Slot 6 = the GENET IRQ handler cap (for the child's IRQ-driven RX). */
+    {
+        u64 irq_handler_slot = next_slot++;
+        if (sel4_irq_control_get(4 /* seL4_CapIRQControl */, GENET_IRQ,
+                                 irq_handler_slot, ROOT_CNODE_DEPTH) != 0) return 0;
+        if (sel4_cnode_mint(cnode_slot, 6, NET_CHILD_CNODE_RADIX,
+                            CAP_ROOT_CNODE, irq_handler_slot, ROOT_CNODE_DEPTH, 3, 0) != 0) return 0;
+    }
 
 /* 8. Child TCB: own CSpace + VSpace + IPC buffer, entry = ELF entry. */
     ram = find_ram_untyped(11);

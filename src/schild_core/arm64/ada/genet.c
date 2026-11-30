@@ -25,6 +25,7 @@ void schild_save_genet_caps(void);
  * waiter signals that a GENET RX IRQ was delivered. */
 int  genet_irq_setup(void);
 u32  genet_irq_poll(void);
+int  schild_genet_irq_setup(void);   /* child-side IRQ path (own CSpace) */
 
 /* PHY bring-up mode:
  *   0 = takeover (the working state: do not touch the PHY, use the bootloader's
@@ -1141,10 +1142,15 @@ void genet_child_main(void)
     schild_set_ipc_buf(0x900000);   /* the child IPC buffer (root-mapped) */
     schild_set_dma_cap(5);
 
-    if (genet_mac_setup(pi_mac) < 0)
+    if (genet_mac_setup(pi_mac) < 0) {
         genet_signal(4);
-    else
+    } else {
+        if (schild_genet_irq_setup()) {
+            genet_irq_mode = 1;
+            genet_irq_enable_rx();   /* after the child's IRQ handler is bound */
+        }
         genet_net_run_attached();
+    }
 
     genet_signal(4);
     for (;;) { }
