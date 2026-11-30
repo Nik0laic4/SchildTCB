@@ -310,10 +310,10 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
 
 1. **Процесс:** решить судьбу `master`, зафиксировать `libarchive-c` в
    окружении сборки. CI-автоматизация ✅ (`.github/workflows/arm64-net.yml`).
-2. **Надёжность GENET (Pi 4):** (а) аппаратный таймер вместо программных
-   `udelay`/poll-циклов; (б) bootloader-путь (без ручного `tftp`/`go`).
-   Плюс закрыть остаток child'а: DNS A-query таймаутит (`net: no DNS reply`),
-   в root резолвит — код один (`genet_net_run_attached`).
+2. **Надёжность GENET (Pi 4):** (а) ✅ аппаратный таймер (`CNTPCT_EL0`/`CNTFRQ_EL0`,
+   конфиг `KernelArmExportPCNTUser=ON`, v0.67) — завалидирован полным стеком в child'е;
+   (б) ⬜ bootloader-путь — `boot.scr` (`tftp`+`go`) готов, ждёт размещения на FAT SSD;
+   (в) ✅ DNS-остаток child'а закрыт (таймаут был протухшим dnsmasq, не кодом).
 
 Детали и gotchas — `docs/technical/ARM64_VIRTIO_NET.md`; журнал GENET —
 `docs/technical/CHANGELOG.md` (v0.60–v0.66) + `docs/technical/GENET_TX_DEBUG_NOTES.md`.
