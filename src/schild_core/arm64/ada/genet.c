@@ -44,8 +44,9 @@ static const u8 pi_mac[6] = { 0x88, 0xa2, 0x9e, 0xd0, 0x99, 0x79 };
 static inline u32 rd(u32 off) { return ((volatile u32 *)mac)[off / 4]; }
 static inline void wr(u32 off, u32 v) { ((volatile u32 *)mac)[off / 4] = v; }
 
-/* ARM generic timer: the seL4 head.S enables EL0 counter access (CNTKCTL_EL1
- * EL0PCTEN/EL0VCTEN), so the root task can read the physical counter directly. */
+/* ARM generic timer: the seL4 kernel is built with KernelArmExportPCNTUser=ON,
+ * so EL0 can read CNTPCT_EL0 / CNTFRQ_EL0 (check_export_arch_timer sets
+ * CNTKCTL_EL1.EL0PCTEN). */
 static inline u64 timer_read(void)
 {
     u64 v;
