@@ -362,11 +362,6 @@ static int genet_mac_setup(const u8 *hwaddr)
     wr(UMAC_CMD, UMAC_SPEED_1000 << CMD_SPEED_SHIFT);
     wr(UMAC_CMD, rd(UMAC_CMD) | CMD_TX_EN | CMD_RX_EN);
 
-    /* RX "buffer done" interrupt (ring 16).  The GIC SPI 157 is still masked
-     * until the root task binds it to a seL4 notification, so polling keeps
-     * working unchanged; once bound, genet_irq_ack() services it. */
-    genet_irq_enable_rx();
-
     return 1;
 }
 
@@ -1014,6 +1009,9 @@ int genet_net_run(void)
     if (r < 0) return (r == -1) ? 4 : 5;
     if (!genet_irq_setup()) return 7;   /* GENET IRQ path setup failed */
     genet_irq_mode = 1;
+    /* Enable the RX interrupt only after the seL4 handler is bound, so a
+     * stale U-Boot RX buffer cannot fire an undelivered IRQ. */
+    genet_irq_enable_rx();
     return genet_net_run_attached();
 }
 
