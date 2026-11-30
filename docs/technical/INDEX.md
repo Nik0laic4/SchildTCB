@@ -15,7 +15,7 @@
 | 04 | **Доказательство** | `SPARK_PROOF_TECHNIQUES.md`, `TOOL_QUALIFICATION.md` |
 | 05 | **Философия контрактов** | `../methodology/README.md`, `ASSURANCE.md` §3 (root-cause) |
 | 06 | **Разборы демонов** | `ELF_CHILD_LOADER_DESIGN.md`, `ROOT_TASK_ELF_CHILD_DESIGN.md`, `RING3_NETWORK_MIGRATION.md` |
-| 07 | **Assurance case** | `ASSURANCE.md`, `TRACEABILITY.md`, `FINAL_AUDIT.md`, `RING0_C_AUDIT.md`, `SEL4_PATCHES_ANALYSIS.md` |
+| 07 | **Assurance case** | `ASSURANCE.md`, `TRACEABILITY.md`, `RING0_C_AUDIT.md`, `SEL4_PATCHES_ANALYSIS.md` |
 | 08 | **Residuals (принятые риски)** | `ASSURANCE.md` §9, `HEALTH_CHECK_DESIGN.md` (C9), `C4_FUZZING_PLAN.md` (C4) |
 
 ## Полный указатель (по темам)
@@ -48,7 +48,6 @@
 
 - `TRACEABILITY.md` — матрица требование→код→тест.
 - `TOOL_QUALIFICATION.md` — квалификация инструментов.
-- `FINAL_AUDIT.md` — сводка assurance-доказательств.
 - `RING0_C_AUDIT.md` — аудит ring-0 C (C1).
 - `SEL4_PATCHES_ANALYSIS.md` — анализ патчей seL4 (9 файлов, 7 классов).
 - `HEALTH_CHECK_DESIGN.md` — C9 heartbeat (liveness) дизайн.

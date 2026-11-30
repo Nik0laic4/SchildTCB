@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SchildTCB — Математически доказанная защита</title>
+  <meta name="description" content="SchildTCB — компактное защитное ядро на микроядре seL4 и языке Ada/SPARK: корректность ключевого кода доказана формальным верификатором. Обзор, метрики, границы применимости.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#07111A" media="(prefers-color-scheme: dark)">
+  <!-- Соцсети/мессенджеры: превью-карточка (абсолютные адреса под GitHub Pages). -->
+  <meta property="og:title" content="SchildTCB — математически доказанная защита">
+  <meta property="og:description" content="Защитное ядро на seL4 + Ada/SPARK: корректность доказана формальным верификатором. 0 недоказанных VCs в proof-скоупе, 133 доказанных модуля.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://Nik0laic4.github.io/SchildTCB/">
+  <meta property="og:image" content="https://Nik0laic4.github.io/SchildTCB/og-image.png">
+  <meta property="og:locale" content="ru_RU">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAABmJLR0QA/wD/AP+gvaeTAAAEnElEQVRoge2ab0wTdxzGf2dPsT14URDGtFRKodYFDF1V2AyTMRmwDYmL+5OZkUkc0cVJdHNKnGZT2ZygMxHUjbFuZDK2EbY1OFhgROaIg4EaSRzIwNqWgrK0RmiL9MrtxY/c2D/43vXqjdjPqyfN98/zJHe99tcSDMOg2cwcsQ34SiCA2AQCiE0ggNgEAohNIIDYBAKIDQmsGx11DtsdfrUylfBQeXAwBakEBWht63w6d4vT5fbNFQcombS28uSqJP2MlaBLqLq27m66Rwg5Xe7q2jpIJSiAx+PxzQ8fgEuh9wAm54n0g3t28PID5c2io99+1wiv5xYghJKplAqOlrgRQsk41c/6t9FAALHhdg9MQ4/DPjI+DiwOmTdviTxUkL2CBTjc2d558wawWB9xX8WaTEH2zvpLKBBAbAIBxObeCEAQBBYT/j+LZ1ewS6cHFCAoKAiLsTt3+NmC43KPYSGVSiH1oACUbHKW0+niZwuOyzW5QjoPvFIPCrAgTI7F4I1hfrbg2IZuYhERHgapBwWIjpr8DmAyW/nZgmO22rBQLloIqQcFiI1ZjMXtkdFr/sxw7brl9sgo1nHqaEgLKMBSTaxMOh/rjouXeXkD8cvFLiwomVQbp4a0gAKQpESfmIB149lWfuYgNJ79CYvlumUkKYG0QB9kmY89gkXDDz+O++eQYtzj+b75HNYZaSnALmiA7Iw0/GSxO27VNTTz8Dcjxvomu+MWQoggiKcefxTYBQ0QE618eOWDWJd9/BkPfzNyomJy7KokfUy0EtjF4bPQy7nPYdHWcampReA7oamltf3C5b8tgsAhwLonMzSxKqwL95d4aBreOz007d37zvtYq1WLc7LS4b0cAkgkc/a+thXrX6/+dvREBbx3ekrKPuq60oP1W29sA77/YAiuf/ZY+0J+87nzCCGSlDR89Uny8kT8enFne7fDDhyilYfu1K/E+ueOS5nPvETTXoRQWspDxqoPOflBDEf6TeZIbTKliKcU8arE1b19Jq4TptLbZ1IlrsbTIrXJ/dctXCdwDsAwzBdfn8ErKUW8Dind+jMIYwjDMJaBQW1SOjvqy2/O8BjCJwDDMAeKj7OLdanZVtsQ1wlW25AuNZsdcqD4OD8nPAMwDLP77cPseuWylJbWNnjv+fYLMbpUtn37niLeNvgH8Hq9mwoKWRNyla68shrSWF5ZLVfp2MZNBYVer5e3Df4BGIaZmJgoOlIWHJXAusl6Nq/7at9/1febzOte3MwWU4r41/e9S9P83TM+BsDUGOsjNCtYT2FqfdGRMpd7bGqNyz12sKQ0TK1nyyI0K2qN9b5v5/wc+Fe6rvRs3Lqru7ePfSV8QeiWvA35uc8jhD749PNThqrh3/98Smjj1IbS9xIeWOL7amECIIQ8NF1aXnno2Kmpv2dSlAz99SiAkkl3FWx+NT93LinMwbhgATCWgcHd+4uN9U3/HEsQxNqsNYf27YxadL+IAGwUOgOk3mU8aqgyna/A50lySXJ/TteOVvKWaWMF3+SUAxmobMpyuQQht3LBesTDST1v8GODucG8c7v6fCQQQm1kf4A9VJJkxR/MWygAAAABJRU5ErkJggg==">
+  <style>
+    :root {
+      --bg: #F8FAFC; --surface: #FFFFFF; --text: #0B1C2C;
+      --text-muted: #475569; --border: #E2E8F0; --accent: #2FA5A0;
+      --accent-hover: #258783; --halmos: #0B1C2C;
+      --badge-bg: rgba(47, 165, 160, 0.12);
+      color-scheme: light;
+    }
+    [data-theme="dark"] {
+      --bg: #07111A; --surface: #0E1E2E; --text: #F1F5F9;
+      --text-muted: #94A3B8; --border: #1E3246; --accent: #2FA5A0;
+      --accent-hover: #38BDB7; --halmos: #F8FAFC;
+      --badge-bg: rgba(47, 165, 160, 0.18);
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.6;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      body { transition: none; }
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+    .container { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+    header { padding: 20px 0; border-bottom: 1px solid var(--border); }
+    .nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+    .brand-title { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub { font-weight: 500; color: var(--accent); margin-left: 1px; }
+    .controls { display: flex; gap: 10px; }
+    button.ctrl-btn {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    }
+    button.ctrl-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .hero { padding: 52px 0 36px; text-align: center; }
+    .hero-lockup { display: inline-flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 24px; }
+    .hero-wordmark { font-size: clamp(1.7rem, 6vw, 2.3rem); font-weight: 800; letter-spacing: -0.03em; }
+    .hero-wordmark span { font-weight: 400; color: var(--accent); }
+    .badge {
+      display: inline-block; background: var(--badge-bg); color: var(--accent);
+      font-weight: 600; font-size: 0.85rem; padding: 6px 14px; border-radius: 999px; margin-bottom: 18px;
+    }
+    h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.2; font-weight: 800; max-width: 760px; margin: 0 auto 18px; }
+    .hero-desc { font-size: 1.1rem; color: var(--text-muted); max-width: 680px; margin: 0 auto 28px; }
+    .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; }
+    .btn {
+      display: inline-flex; align-items: center; padding: 12px 24px;
+      border-radius: 10px; font-weight: 600; font-size: 1rem; text-decoration: none;
+    }
+    .btn-primary { background: var(--accent); color: #FFFFFF; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); }
+    .news { display: flex; justify-content: center; margin-top: 26px; padding: 0 12px; }
+    .news-inner {
+      display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600;
+      color: var(--accent); background: var(--badge-bg); padding: 8px 16px; border-radius: 999px;
+    }
+    section { padding: 30px 0; }
+    .section-title { font-size: 1.45rem; font-weight: 700; margin-bottom: 16px; }
+    .box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-left: 4px solid var(--accent); border-radius: 12px; padding: 24px;
+    }
+    .box p { color: var(--text-muted); font-size: 1.02rem; margin-bottom: 12px; }
+    .box p:last-child { margin-bottom: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
+    .card-num { color: var(--accent); font-weight: 800; font-size: 0.85rem; margin-bottom: 8px; text-transform: uppercase; }
+    .card h3 { font-size: 1.12rem; margin-bottom: 8px; }
+    .card p { color: var(--text-muted); font-size: 0.95rem; }
+    .metrics {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; text-align: center;
+    }
+    .metric-val { font-size: 1.7rem; font-weight: 800; color: var(--accent); }
+    .metric-label { font-size: 0.88rem; color: var(--text-muted); margin-top: 4px; }
+    .layers { display: flex; flex-direction: column; gap: 12px; }
+    .layer {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+    }
+    .layer-tag {
+      font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 6px;
+      background: var(--badge-bg); color: var(--accent); white-space: nowrap;
+    }
+    footer { margin-top: 40px; padding: 28px 0; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.92rem; }
+    footer a { color: var(--accent); text-decoration: none; }
+    [data-lang="en"] { display: none; }
+    html[lang="en"] [data-lang="ru"] { display: none; }
+    html[lang="en"] [data-lang="en"] { display: initial; }
+    html[lang="en"] p[data-lang="en"] { display: block; }
+    @media (max-width: 640px) {
+      .hero { padding: 36px 0 28px; }
+      .hero-lockup { gap: 12px; }
+      .hero-logo { width: 56px; height: 56px; }
+      .nav { flex-wrap: wrap; }
+    }
+    @media print {
+      .controls, .actions, .news { display: none; }
+      body { background: #FFFFFF; }
+    }
+  </style>
+  <script>
+    // Раннее применение сохранённой темы — до отрисовки, чтобы не мигал светлый фон.
+    (function () {
+      try {
+        var t = localStorage.getItem('schild-theme');
+        if (!t && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) t = 'dark';
+        if (t) document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header id="top">
+    <div class="container nav">
+      <a href="#top" class="brand" aria-label="SchildTCB — наверх">
+        <svg width="34" height="34" viewBox="0 0 512 512" aria-hidden="true">
+          <path d="M112 132 L400 132 L400 252 C400 352 336 416 256 448 C176 416 112 352 112 252 Z"
+                fill="none" stroke="var(--text)" stroke-width="26" stroke-linejoin="round"/>
+          <rect x="194" y="190" width="124" height="176" fill="var(--accent)"/>
+        </svg>
+        <span class="brand-title">Schild<span class="brand-sub">TCB</span></span>
+      </a>
+      <div class="controls">
+        <button class="ctrl-btn" id="langToggle" type="button" aria-label="Switch language / Переключить язык">EN</button>
+        <button class="ctrl-btn" id="themeToggle" type="button" aria-label="Переключить тему">☀ / ☾</button>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <div class="hero">
+      <div class="hero-lockup">
+        <svg class="hero-logo" width="74" height="74" viewBox="0 0 512 512" aria-hidden="true">
+          <path d="M112 132 L400 132 L400 252 C400 352 336 416 256 448 C176 416 112 352 112 252 Z"
+                fill="none" stroke="var(--text)" stroke-width="26" stroke-linejoin="round"/>
+          <rect x="194" y="190" width="124" height="176" fill="var(--accent)"/>
+        </svg>
+        <div class="hero-wordmark">Schild<span>TCB</span></div>
+      </div>
+      <div class="badge">
+        <span data-lang="ru">Открытый исследовательский проект • seL4 + Ada/SPARK 2022</span>
+        <span data-lang="en">Open Research Prototype • seL4 + Ada/SPARK 2022</span>
+      </div>
+      <h1>
+        <span data-lang="ru">Цифровой щит, надёжность которого доказана математически</span>
+        <span data-lang="en">A digital shield whose reliability is mathematically proven</span>
+      </h1>
+      <p class="hero-desc" data-lang="ru">
+        SchildTCB — компактное защитное ядро для критически важных систем. Вместо бесконечного поиска уязвимостей после взломов, его работа заранее проверена строгой математической логикой.
+      </p>
+      <p class="hero-desc" data-lang="en">
+        SchildTCB is a compact trusted computing base for critical systems. Instead of patching bugs after failures, its core behavior is proven error-free using formal logic.
+      </p>
+      <div class="actions">
+        <a href="SchildTCB_textbook.pdf" target="_blank" rel="noopener" class="btn btn-primary">
+          <span data-lang="ru">Читать обзор (PDF)</span>
+          <span data-lang="en">Read the Overview (PDF)</span>
+        </a>
+        <a href="https://github.com/Nik0laic4/SchildTCB" target="_blank" rel="noopener" class="btn btn-secondary">
+          <span data-lang="ru">Исходный код на GitHub</span>
+          <span data-lang="en">Source Code on GitHub</span>
+        </a>
+      </div>
+      <div class="news">
+        <div class="news-inner">
+          <span aria-hidden="true">✓</span>
+          <span data-lang="ru">30.11.2026 — на Raspberry Pi 4B подтверждён полный стек GENET: IRQ-driven RX + таймер IRQ + кешируемый DMA (Normal + dc civac), всё в изолированном ELF-child</span>
+          <span data-lang="en">Nov 30, 2026 — full GENET stack validated on Raspberry Pi 4B: IRQ-driven RX + timer IRQ + cacheable DMA (Normal + dc civac), all in an isolated ELF child</span>
+        </div>
+      </div>
+    </div>
+
+    <section>
+      <div class="metrics">
+        <div>
+          <div class="metric-val">0</div>
+          <div class="metric-label">
+            <span data-lang="ru">недоказанных условий в proof-скоупе (SPARK Level 4)</span>
+            <span data-lang="en">unproved VCs within the proof scope (SPARK Level 4)</span>
+          </div>
+        </div>
+        <div>
+          <div class="metric-val">133</div>
+          <div class="metric-label">
+            <span data-lang="ru">доказанных модулей (SPARK Level 4)</span>
+            <span data-lang="en">proved modules (SPARK Level 4)</span>
+          </div>
+        </div>
+        <div>
+          <div class="metric-val">Ring 3</div>
+          <div class="metric-label">
+            <span data-lang="ru">изоляция драйверов и сервисов от ядра</span>
+            <span data-lang="en">drivers &amp; services isolated from the core</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title">
+        <span data-lang="ru">Зачем это нужно — простыми словами</span>
+        <span data-lang="en">Why it matters — in plain words</span>
+      </h2>
+      <div class="box">
+        <p data-lang="ru">
+          Обычные операционные системы состоят из миллионов строк кода. Найти все скрытые ошибки в них тестированием невозможно, а современные ИИ-инструменты умеют находить и связывать такие уязвимости за считаные минуты.
+        </p>
+        <p data-lang="ru">
+          <strong>SchildTCB</strong> решает эту проблему архитектурно: весь вспомогательный код изолирован за пределами главного ядра, а минимальная критическая основа написана на языке <strong>Ada/SPARK</strong> поверх микроядра <strong>seL4</strong>, где формальный верификатор математически доказывает корректность каждого шага программы ещё до её запуска.
+        </p>
+        <p data-lang="en">
+          Conventional operating systems contain millions of lines of code. Finding every hidden flaw through testing alone is impossible, while modern AI tools can chain subtle vulnerabilities together in minutes.
+        </p>
+        <p data-lang="en">
+          <strong>SchildTCB</strong> solves this by design: all auxiliary code is isolated outside the core, while the minimal trusted foundation is built in <strong>Ada/SPARK</strong> on top of the <strong>seL4</strong> microkernel, where a formal verifier mathematically proves every execution path before deployment.
+        </p>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title">
+        <span data-lang="ru">Как устроена защита (3 уровня доверия)</span>
+        <span data-lang="en">How Protection Is Structured (3 Trust Tiers)</span>
+      </h2>
+      <div class="layers">
+        <div class="layer">
+          <div>
+            <strong><span data-lang="ru">Уровень A — Фундамент (Микроядро seL4 + правила доступа)</span><span data-lang="en">Tier A — Foundation (seL4 Microkernel + Access Rules)</span></strong>
+            <div style="color:var(--text-muted); font-size:0.92rem;">
+              <span data-lang="ru">Минимальное ядро, которое жёстко делит память и процессорное время между задачами.</span>
+              <span data-lang="en">Minimal core strictly partitioning memory and CPU time between isolated tasks.</span>
+            </div>
+          </div>
+          <span class="layer-tag"><span data-lang="ru">SPARK Level 4 • 0 недоказанных VCs</span><span data-lang="en">SPARK Level 4 • 0 unproved VCs</span></span>
+        </div>
+        <div class="layer">
+          <div>
+            <strong><span data-lang="ru">Уровень B — Системные службы в изолированном пространстве</span><span data-lang="en">Tier B — Isolated System Services</span></strong>
+            <div style="color:var(--text-muted); font-size:0.92rem;">
+              <span data-lang="ru">Управление ресурсами и маршрутизация сообщений вынесены в обычный пользовательский режим (Ring 3).</span>
+              <span data-lang="en">Resource management and IPC routing run in unprivileged user space (Ring 3).</span>
+            </div>
+          </div>
+          <span class="layer-tag">Ring 3 Isolation</span>
+        </div>
+        <div class="layer">
+          <div>
+            <strong><span data-lang="ru">Уровень C — Внешние приложения и драйверы</span><span data-lang="en">Tier C — External Apps &amp; Drivers</span></strong>
+            <div style="color:var(--text-muted); font-size:0.92rem;">
+              <span data-lang="ru">Недоверенный контур: даже при сбое или компрометации он заперт в своей ячейке и не видит ядро.</span>
+              <span data-lang="en">The untrusted layer: even if compromised or crashed, it remains locked in its sandbox.</span>
+            </div>
+          </div>
+          <span class="layer-tag">Zero Core Access</span>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2 class="section-title">
+        <span data-lang="ru">Где это применяется и в чём ценность</span>
+        <span data-lang="en">Practical Applications &amp; Value</span>
+      </h2>
+      <div class="grid">
+        <div class="card">
+          <div class="card-num">01 • Q.E.D.</div>
+          <h3><span data-lang="ru">Математика вместо догадок</span><span data-lang="en">Math instead of guesswork</span></h3>
+          <p data-lang="ru">Чёрный знак ∎ в центре щита — символ Халмоша (конец доказательства). Код ядра проверен на отсутствие ошибок времени выполнения: переполнений буферов, выхода за границы массивов, деления на ноль.</p>
+          <p data-lang="en">The solid ∎ mark inside the shield is the Halmos symbol (end of proof). Core code is verified free of runtime errors: buffer overflows, out-of-bounds access, and division by zero.</p>
+        </div>
+        <div class="card">
+          <div class="card-num">02 • Industrial &amp; Edge</div>
+          <h3><span data-lang="ru">Промышленность и контроллеры</span><span data-lang="en">Industrial &amp; Embedded Systems</span></h3>
+          <p data-lang="ru">Подходит для шлюзов безопасности, бортовой электроники и систем управления, где недопустим перехват управления извне. Запуск подтверждён на реальном железе: x86_64 и Raspberry Pi 4 (ARM64).</p>
+          <p data-lang="en">Designed for security gateways, avionics, and control units where external takeover is unacceptable. Boot validated on real hardware: x86_64 and Raspberry Pi 4 (ARM64).</p>
+        </div>
+        <div class="card">
+          <div class="card-num">03 • Open Benchmark</div>
+          <h3><span data-lang="ru">Учебник и полигон для ИИ</span><span data-lang="en">Textbook &amp; AI Verification Benchmark</span></h3>
+          <p data-lang="ru">Репозиторий оформлен как подробное практическое руководство: как с помощью ИИ-ассистентов и прувера строить надёжный системный код без скрытых компромиссов.</p>
+          <p data-lang="en">Structured as a transparent guide showing how AI assistants and formal provers can build high-assurance system software without hidden shortcuts.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="preprint">
+      <h2 class="section-title">
+        <span data-lang="ru">Честные границы и информация об авторе</span>
+        <span data-lang="en">Honest Boundaries &amp; About the Author</span>
+      </h2>
+      <div class="box">
+        <p data-lang="ru">
+          <strong>Границы применимости:</strong> SchildTCB — исследовательский прототип. Проект открыто фиксирует свои текущие ограничения: аппаратная защита от прямого доступа к памяти (IOMMU/DMA) на уровне железа и повторная машинная верификация локальных патчей самого ядра seL4 вынесены за рамки текущего этапа.
+        </p>
+        <p data-lang="ru">
+          <strong>Метрики верификации (proof-скоуп):</strong> из 189 проверяемых модулей доказаны 133 (SPARK Level 4, 0 недоказанных VCs). Вне этого скоупа: 44 модуля с SPARK_Mode Off, 2 без вывода прувера и 10 scaffold-модулей — они не считаются доказанными.
+        </p>
+        <p data-lang="ru">
+          <strong>Автор:</strong> Aleksandr Irganov • Репозиторий и документация: <a href="https://github.com/Nik0laic4/SchildTCB" target="_blank" rel="noopener">GitHub</a> (основной) • <a href="https://codeberg.org/Nik0laic4/SchildTCB" target="_blank" rel="noopener">Codeberg</a> (зеркало)
+        </p>
+        <p data-lang="en">
+          <strong>Scope &amp; Limitations:</strong> SchildTCB is a research prototype. Current boundaries are explicitly documented: hardware-level IOMMU/DMA isolation and re-running the full seL4 proof chain on local kernel patches remain outside the current verification scope.
+        </p>
+        <p data-lang="en">
+          <strong>Verification metrics (proof scope):</strong> of 189 swept modules, 133 are proved (SPARK Level 4, 0 unproved VCs). Outside this scope: 44 modules with SPARK_Mode Off, 2 with no prover output, and 10 scaffold modules — these are not counted as proved.
+        </p>
+        <p data-lang="en">
+          <strong>Author:</strong> Aleksandr Irganov • Repository &amp; documentation: <a href="https://github.com/Nik0laic4/SchildTCB" target="_blank" rel="noopener">GitHub</a> (primary) • <a href="https://codeberg.org/Nik0laic4/SchildTCB" target="_blank" rel="noopener">Codeberg</a> (mirror)
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <div>© 2026 Aleksandr Irganov • SchildTCB Research Project</div>
+      <div><a href="https://github.com/Nik0laic4/SchildTCB" target="_blank" rel="noopener">GitHub</a> • <a href="https://codeberg.org/Nik0laic4/SchildTCB" target="_blank" rel="noopener">Codeberg</a></div>
+    </div>
+  </footer>
+
+  <script>
+    const html = document.documentElement;
+    const langBtn = document.getElementById('langToggle');
+    const themeBtn = document.getElementById('themeToggle');
+    const TITLES = {
+      ru: 'SchildTCB — Математически доказанная защита',
+      en: 'SchildTCB — Mathematically Proven Protection'
+    };
+    function setTheme(t) {
+      html.setAttribute('data-theme', t);
+      try { localStorage.setItem('schild-theme', t); } catch (e) {}
+      themeBtn.textContent = (t === 'dark') ? '☀' : '☾';
+      themeBtn.setAttribute('aria-label', (t === 'dark') ? 'Включить светлую тему' : 'Включить тёмную тему');
+    }
+    function setLang(l) {
+      html.setAttribute('lang', l);
+      try { localStorage.setItem('schild-lang', l); } catch (e) {}
+      document.title = TITLES[l];
+      langBtn.textContent = (l === 'ru') ? 'EN' : 'RU';
+    }
+    themeBtn.addEventListener('click', function () {
+      setTheme(html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+    langBtn.addEventListener('click', function () {
+      setLang(html.getAttribute('lang') === 'ru' ? 'en' : 'ru');
+    });
+    // Восстановление сохранённых настроек посетителя (язык; тема — см. ранний скрипт в <head>).
+    try {
+      var savedLang = localStorage.getItem('schild-lang');
+      if (savedLang === 'en' || savedLang === 'ru') setLang(savedLang);
+    } catch (e) {}
+    setTheme(html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+  </script>
+</body>
+</html>
