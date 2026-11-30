@@ -793,7 +793,7 @@ static void __attribute__((noreturn)) genet_irq_waiter(void)
 }
 
 /* Block until the waiter signals that a GENET IRQ was delivered. */
-static u32 genet_irq_poll(void)
+u32 genet_irq_poll(void)
 {
     (void)sel4_wait(genet_main_ntfn);
     genet_irq_count++;

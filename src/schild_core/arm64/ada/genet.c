@@ -20,6 +20,12 @@ void schild_set_dma_cap(u64 cap);
 void schild_set_ipc_buf(u64 va);
 void schild_save_genet_caps(void);
 
+/* Provided by sel4_mmio.c (root-side IRQ path): bind GENET_IRQ to a seL4
+ * notification + launch the waiter thread; genet_irq_poll blocks until the
+ * waiter signals that a GENET RX IRQ was delivered. */
+int  genet_irq_setup(void);
+u32  genet_irq_poll(void);
+
 /* PHY bring-up mode:
  *   0 = takeover (the working state: do not touch the PHY, use the bootloader's
  *       link — U-Boot's BOOTP/TFTP already brought it up, and the RXC is a
@@ -447,6 +453,24 @@ u32 genet_irq_ack(void)
     if (status)
         wr(INTRL2_CPU_CLEAR, status);
     return status;
+}
+
+/* 1 = the root task bound GENET_IRQ (genet_irq_setup succeeded), so RX waits
+ * block on the seL4 notification; 0 = busy-poll (the child, and any context
+ * without the IRQ path). */
+static int genet_irq_mode;
+
+/* Wait for one RX frame.  IRQ mode blocks on the GENET IRQ notification (the
+ * waiter acks the GIC + clears the GENET status before signalling); poll mode
+ * just calls genet_recv.  Returns the frame length, 0 if none (poll mode). */
+static int genet_recv_wait(u8 *pkt)
+{
+    int n = genet_recv(pkt);
+    while (genet_irq_mode && n == 0) {
+        (void)genet_irq_poll();
+        n = genet_recv(pkt);
+    }
+    return n;
 }
 
 /* Self-test: init the GENET with a fixed MAC; return 1 on success. */
@@ -988,6 +1012,8 @@ int genet_net_run(void)
 {
     int r = genet_init(pi_mac);
     if (r < 0) return (r == -1) ? 4 : 5;
+    if (!genet_irq_setup()) return 7;   /* GENET IRQ path setup failed */
+    genet_irq_mode = 1;
     return genet_net_run_attached();
 }
 
@@ -1005,7 +1031,7 @@ int genet_net_run_attached(void)
     /* --- ARP: resolve the gateway MAC --- */
     build_arp_genet(pkt, pi_mac, pi_ip, host_ip);
     genet_send(pkt, 42);
-    for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv(pkt);
+    for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv_wait(pkt);
     if (n == 0 || pkt[21] != 0x02) { put_str("net: no ARP reply\n"); return 2; }
     for (i = 0; i < 6; i++) gw_mac[i] = pkt[22 + i];
     put_str("net: ARP ok\n");
@@ -1018,7 +1044,7 @@ int genet_net_run_attached(void)
     build_udp_genet(pkt + 14 + 20, 68, 67, pi_ip, (const u8[]){255,255,255,255}, pkt + 14 + 20 + 8, 300);
     build_ipv4_genet(pkt + 14, 20 + 8 + 300, 17, pi_ip, (const u8[]){255,255,255,255});
     genet_send(pkt, 14 + 20 + 8 + 300);
-    for (n = 0, i = 0; i < 200000 && n == 0; i++) n = genet_recv(pkt);
+    for (n = 0, i = 0; i < 200000 && n == 0; i++) n = genet_recv_wait(pkt);
     if (n == 0 || !parse_dhcp_offer_genet(pkt, offered_ip)) { put_str("net: no DHCP offer\n"); return 3; }
     put_str("net: DHCP offered IP = ");
     for (i = 0; i < 4; i++) { if (i) put_ch('.'); put_dec(offered_ip[i]); }
@@ -1029,7 +1055,7 @@ int genet_net_run_attached(void)
         u32 server_isn = 0;
         build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080, isn, 0, 0x02, 0, 0);
         genet_send(pkt, 14 + 20 + 20);
-        for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv(pkt);
+        for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv_wait(pkt);
         {
             const u8 *pl; u32 seq, ack; u8 fl; int plen;
             if (n == 0 || !parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) ||
@@ -1042,7 +1068,7 @@ int genet_net_run_attached(void)
         {
             const u8 *pl; u32 seq, ack; u8 fl; int plen, j;
             for (i = 0; i < 200000; i++) {
-                n = genet_recv(pkt);
+                n = genet_recv_wait(pkt);
                 if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
                     (fl & 0x10) && plen >= 5 && pl[0] == 'H' && pl[1] == 'T' &&
                     pl[2] == 'T' && pl[3] == 'P' && pl[4] == '/')
@@ -1051,7 +1077,7 @@ int genet_net_run_attached(void)
             if (i == 200000) { put_str("net: no HTTP reply\n"); return 6; }
             put_str("net: [body] ");
             for (i = 0; i < 100000; i++) {
-                n = genet_recv(pkt);
+                n = genet_recv_wait(pkt);
                 if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) && plen > 0) {
                     for (j = 0; j < plen; j++) put_ch((char)pl[j]);
                     put_str("\n");
@@ -1074,7 +1100,7 @@ int genet_net_run_attached(void)
     build_ipv4_genet(pkt + 14, 20 + 8 + 29, 17, pi_ip, host_ip);
     genet_send(pkt, 14 + 20 + 8 + 29);
     for (i = 0; i < 200000; i++) {
-        n = genet_recv(pkt);
+        n = genet_recv_wait(pkt);
         if (n && parse_dns_reply_genet(pkt, resolved_ip)) break;   /* skip FIN/etc */
     }
     if (i == 200000) { put_str("net: no DNS reply\n"); return 7; }
