@@ -1123,7 +1123,8 @@ static void __attribute__((noreturn)) genet_timer_waiter(void)
         genet_timer_ack();
         genet_timer_fired = 1;
         sel4_signal(genet_timer_main_ntfn);   /* for genet_timer_poll / udelay */
-        sel4_signal(genet_main_ntfn);          /* for the IRQ-wait deadline */
+        if (genet_main_ntfn)                  /* for the IRQ-wait deadline */
+            sel4_signal(genet_main_ntfn);
     }
 }
 
