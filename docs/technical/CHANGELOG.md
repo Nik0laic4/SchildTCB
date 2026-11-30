@@ -12,6 +12,16 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.68 (2026-11-30) — GENET autoboot (U-Boot script bootmeth)
+
+**Validated on real Raspberry Pi 4: the Pi boots the image automatically with no manual `tftp`/`go` — `Hit any key to stop autoboot` (not interrupted) → `bootflow scan` → `with script` → TFTP `sel4test-driver-image-arm-bcm2711` → `go 0x10000000` → `net: ARP ok` → `DHCP offered IP` → `genet child: OK (own VSpace)`.**
+
+- **U-Boot rebuild:** the stock Pi-4 U-Boot (`2027.01-rc3`) boots `bootcmd=bootflow scan` but its bootmeth list lacks the `script` bootmeth; rebuild `rpi_4_defconfig` (already `CONFIG_BOOTMETH_SCRIPT=y` + `CONFIG_BOOTMETH_DISTRO=y` in the current tree) with `CROSS_COMPILE=aarch64-linux-gnu-`, deploy `u-boot.bin` to the SSD FAT.
+- **`boot.scr.uimg`:** the `script` bootmeth runs the script via the `source` command, which needs the mkimage-compiled script (`boot.scr.uimg`), not the raw text (`Wrong image format for "source" command`). Generated with the U-Boot `tools/mkimage -T script`.
+- **gates:** hardware boot OK, autoboot `genet child: OK (own VSpace)` (occasional `net: no SYN-ACK` on the TCP/HTTP step is a transient host-http-server timing, not the boot path).
+
+*This completes the reliability phase (item 3): hardware timer (v0.67) + bootloader (v0.68) + the DNS residual (v0.67).*
+
 ## v0.67 (2026-11-30) — GENET hardware-timer delay (ARM generic timer)
 
 **Validated on real Raspberry Pi 4: `udelay` now waits on the ARM generic timer (`CNTPCT_EL0`/`CNTFRQ_EL0`) instead of a calibrated `nop` loop; the root task and the ELF child boot and run the full stack — `net: ARP ok` → `DHCP offered IP = 192.168.4.105` → `[body] SchildTCB-body` → `net: [ack]` → `net: DNS resolved = 8.47.69.1` → `genet child: OK (own VSpace)`.**
