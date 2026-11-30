@@ -22,10 +22,12 @@
  */
 
 #include "virtio_net.h"
+#include "genet.h"
 
 extern u64 rt_bootinfo;      /* saved by root_start.S */
 extern u64 rt_ipcbuffer;     /* IPC buffer VA, saved from x1 by root_start.S */
 extern int genet_init_device(void);   /* GENET root-side device init */
+extern u32 genet_irq_ack(void);       /* GENET IRQ0 status read + clear */
 
 static u64 ipc_buf;          /* BootInfo.ipcBuffer */
 static u64 next_slot;        /* next free CNode slot for retype targets */
@@ -761,6 +763,49 @@ u32 virtio_net_irq_count(void)
     return net_irq_count;
 }
 
+/* =============================================================================
+ * GENET (Pi 4) IRQ -> seL4 notification routing (mirror of the virtio path).
+ *
+ * The GENET is wired to GIC SPI 157 (IRQ0, the Rx/Tx default-queue interrupt),
+ * which seL4 numbers as IRQ 32 + 157 = 189.  The GENET_IRQ notification is
+ * badged with 189, a waiter thread blocks on it (seL4_Wait), acks the GIC
+ * interrupt, clears the GENET INTRL2 status, and signals the main thread.
+ * ============================================================================= */
+
+static u64 genet_irq_ntfn;      /* badged GENET IRQ notification cap (CPtr) */
+static u64 genet_irq_handler;   /* GENET IRQ handler cap (CPtr) */
+static u64 genet_main_ntfn;     /* waiter -> main "IRQ arrived" notification */
+static u32 genet_irq_count;     /* GENET IRQs delivered through the notification */
+
+/* The GENET RX/TX buffers fill 0x800000..0x881000 of the 2 MiB DMA frame
+ * (256 x 2048 RX + a TX scratch).  Park the waiter stack at the top of the
+ * frame, clear of the RX buffers, TX scratch, and the IPC buffer. */
+#define GENET_WAITER_SP        0x9f4000ULL
+
+static void __attribute__((noreturn)) genet_irq_waiter(void)
+{
+    for (;;) {
+        (void)sel4_wait(genet_irq_ntfn);
+        (void)sel4_irq_handler_ack(genet_irq_handler);
+        (void)genet_irq_ack();      /* clear the GENET INTRL2 status */
+        sel4_signal(genet_main_ntfn);
+    }
+}
+
+/* Block until the waiter signals that a GENET IRQ was delivered. */
+static u32 genet_irq_poll(void)
+{
+    (void)sel4_wait(genet_main_ntfn);
+    genet_irq_count++;
+    return 1;
+}
+
+/* Number of GENET IRQs delivered through the seL4 notification so far. */
+u32 genet_irq_count_get(void)
+{
+    return genet_irq_count;
+}
+
 /* Post descriptor `d` to the RX avail ring (device may write into it). */
 static void rx_post(u16 d)
 {
@@ -959,6 +1004,64 @@ int virtio_net_init(void)
     ctx.irq_handler = irq_handler_slot;
     ctx.slot_base = next_slot;
     if (!virtio_net_init_irq(&ctx)) return 0;
+    next_slot = ctx.slot_base + 4;
+
+    return 1;
+}
+
+/* Set up the GENET IRQ path (notification + waiter TCB) in the root CSpace,
+ * mirroring virtio_net_init_irq but for GENET_IRQ (189). */
+static int genet_net_init_irq(const struct irq_ctx *c)
+{
+    u64 ntfn_slot      = c->slot_base;
+    u64 badged_slot    = c->slot_base + 1;
+    u64 main_ntfn_slot = c->slot_base + 2;
+    u64 tcb_slot       = c->slot_base + 3;
+
+    if (retype_object(c->ram, c->cnode, ntfn_slot, 3 /* NotificationObject */, 5) != 0) return 0;
+    if (sel4_cnode_mint(c->cnode, badged_slot, c->cnode_depth,
+                        c->cnode, ntfn_slot, c->cnode_depth,
+                        3 /* ReadWrite */, GENET_IRQ) != 0) return 0;
+    if (sel4_irq_handler_set_ntfn(c->irq_handler, badged_slot) != 0) return 0;
+    genet_irq_ntfn = badged_slot;
+    genet_irq_handler = c->irq_handler;
+
+    if (retype_object(c->ram, c->cnode, main_ntfn_slot, 3, 5) != 0) return 0;
+    genet_main_ntfn = main_ntfn_slot;
+
+    if (retype_object(c->ram, c->cnode, tcb_slot, 1 /* TCBObject */, 11) != 0) return 0;
+    if (sel4_tcb_configure(tcb_slot, 0 /* fault_ep */, c->cnode, 0,
+                           c->vspace, 0, 0 /* buffer */, 0 /* bufferFrame */) != 0) return 0;
+    if (sel4_tcb_write_registers(tcb_slot, (u64)genet_irq_waiter,
+                                 GENET_WAITER_SP) != 0) return 0;
+
+    return 1;
+}
+
+/* Bind GENET_IRQ (189) to a seL4 notification and launch the waiter thread in
+ * the root task's CSpace.  Call after genet_init_device()/genet_mac_setup()
+ * (which enable the RX interrupt); the device init itself stays in genet.c. */
+int genet_irq_setup(void)
+{
+    u64 ram;
+    u64 irq_handler_slot;
+    struct irq_ctx ctx;
+
+    ram = find_ram_untyped(12);   /* >= 4 KiB: notification x2 + TCB */
+    if (ram == (u64)-1) return 0;
+    mark_untyped_used(ram);
+
+    irq_handler_slot = next_slot++;
+    if (sel4_irq_control_get(4 /* seL4_CapIRQControl */, GENET_IRQ,
+                             irq_handler_slot, ROOT_CNODE_DEPTH) != 0) return 0;
+
+    ctx.cnode = 2;
+    ctx.cnode_depth = ROOT_CNODE_DEPTH;
+    ctx.vspace = 3;
+    ctx.ram = ram;
+    ctx.irq_handler = irq_handler_slot;
+    ctx.slot_base = next_slot;
+    if (!genet_net_init_irq(&ctx)) return 0;
     next_slot = ctx.slot_base + 4;
 
     return 1;
