@@ -489,6 +489,9 @@ void genet_timer_ack(void)
  * validating CNTP_TVAL/CTL + seL4 IRQ 30 -> notification -> waiter. */
 int genet_timer_test(void)
 {
+    /* The device init maps the MMIO (which sets the seL4 IPC buffer + the slot
+     * allocator) and allocates the 2 MiB DMA frame the waiter stack lives in. */
+    if (!genet_init_device()) { put_str("timer: dev init failed\n"); return 0; }
     if (!genet_timer_irq_setup()) { put_str("timer: setup failed\n"); return 0; }
     put_str("timer: armed\n");
     genet_timer_set(100000);   /* 100 ms */
