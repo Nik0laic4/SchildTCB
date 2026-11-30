@@ -1,7 +1,7 @@
 # Schild TCB — Требования и трассируемость: ARM64 net-модуль (пилот)
 
-**Version:** v1.0 | **Date:** 2026-10-25
-**Scope:** `src/schild_core/arm64/ada/` — seL4 AArch64 + virtio-net + изоляция + валидация.
+**Version:** v1.1 | **Date:** 2026-11-30
+**Scope:** `src/schild_core/arm64/ada/` — seL4 AArch64 + virtio-net (QEMU) + **GENET (Pi 4)** + изоляция + валидация.
 **Цель:** пилот формата «требование → дизайн → код → тест» как шаг к DO-178C / DO-333 /
 Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 **Связанные:** `ROADMAP.md` (§6), `ARM64_VIRTIO_NET.md`.
@@ -80,7 +80,58 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 
 ---
 
-## 6. Замечания (пилот)
+## 6. GENET (Pi 4, BCM2711) — расширение трассируемости
+
+**Tier:** драйвер/стек — **Tier B** (isolated periphery; контейнмент — единственный backstop
+по `THREAT_MODEL` §7-T8). Протокольные парсеры/билдеры — кандидаты в Tier A (пункт 5 дорожной
+карты `ROADMAP` §6).
+
+### 6.1 Системные требования
+
+| ID | Требование | Верификация (маркер) |
+|---|---|---|
+| `GENET-SYS-1` | GENET-драйвер (BCM2711) + полный стек работают под seL4 на Pi 4 | `genet net: full stack OK` |
+| `GENET-SYS-2` | Драйвер + стек изолированы в ELF-child со своим VSpace | `genet child: OK (own VSpace)` |
+| `GENET-SYS-3` | Образ грузится без ручного `tftp`/`go` (автозагрузка) | `with script` → TFTP → `## Starting application` |
+| `GENET-SYS-4` | RX по прерыванию (не busy-poll) в root и в child | `genet net: full stack OK` + `genet child: OK` (без `Undelivered IRQ`) |
+
+### 6.2 High-level требования
+
+| ID | Требование |
+|---|---|
+| `GENET-HLR-1` | Драйвер: MMIO-мап + PHY-takeover + TX/RX + ARP/ICMP |
+| `GENET-HLR-2` | Консолидированный стек одним init (`genet_net_run`: ARP→DHCP→TCP/HTTP→DNS) |
+| `GENET-HLR-3` | ELF-child изоляция (свой VSpace; D/I-cache flush при загрузке ELF) |
+| `GENET-HLR-4` | Аппаратный таймер `udelay` (`CNTPCT_EL0`/`CNTFRQ_EL0`, `KernelArmExportPCNTUser=ON`) |
+| `GENET-HLR-5` | Автозагрузка (U-Boot `BOOTMETH_SCRIPT` + `boot.scr.uimg`) |
+| `GENET-HLR-6` | IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189 → notification → waiter) в root и child |
+
+### 6.3 Low-level требования
+
+| ID | Требование |
+|---|---|
+| `GENET-LLR-1.1` | MMIO 16×4 KiB (0xfd580000→0x500000) + DMA 2 MiB; PHY-takeover без reset |
+| `GENET-LLR-3.1` | Child-spawn: VSpace + page tables + ELF-segments + I/D-cache flush после копии страницы |
+| `GENET-LLR-4.1` | `KernelArmExportPCNTUser=ON` (`cntkctl_el1.EL0PCTEN`) — НЕ через `head.S` |
+| `GENET-LLR-6.1` | IRQ: `IRQControl_Get(189)` → badged ntfn → waiter (`seL4_Wait`→`IRQHandler_Ack`→`genet_irq_ack`) |
+
+### 6.4 Матрица трассировки
+
+| ID | Дизайн | Код | Тест (маркер) |
+|---|---|---|---|
+| `GENET-SYS-1`/`HLR-1` | `genet.c`, `sel4_mmio.c` | `genet_init_device`, `genet_mac_setup`, `genet_send`/`genet_recv` | `genet: ARP+ICMP OK` |
+| `GENET-HLR-2` | `genet.c` | `genet_net_run`, `genet_net_run_attached`, `build_*_genet`, `parse_*_genet` | `genet net: full stack OK` |
+| `GENET-HLR-3` | `sel4_mmio.c`, `child_start.S` | `genet_elf_child_test`, `elf_load_segment`, `genet_child_main` | `genet child: OK (own VSpace)` |
+| `GENET-LLR-3.1` | `sel4_mmio.c` | `elf_load_segment` (`dc civac` + `ic ivau` после копии) | `genet child: OK` |
+| `GENET-HLR-4` | `genet.c` | `udelay` (CNTPCT/CNTFRQ) | boot + полный стек |
+| `GENET-LLR-4.1` | ядро seL4 | `KernelArmExportPCNTUser=ON` | `genet net: full stack OK` |
+| `GENET-HLR-5` | `boot/boot.scr.uimg`, U-Boot | `bootflow scan` → `script` → `tftp`+`go` | `with script` |
+| `GENET-HLR-6` | `sel4_mmio.c`, `genet.c` | `genet_irq_setup`, `genet_irq_waiter`, `genet_recv_wait` | `genet net: full stack OK` + `genet child: OK` |
+| `GENET-LLR-6.1` | `sel4_mmio.c` | `sel4_irq_control_get(189)`, `sel4_irq_handler_set_ntfn`, `genet_irq_ack` | (покрывается `HLR-6`) |
+
+---
+
+## 7. Замечания (пилот)
 
 - Формат «требование → дизайн → код → тест» продемонстрирован на ARM64 net-модуле как
   пилот. Дальнейший шаг (по `DEVELOPMENT_VECTORS.md`): **расставить ID-комментарии в коде**

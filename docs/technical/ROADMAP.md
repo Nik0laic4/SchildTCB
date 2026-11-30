@@ -305,18 +305,26 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
 | Полная process-изоляция: net-драйвер + протокол в ELF-child с отдельным VSpace | ✅ | `virtio-net: OK (own VSpace + ELF child)` |
 | **GENET (Pi 4) — полный стек** (ARP→DHCP→TCP/HTTP→DNS) одним `genet_net_run` | ✅ | `genet net: full stack OK` (Pi 4, v0.65) |
 | **GENET (Pi 4) — ELF-child изоляция со своим VSpace** | ✅ | `genet child: OK (own VSpace)` (Pi 4, v0.66, badge 42) |
+| **GENET (Pi 4) — IRQ-driven RX** (GIC SPI 157 → seL4 IRQ 189 → notification → waiter) в root и child | ✅ | `genet net: full stack OK` + `genet child: OK` (v0.69, без `Undelivered IRQ`) |
+
+> **Tier:** весь GENET-путь (`genet.c`, `sel4_mmio.c`, C-стек) — **Tier B** (isolated
+> periphery; контейнмент в ELF-child — единственный backstop, `THREAT_MODEL` §7-T8).
+> Протокольные парсеры/билдеры — кандидаты в Tier A (пункт 5 ниже). Трассируемость —
+> `REQUIREMENTS_ARM64_NET.md` §6 (`GENET-SYS/HLR/LLR`).
 
 ### 6.2 Осталось (по приоритету)
 
 1. **Процесс:** решить судьбу `master`, зафиксировать `libarchive-c` в
    окружении сборки. CI-автоматизация ✅ (`.github/workflows/arm64-net.yml`).
-2. **Надёжность GENET (Pi 4):** (а) ✅ аппаратный таймер (`CNTPCT_EL0`/`CNTFRQ_EL0`,
-   конфиг `KernelArmExportPCNTUser=ON`, v0.67) — завалидирован полным стеком в child'е;
-   (б) ⬜ bootloader-путь — `boot.scr` (`tftp`+`go`) готов, ждёт размещения на FAT SSD;
-   (в) ✅ DNS-остаток child'а закрыт (таймаут был протухшим dnsmasq, не кодом).
+2. **Production-фаза GENET (Pi 4), по порядку:**
+   - ✅ (1) IRQ-driven RX (root + child) — v0.69;
+   - ⬜ (2) таймер IRQ (`CNTP_TVAL/CTL` + GIC PPI 30, `KernelArmExportPTMRUser=ON`) вместо busy-wait `udelay` + таймауты IRQ-ожидания;
+   - ⬜ (3) SMP на 4 ядра Cortex-A72;
+   - ⬜ (4) DMA cache-coherency (Normal + `dc civac`);
+   - ⬜ (5) SPARK-верификация протокольных билдеров/парсеров (подъём в Tier A, как x86_64 `T1`).
 
 Детали и gotchas — `docs/technical/ARM64_VIRTIO_NET.md`; журнал GENET —
-`docs/technical/CHANGELOG.md` (v0.60–v0.66) + `docs/technical/GENET_TX_DEBUG_NOTES.md`.
+`docs/technical/CHANGELOG.md` (v0.60–v0.69); трассируемость — `REQUIREMENTS_ARM64_NET.md` §6.
 
 ---
 
