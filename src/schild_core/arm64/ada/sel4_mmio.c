@@ -28,6 +28,7 @@ extern u64 rt_bootinfo;      /* saved by root_start.S */
 extern u64 rt_ipcbuffer;     /* IPC buffer VA, saved from x1 by root_start.S */
 extern int genet_init_device(void);   /* GENET root-side device init */
 extern u32 genet_irq_ack(void);       /* GENET IRQ0 status read + clear */
+extern void genet_timer_ack(void);    /* physical timer IRQ ack (CNTP_CTL=0) */
 
 static u64 ipc_buf;          /* BootInfo.ipcBuffer */
 static u64 next_slot;        /* next free CNode slot for retype targets */
@@ -1097,6 +1098,66 @@ int schild_genet_irq_setup(void)
     if (sel4_tcb_configure(10, 0, cnode, 0, vspace, 0, 0, 0) != 0) return 0;
     if (sel4_tcb_write_registers(10, (u64)genet_irq_waiter, waiter_sp) != 0) return 0;
 
+    return 1;
+}
+
+/* ARM generic-timer physical IRQ (PPI 30) -> seL4 notification + waiter, so
+ * the root/child can sleep until a deadline instead of busy-waiting. */
+#define GENET_TIMER_IRQ 30
+
+static u64 genet_timer_ntfn;      /* badged timer IRQ notification cap */
+static u64 genet_timer_handler;   /* timer IRQ handler cap */
+static u64 genet_timer_main_ntfn; /* timer waiter -> main "timer fired" */
+static u32 genet_timer_count;
+
+static void __attribute__((noreturn)) genet_timer_waiter(void)
+{
+    for (;;) {
+        (void)sel4_wait(genet_timer_ntfn);
+        (void)sel4_irq_handler_ack(genet_timer_handler);
+        genet_timer_ack();
+        sel4_signal(genet_timer_main_ntfn);
+    }
+}
+
+/* Bind the timer IRQ in the ROOT CSpace (notification x2 + waiter TCB). */
+int genet_timer_irq_setup(void)
+{
+    u64 ram;
+    u64 irq_handler_slot = next_slot++;
+    u64 ntfn_slot = next_slot++;
+    u64 badged_slot = next_slot++;
+    u64 main_ntfn_slot = next_slot++;
+    u64 tcb_slot = next_slot++;
+
+    if (sel4_irq_control_get(4, GENET_TIMER_IRQ, irq_handler_slot, ROOT_CNODE_DEPTH) != 0) return 0;
+
+    ram = find_ram_untyped(12);
+    if (ram == (u64)-1) return 0;
+    mark_untyped_used(ram);
+
+    if (retype_object(ram, 2, ntfn_slot, 3, 5) != 0) return 0;
+    if (sel4_cnode_mint(2, badged_slot, ROOT_CNODE_DEPTH,
+                        2, ntfn_slot, ROOT_CNODE_DEPTH, 3, GENET_TIMER_IRQ) != 0) return 0;
+    if (sel4_irq_handler_set_ntfn(irq_handler_slot, badged_slot) != 0) return 0;
+    genet_timer_ntfn = badged_slot;
+    genet_timer_handler = irq_handler_slot;
+
+    if (retype_object(ram, 2, main_ntfn_slot, 3, 5) != 0) return 0;
+    genet_timer_main_ntfn = main_ntfn_slot;
+
+    if (retype_object(ram, 2, tcb_slot, 1, 11) != 0) return 0;
+    if (sel4_tcb_configure(tcb_slot, 0, 2, 0, 3, 0, 0, 0) != 0) return 0;
+    if (sel4_tcb_write_registers(tcb_slot, (u64)genet_timer_waiter, GENET_WAITER_SP) != 0) return 0;
+
+    return 1;
+}
+
+/* Block until the timer waiter signals that the timer IRQ fired. */
+u32 genet_timer_poll(void)
+{
+    (void)sel4_wait(genet_timer_main_ntfn);
+    genet_timer_count++;
     return 1;
 }
 

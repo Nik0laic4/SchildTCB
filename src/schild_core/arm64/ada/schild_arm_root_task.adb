@@ -65,6 +65,11 @@ is
      with Import, Convention => C, External_Name => "genet_elf_child_test",
           Global => null;
 
+   --  GENET-TIMER-1: ARM generic-timer IRQ (PPI 30) smoke test (root CSpace).
+   function Genet_Timer_Test return Unsigned_64
+     with Import, Convention => C, External_Name => "genet_timer_test",
+          Global => null;
+
    Counter : Word := 0;
    Mac     : Unsigned_64;
    Hex     : constant String := "0123456789abcdef";
@@ -88,6 +93,17 @@ begin
    Debug_Put_Line ("");
 
    Debug_Put_Line ("Hello from Ada (seL4 AArch64 root task)!");
+
+   --  GENET-TIMER-1: ARM generic-timer IRQ (PPI 30) smoke test.
+   declare
+      T : constant Unsigned_64 := Genet_Timer_Test;
+   begin
+      if T = 1 then
+         Debug_Put_Line ("genet timer: OK");
+      else
+         Debug_Put_Line ("genet timer: failed");
+      end if;
+   end;
 
    --  GENET (Pi 4 Ethernet) stack in an ELF child (own VSpace).
    declare

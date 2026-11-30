@@ -26,6 +26,8 @@ void schild_save_genet_caps(void);
 int  genet_irq_setup(void);
 u32  genet_irq_poll(void);
 int  schild_genet_irq_setup(void);   /* child-side IRQ path (own CSpace) */
+int  genet_timer_irq_setup(void);    /* GENET-TIMER-1: PPI 30 -> ntfn + waiter */
+u32  genet_timer_poll(void);         /* GENET-TIMER-1: block until the timer IRQ */
 
 /* PHY bring-up mode:
  *   0 = takeover (the working state: do not touch the PHY, use the bootloader's
@@ -54,6 +56,9 @@ static inline void wr(u32 off, u32 v) { ((volatile u32 *)mac)[off / 4] = v; }
 /* IRQ0 service (defined below); forward-declared for genet_init. */
 void genet_irq_enable_rx(void);
 u32 genet_irq_ack(void);
+
+/* Debug console (defined below); forward-declared for the timer test. */
+static void put_str(const char *s);
 
 /* ARM generic timer: the seL4 kernel is built with KernelArmExportPCNTUser=ON,
  * so EL0 can read CNTPCT_EL0 / CNTFRQ_EL0 (check_export_arch_timer sets
@@ -455,6 +460,41 @@ u32 genet_irq_ack(void)
     if (status)
         wr(INTRL2_CPU_CLEAR, status);
     return status;
+}
+
+/* ARM generic timer (physical, PPI 30): fire an IRQ after `us` microseconds.
+ * The seL4 kernel is built with KernelArmExportPTMRUser=ON, so EL0 can write
+ * CNTP_TVAL_EL0 / CNTP_CTL_EL0 (check_export_arch_timer sets EL0PTEN). */
+void genet_timer_set(u32 us)
+{
+    static u32 freq;              /* cached CNTFRQ_EL0 (Hz) */
+    u64 ticks;
+
+    if (freq == 0)
+        __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(freq));
+    ticks = (u64)us * freq / 1000000ULL;
+
+    __asm__ volatile("msr cntp_tval_el0, %0" : : "r"((u32)ticks));
+    __asm__ volatile("msr cntp_ctl_el0, %0" : : "r"(1ULL));   /* ENABLE */
+}
+
+/* Acknowledge the physical timer IRQ (disable it; the next genet_timer_set
+ * re-arms and re-enables). */
+void genet_timer_ack(void)
+{
+    __asm__ volatile("msr cntp_ctl_el0, %0" : : "r"(0ULL));   /* disable */
+}
+
+/* GENET-TIMER-1: fire the ARM generic timer and block on its IRQ (PPI 30),
+ * validating CNTP_TVAL/CTL + seL4 IRQ 30 -> notification -> waiter. */
+int genet_timer_test(void)
+{
+    if (!genet_timer_irq_setup()) { put_str("timer: setup failed\n"); return 0; }
+    put_str("timer: armed\n");
+    genet_timer_set(100000);   /* 100 ms */
+    (void)genet_timer_poll();
+    put_str("timer: fired\n");
+    return 1;
 }
 
 /* 1 = the root task bound GENET_IRQ (genet_irq_setup succeeded), so RX waits
