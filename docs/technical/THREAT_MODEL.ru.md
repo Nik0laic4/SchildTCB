@@ -6,7 +6,7 @@
 **Дата:** 2026-11-03
 **Владелец:** Ирганов А.Н.
 **Статус:** живой документ. Согласован с [`ASSURANCE.md`](ASSURANCE.md) (модель доверия),
-[`SECURITY.md`](SECURITY.md) (покомпонентные claims), [`ARCHITECTURE.md`](ARCHITECTURE.md)
+[`SECURITY_MODEL.md`](SECURITY_MODEL.md) (покомпонентные claims), [`ARCHITECTURE.md`](ARCHITECTURE.md)
 (спецификация). Этот документ — **вход** в усиление контрактов: каждое
 Tier-A свойство безопасности из §7 должно в итоге стать SPARK-контрактом.
 
@@ -253,7 +253,7 @@ memory-safe — для них (T8) containment единственный backstop
 ## 11. Ссылки
 
 - [`ASSURANCE.md`](ASSURANCE.md) — модель доверия, разделение TCB, фазовый план укрепления.
-- [`SECURITY.md`](SECURITY.md) — покомпонентные claims, правила MLS, аппаратные контрмеры, история аудита.
+- [`SECURITY_MODEL.md`](SECURITY_MODEL.md) — покомпонентные claims, правила MLS, аппаратные контрмеры, история аудита.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — спецификация, диаграмма архитектуры, syscall ABI.
 - [`SEL4_INTEGRATION.md`](SEL4_INTEGRATION.md) — история интеграции seL4 (Stage 5–8).
 - [`MCS_MIGRATION.md`](MCS_MIGRATION.md) — метки MCS, ABI, детали fault/timeout.

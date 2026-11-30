@@ -410,9 +410,9 @@ bash scripts/prove_kernel.sh             # автономное ядро (~108/1
 | `docs/technical/ARCHITECTURE.md` | архитектура и syscall ABI |
 | `docs/technical/MCS_MIGRATION.md` | миграция на MCS: labels, ABI, шаги |
 | `docs/technical/SEL4_INTEGRATION.md` | лог интеграции seL4 (Stage 5–8) |
-| `docs/technical/SECURITY.md` | аудит уязвимостей (2026-08-11) |
+| `docs/technical/SECURITY_MODEL.md` | аудит уязвимостей (2026-08-11) |
 | `docs/technical/CHANGELOG.md` | только подтверждённые результаты |
-| `PROJECT_PASSPORT.md` / `README.md` | паспорт и описание программы |
+| `README.md` | описание программы |
 
 ---
 

@@ -5,7 +5,7 @@
 > эталонными и где они проверяются механически. Никаких «агрегатных»
 > заявлений — каждое утверждение указывает на модуль и команду проверки.
 
-**Дата актуализации:** 2026-11-01 · **HEAD:** см. `git log -1`.
+**Дата актуализации:** 2026-11-30 · **HEAD:** см. `git log -1`.
 
 ---
 
@@ -16,7 +16,7 @@
 | [`technical/ROADMAP.md`](technical/ROADMAP.md) | «Что дальше» | **Единый** источник истины о плане работ (W1–W10) и валидированном состоянии. |
 | [`technical/ASSURANCE.md`](technical/ASSURANCE.md) | Assurance-кейс, TCB, фазы | Замороженная модель доверия (Tier A/B/C) + исторический лог фаз. «Что дальше» — в ROADMAP. |
 | [`technical/THREAT_MODEL.md`](technical/THREAT_MODEL.md) | Модель угроз (активы, нарушители, T1–T9) | Живой документ; вход для контрактного усиления. |
-| [`technical/SECURITY.md`](technical/SECURITY.md) | Модель безопасности по компонентам | Per-component заявления, MLS-правила, аппаратные контрмеры. |
+| [`technical/SECURITY_MODEL.md`](technical/SECURITY_MODEL.md) | Модель безопасности по компонентам | Per-component заявления, MLS-правила, аппаратные контрмеры. |
 | [`technical/BUILD.md`](technical/BUILD.md) | Сборка и запуск | Инструкции + воспроизводимость. |
 | [`technical/CHANGELOG.md`](technical/CHANGELOG.md) | Только проверенные результаты | Журнал изменений (политика: verified results only). |
 | [`technical/DEVELOPMENT_VECTORS.md`](technical/DEVELOPMENT_VECTORS.md) | Стратегия (референтные базы, DO-333) | Приоритеты «сейчас/позже/не делаем». |
@@ -65,8 +65,8 @@
 
 | Факт | Каноничное значение | Механическая проверка |
 |---|---|---|
-| Модули ядра в proof-наборе | **187** `.adb` (без `null/`) | `find src -name '*.adb' -not -path '*/null/*'` |
-| Proof ядра (SPARK L4) | **`not-proved: 0`**; 130 proved / 56 skipped (прогон 2026-11-01, W11.3) | `bash scripts/prove_kernel.sh` → `obj/proof/report.txt` |
+| Модули ядра в proof-наборе | **189** `.adb` (без `null/`) — см. auto-metrics в `../README.md` | `find src -name '*.adb' -not -path '*/null/*'` |
+| Proof ядра (SPARK L4) | **`not-proved: 0`**; 133 proved / 44 skipped / 2 no-output (см. auto-metrics в `../README.md`, commit-pinned) | `bash scripts/prove_kernel.sh` → `obj/proof/report.txt` |
 | Фокусно доказуемые (L4) | `schild_firewall` (7), `schild_signals`, `schild_frame_allocator`, `schild_server_security_policy`, `schild_mtf`, `schild_scheduler`, `schild_aes_cbc_engine`, `schild_crypto_fabric`, `schild_sentinel`, `schild_file_descriptors`, `schild_sha256_pad_guard`, `schild_sha_manager` | фокус-прогон одного модуля (команда ниже) |
 | Демоны root-задачи (SPARK L4) | **8** (verify.gpr), `not-proved: 0`; `schild_boot_manager` 21, `schild_watchdog` 5, `schild_root_task` 76 checks | `bash scripts/verify.sh` |
 | Сборка bare-metal (public) | 182 объект, 0 ошибок | `SCHILD_PROFILE=public ./build.sh` |
@@ -102,7 +102,7 @@ I/O side-effect) и C-файл `schild_net_runtime.c` (C-шимс, не SPARK).
 ## 7. Как читать репозиторий (маршрут)
 
 1. Пошаговый учебник (build → run → verify) — [`GUIDE.md`](GUIDE.md).
-2. Начать с [`../README.md`](../README.md) и [`../PROJECT_PASSPORT.md`](../PROJECT_PASSPORT.md) — обзор.
+2. Начать с [`../README.md`](../README.md) — обзор.
 3. Понять «что доказано» — [`technical/ASSURANCE.md`](technical/ASSURANCE.md) (модель доверия) + [`technical/THREAT_MODEL.md`](technical/THREAT_MODEL.md).
 4. Понять «что дальше» — [`technical/ROADMAP.md`](technical/ROADMAP.md).
 5. Воспроизвести — [`technical/BUILD.md`](technical/BUILD.md), команды из §5 выше.

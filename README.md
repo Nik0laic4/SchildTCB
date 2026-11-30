@@ -84,12 +84,13 @@ Known upstream limitations (none in this codebase):
 - **SMP** — `KernelMaxNumNodes` is forced to 1 on x86_64 **MCS** (upstream constraint).
 - **x86_64 MCS** is formally verified **weaker than ARM MCS** (official upstream status).
 
-## ARM64 port (branch `arm64`)
+## ARM64 port (Raspberry Pi 4B)
 
-The **`arm64`** branch targets the **Raspberry Pi 4B** (BCM2711) — an seL4 **formally verified AArch64** platform (4× Cortex-A72, SMP, UART debug):
+The ARM64 port (on `master`) targets the **Raspberry Pi 4B** (BCM2711) — an seL4 **formally verified AArch64** platform (4× Cortex-A72, SMP, UART debug):
 
 - Full QEMU cycle works: ELF loader → seL4 kernel → root task → UART output.
 - **virtio-net in QEMU** — validated end-to-end: ARP → ICMP → DHCP → TCP/HTTP → TCP server → DNS, with a split-ring descriptor ring, IRQ routed through seL4 Notifications (blocking `seL4_Wait` on a waiter thread), and the driver + protocol stack running in an **isolated child domain** with its own CSpace.
+- **GENET (Pi 4, BCM2711)** — validated end-to-end: IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189), hardware-timer IRQ, Normal-cacheable DMA with `dc civac`, and the full stack (ARP→DHCP→TCP/HTTP→DNS) isolated in an **ELF child with its own VSpace** (`genet child: OK`). See [`CHANGELOG.md`](docs/technical/CHANGELOG.md) v0.60–v0.71.
 - Toolchain: QEMU aarch64, `gcc/g++-aarch64-linux-gnu`, `gnat-aarch64`, `repo`, `protoc`, `dtc`.
 - Raspberry Pi has **no SMMU**, so DMA isolation stays out of scope on that platform.
 
@@ -138,7 +139,6 @@ Contributions and feedback are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.
 - [`docs/README.md`](docs/README.md) — documentation index & single source of truth.
 - [`docs/GLOSSARY.md`](docs/GLOSSARY.md) — glossary (VC, Pre/Post, Tier A/B/C, Capability).
 - [`docs/methodology/`](docs/methodology/) — the "AI-agent constitution" and worked case studies.
-- [`PROJECT_PASSPORT.md`](PROJECT_PASSPORT.md) — project overview.
 - [`docs/technical/ASSURANCE.md`](docs/technical/ASSURANCE.md) — assurance case & hardening roadmap.
 - [`docs/technical/THREAT_MODEL.md`](docs/technical/THREAT_MODEL.md) — threat model & adversary model.
 - [`docs/technical/ARCHITECTURE.md`](docs/technical/ARCHITECTURE.md) — technical data sheet.

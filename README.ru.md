@@ -84,12 +84,13 @@ Schild TCB — исследовательский прототип довере�
 - **SMP** — `KernelMaxNumNodes` форсируется в 1 на x86_64 **MCS** (ограничение upstream).
 - **x86_64 MCS** формально верифицирован **слабее, чем ARM MCS** (официальный статус upstream).
 
-## Порт ARM64 (ветка `arm64`)
+## Порт ARM64 (Raspberry Pi 4B)
 
-Ветка **`arm64`** нацелена на **Raspberry Pi 4B** (BCM2711) — **формально верифицированную AArch64**-платформу seL4 (4× Cortex-A72, SMP, отладка по UART):
+Порт ARM64 (на `master`) нацелен на **Raspberry Pi 4B** (BCM2711) — **формально верифицированную AArch64**-платформу seL4 (4× Cortex-A72, SMP, отладка по UART):
 
 - Полный цикл в QEMU работает: ELF loader → ядро seL4 → root task → вывод по UART.
 - **virtio-net в QEMU** — валидирован end-to-end: ARP → ICMP → DHCP → TCP/HTTP → TCP-сервер → DNS, с split-ring кольцом дескрипторов, IRQ через seL4 Notifications (блокирующий `seL4_Wait` в waiter-треде) и драйвером + протоколом в **изолированном child-домене** со своим CSpace.
+- **GENET (Pi 4, BCM2711)** — валидирован end-to-end: IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189), аппаратный таймер-IRQ, кешируемый DMA (Normal + `dc civac`) и полный стек (ARP→DHCP→TCP/HTTP→DNS) в **изолированном ELF-child со своим VSpace** (`genet child: OK`). См. [`CHANGELOG.md`](docs/technical/CHANGELOG.md) v0.60–v0.71.
 - Инструментарий: QEMU aarch64, `gcc/g++-aarch64-linux-gnu`, `gnat-aarch64`, `repo`, `protoc`, `dtc`.
 - У Raspberry Pi **нет SMMU**, поэтому DMA-изоляция на этой платформе вне скоупа.
 
@@ -137,7 +138,6 @@ SKIP_BUILD=1 SEL4_PRIMARY=0 bash scripts/run_tests.sh
 - [`docs/README.md`](docs/README.md) — указатель документации и единый источник истины.
 - [`docs/GLOSSARY.md`](docs/GLOSSARY.md) — глоссарий (VC, Pre/Post, Tier A/B/C, Capability).
 - [`docs/methodology/`](docs/methodology/) — «конституция ИИ-агента» и разборы кейсов.
-- [`PROJECT_PASSPORT.md`](PROJECT_PASSPORT.md) — обзор проекта.
 - [`docs/technical/ASSURANCE.md`](docs/technical/ASSURANCE.md) — assurance-кейс и план укрепления.
 - [`docs/technical/THREAT_MODEL.md`](docs/technical/THREAT_MODEL.md) — модель угроз и модель нарушителя.
 - [`docs/technical/ARCHITECTURE.md`](docs/technical/ARCHITECTURE.md) — технический data-sheet.

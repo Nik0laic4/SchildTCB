@@ -50,6 +50,15 @@ Bell-LaPadula model with formal SPARK contracts.
 | **Secret** | 4 | Crypto engine, KDF service |
 | **Top_Secret** | 5 | Root Task, Audit logger |
 
+> **Bare-metal vs seL4 levels.** The standalone bare-metal kernel uses a
+> *different* 4-level scheme — Public, Restricted, Confidential, Secret — with
+> no `Top_Secret` and level 2 named `Restricted` (not `Internal`). The seL4
+> layer (this table) uses 5 levels (Public..Top_Secret). The two schemes live
+> in different images (standalone vs seL4) with no shared runtime seam, so the
+> divergence does not break the proven SPARK engine of the standalone kernel;
+> cross-references are kept in both `schild_mls_core_engine.ads` (4-level) and
+> `schild_config_daemon.ads` (5-level).
+
 ### Rules (formally proven)
 
 | Rule | SPARK | Description |

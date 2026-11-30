@@ -8,7 +8,7 @@
 
 | # | Глава | Документы |
 |---|---|---|
-| 00 | **Зачем** (мотивация) | `../README.md`, `USE_CASE.md`, `../PROJECT_PASSPORT.md` |
+| 00 | **Зачем** (мотивация) | `../README.md`, `USE_CASE.md` |
 | 01 | **Архитектура** (Tier A/B/C) | `ARCHITECTURE.md`, `HARDWARE.md` |
 | 02 | **Модель угроз** | `THREAT_MODEL.md` |
 | 03 | **Сборка / QEMU** | `BUILD.md`, `../GUIDE.md`, Dockerfile (`docker run`) |
@@ -32,7 +32,7 @@
 
 - `THREAT_MODEL.md` — модель угроз (T*/AS*/R*/C-§).
 - `ASSURANCE.md` — assurance-аргументы, verified TCB.
-- `SECURITY.md` — политики безопасности.
+- `SECURITY_MODEL.md` — политики безопасности.
 - `SPARK_PROOF_TECHNIQUES.md` — техники SPARK-доказательства.
 - `SYSCALL_SEAM_ABI_SPEC.md` — ABI syscall-seam (AS6) + план фаззинга.
 
@@ -50,16 +50,15 @@
 - `TOOL_QUALIFICATION.md` — квалификация инструментов.
 - `FINAL_AUDIT.md` — сводка assurance-доказательств.
 - `RING0_C_AUDIT.md` — аудит ring-0 C (C1).
-- `SEL4_PATCHES_ANALYSIS.md` — анализ 7 патчей seL4.
+- `SEL4_PATCHES_ANALYSIS.md` — анализ патчей seL4 (9 файлов, 7 классов).
 - `HEALTH_CHECK_DESIGN.md` — C9 heartbeat (liveness) дизайн.
 - `C4_FUZZING_PLAN.md` — C4 seam fuzzing план (LLM harness, ASan/UBSan).
 
 ### Roadmap и история
 
 - `ROADMAP.md` — дорожная карта (Блоки 2→3→4).
-- `CHANGELOG.md` — история версий (v0.x → v0.54).
+- `CHANGELOG.md` — история версий (v0.x → v0.71).
 - `DEVELOPMENT_VECTORS.md` — векторы разработки.
-- `RELEASE_NOTES_*.md` — релизные заметки.
 
 ### Прочее
 

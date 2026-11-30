@@ -6,7 +6,7 @@
 **Date:** 2026-11-03
 **Owner:** Ирганов А.Н.
 **Status:** living document. Aligned with [`ASSURANCE.md`](ASSURANCE.md) (trust model),
-[`SECURITY.md`](SECURITY.md) (per-component claims), [`ARCHITECTURE.md`](ARCHITECTURE.md)
+[`SECURITY_MODEL.md`](SECURITY_MODEL.md) (per-component claims), [`ARCHITECTURE.md`](ARCHITECTURE.md)
 (data sheet). This document is the **input** to contract strengthening — every
 Tier-A security property in §7 must eventually become a SPARK contract.
 
@@ -249,7 +249,7 @@ This document is the **input** to the contract-strengthening phase. The method:
 ## 11. References
 
 - [`ASSURANCE.md`](ASSURANCE.md) — trust model, TCB split, phased hardening roadmap.
-- [`SECURITY.md`](SECURITY.md) — per-component claims, MLS rules, hardware countermeasures, audit history.
+- [`SECURITY_MODEL.md`](SECURITY_MODEL.md) — per-component claims, MLS rules, hardware countermeasures, audit history.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — data sheet, architecture diagram, syscall ABI.
 - [`SEL4_INTEGRATION.md`](SEL4_INTEGRATION.md) — seL4 integration history (Stage 5–8).
 - [`MCS_MIGRATION.md`](MCS_MIGRATION.md) — MCS labels, ABI, fault/timeout details.

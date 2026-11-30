@@ -28,7 +28,15 @@ cd src/schild_core
 ```
 
 Result: ELF ~460 KB, ISO ~23 MB.
-SPARK proof set: 187 Ada modules (см. `scripts/prove_kernel.sh`).
+
+### Two images (don't confuse them)
+
+| Image | Build | Purpose | Where it runs |
+|---|---|---|---|
+| `schild_os.iso` | `./build.sh` (default) | **bare-metal**: `boot.S` + GOP framebuffer, ECAM→NVMe→net, SMP | T580 ✅ · QEMU ✅ |
+| `sel4_primary.iso` | `SEL4_PRIMARY=1 ./build.sh` | **verification**: seL4 + Ada root task, crash-containment | QEMU ✅ · T580 ✅ (boot) |
+
+SPARK proof set: see the auto-generated metrics block in [`../README.md`](../README.md) (source `obj/proof/metrics.json`).
 
 ## Running QEMU
 
