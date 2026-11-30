@@ -39,3 +39,29 @@ sudo dnsmasq --interface=enp0s31f6 --bind-interfaces \
 ```
 
 (вариант B требует, чтобы `boot_targets`/`bootcmd` U-Boot включал `dhcp`/`boot_net`.)
+
+## Статус (2026-11-30) — что проверено на Pi 4
+
+- **`boot.scr` (вариант A):** U-Boot «bootstd» (Pi 4, `bootcmd=bootflow scan`,
+  `boot_targets=mmc usb pxe dhcp`) **не** подхватывает скрипт — bootmeth «script»
+  в этом билде не включён (в логе только `efi_mgr` → `pxe`).
+- **PXE (вариант B):** `pxelinux.cfg/default` находится (`pxe get`), но `pxe boot`
+  идёт в `bootm` над Legacy-образом → `Bad Header Checksum`; `booti` на raw-бинарнике
+  → `Bad Linux ARM64 Image magic!` (elfloader — не Linux Image). Легаси-`bootm` для
+  AArch64 в этом U-Boot фактически не применим к нашему raw-образу.
+- **Вывод:** надёжнее грузить **в обход U-Boot** — через firmware (`config.txt`), либо
+  пересобрать U-Boot с `CONFIG_BOOTMETH_SCRIPT=y` (тогда `boot.scr` заработает).
+
+### Вариант C — firmware (`config.txt`) без U-Boot
+
+`config.txt` на FAT-разделе:
+
+```
+arm_64bit=1
+kernel=sel4test-driver-image-arm-bcm2711
+# для ARM64 firmware грузит на 0x80000; elfloader слинкован на 0x10000000,
+# поэтому нужен kernel_address (проверить поддержку на Pi 4):
+kernel_address=0x10000000
+```
+
+(elfloader не позиционно-независим: LOAD-сегмент на `0x10000000`, entry там же.)
