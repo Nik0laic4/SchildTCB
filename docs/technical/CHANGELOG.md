@@ -21,7 +21,7 @@
 - **Kernel config:** `KernelArmExportPTMRUser=ON` (EL0 write access to CNTP_TVAL/CTL, `cntkctl_el1.EL0PTEN`).
 - **gates:** hardware boot OK, `timer: fired` + `genet timer: OK`.
 
-*Item 2 (timer) — the IRQ infrastructure is validated; replacing the busy-wait `udelay` and adding the IRQ-wait timeout are the remaining wiring.*
+*Item 2 (timer) — the IRQ infrastructure is validated (`timer: fired`); the wiring is coded: `udelay` sleeps on the timer IRQ (root only, `genet_timer_ready`) and `genet_recv_wait` arms a 2 s deadline. The deadline is exercised in the root `genet_net_run` (not yet run in the current root task — the child spawn unmaps the MMIO under the root waiter).*
 
 ## v0.69 (2026-11-30) — GENET IRQ-driven RX (root task)
 
