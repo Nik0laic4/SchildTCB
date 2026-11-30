@@ -12,6 +12,16 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.67 (2026-11-30) — GENET hardware-timer delay (ARM generic timer)
+
+**Validated on real Raspberry Pi 4: `udelay` now waits on the ARM generic timer (`CNTPCT_EL0`/`CNTFRQ_EL0`) instead of a calibrated `nop` loop; the root task and the ELF child boot and reach `net: ARP ok` → `genet child: OK (own VSpace)` without the previous busy-wait.**
+
+- **Hardware timer (`udelay`):** read the cached `CNTFRQ_EL0` (frequency) once, then spin on `CNTPCT_EL0` until the target tick count is reached.
+- **Kernel config:** the EL0 counter read is gated by `CNTKCTL_EL1.EL0PCTEN`. The seL4 `check_export_arch_timer()` (`generic_timer.c` → `user_access.c`) resets `CNTKCTL_EL1` at init, so a `head.S` write is clobbered; the correct path is **`KernelArmExportPCNTUser=ON`** (`drivers/timer/config.cmake`, DEFAULT OFF), built via `-DKernelArmExportPCNTUser=ON`.
+- **gates:** hardware boot OK, `net: ARP ok` + `genet child: OK (own VSpace)` (full DHCP/TCP/DNS pending the host dnsmasq DHCP/DNS server).
+
+*Item 3 (reliability) — part (1) of hardware timer + bootloader + DNS residual.*
+
 ## v0.66 (2026-11-29) — GENET ELF-child isolation (own VSpace)
 
 **Validated on real Raspberry Pi 4: the GENET driver + stack run in an ELF child with its own VSpace — `net: ARP ok` → `DHCP offered IP = 192.168.4.105` → `[body] SchildTCB-body` → `net: [ack]` → `genet child: OK (own VSpace)` (badge 42).**
