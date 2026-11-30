@@ -1,6 +1,6 @@
 # Schild TCB — Дорожная карта (ROADMAP)
 
-**Version:** v1.2  |  **Date:** 2026-10-31
+**Version:** v1.3  |  **Date:** 2026-11-30
 **Developer:** Ирганов А.Н.
 **Status:** каноничный единый источник истины о «что дальше».
 
@@ -284,7 +284,7 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
 
 ---
 
-## 6. ARM64 (AArch64) — сетевое направление (2026-10-24)
+## 6. ARM64 (AArch64) — сетевое направление (обновлено 2026-11-30)
 
 Ветка `arm64` (синхронизирована с `master`) — virtio-net в QEMU `qemu-arm-virt` как
 валидационный полигон перед целевой платформой **Raspberry Pi 4B** (BCM2711,
@@ -303,16 +303,20 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
 | Разделение драйвер (`virtio_net.h`) / тест (`net_test.c`) | ✅ | `build_root.sh` |
 | Изоляция: драйвер IRQ-пути + протокол в child-домене (свой CSpace, общий VSpace) | ✅ | `virtio-net DNS: OK (child)` |
 | Полная process-изоляция: net-драйвер + протокол в ELF-child с отдельным VSpace | ✅ | `virtio-net: OK (own VSpace + ELF child)` |
+| **GENET (Pi 4) — полный стек** (ARP→DHCP→TCP/HTTP→DNS) одним `genet_net_run` | ✅ | `genet net: full stack OK` (Pi 4, v0.65) |
+| **GENET (Pi 4) — ELF-child изоляция со своим VSpace** | ✅ | `genet child: OK (own VSpace)` (Pi 4, v0.66, badge 42) |
 
 ### 6.2 Осталось (по приоритету)
 
 1. **Процесс:** решить судьбу `master`, зафиксировать `libarchive-c` в
    окружении сборки. CI-автоматизация ✅ (`.github/workflows/arm64-net.yml`).
-2. **Целевое железо:** драйвер **GENET** (Pi 4) — **блокирован железом**: QEMU
-   `raspi4b` не эмулирует GENET (проверено по исходникам QEMU); seL4 `bcm2711`
-   собирается, но валидировать драйвер без «Малинки» негде.
+2. **Надёжность GENET (Pi 4):** (а) аппаратный таймер вместо программных
+   `udelay`/poll-циклов; (б) bootloader-путь (без ручного `tftp`/`go`).
+   Плюс закрыть остаток child'а: DNS A-query таймаутит (`net: no DNS reply`),
+   в root резолвит — код один (`genet_net_run_attached`).
 
-Детали и gotchas — `docs/technical/ARM64_VIRTIO_NET.md`.
+Детали и gotchas — `docs/technical/ARM64_VIRTIO_NET.md`; журнал GENET —
+`docs/technical/CHANGELOG.md` (v0.60–v0.66) + `docs/technical/GENET_TX_DEBUG_NOTES.md`.
 
 ---
 

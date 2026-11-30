@@ -1,12 +1,12 @@
 # Schild TCB — Паспорт проекта
 
 > Единый обзорный документ для инженеров, принимающих проект.
-> Актуально на 2026-11-01. Каноничные детали — в `docs/technical/ASSURANCE.md`;
+> Актуально на 2026-11-30. Каноничные детали — в `docs/technical/ASSURANCE.md`;
 > «что дальше» — в `docs/technical/ROADMAP.md`.
 
 **Разработчик:** Ирганов А.Н.
 **Статус:** научно-исследовательский прототип; ограниченное распространение.
-**Платформа:** Intel x86_64 (Long Mode, SMP) · QEMU · ThinkPad T580.
+**Платформа:** Intel x86_64 (Long Mode, SMP) · QEMU · ThinkPad T580 · **ARM64/AArch64 (Raspberry Pi 4B, BCM2711, non-SMP)**.
 **Языки:** Ada/SPARK 2022 + C + ASM. **Микроядро:** seL4 (прекомпилированное).
 
 ---
@@ -28,6 +28,10 @@ Schild TCB — исследовательский прототип довере�
 - Сборка: 182 объект (базовая, public), 0 ошибок.
 - Загрузка с USB-флеш на ThinkPad T580; сетевой стек ARP/IPv4/ICMP/TCP/HTTP работает.
 - Crash-containment NetServer продемонстрирован (QEMU).
+- **ARM64/Pi 4: драйвер Broadcom GENETv5 (BCM2711)** поднят end-to-end и
+  консолидирован в один `genet_net_run` (ARP→DHCP→TCP/HTTP→DNS), а затем
+  **изолирован в ELF-child со своим VSpace** (`genet child: OK (own VSpace)`,
+  badge 42) — см. `docs/technical/CHANGELOG.md` v0.60–v0.66.
 
 ## 2. Два образа (важно не путать)
 
@@ -193,6 +197,7 @@ sudo dd if=schild_os.iso of=/dev/sdX bs=4M status=progress oflag=sync && sync
 | HMAC-SHA256 | ✅ tested | FIPS 198-1 |
 | seL4 Root Task / NetServer | ✅ (SEL4_PRIMARY) | изоляция сети (W2) + хранилища (W7) + crash-containment |
 | Firewall / крипто | 🔒 private | заглушки в базовой сборке |
+| GENET (BCM2711, Pi 4) | ✅ runtime-tested | полный стек (ARP→DHCP→TCP/HTTP→DNS) + ELF-child изоляция (`genet child: OK`) |
 
 ## 9. Известные ограничения и латентные дефекты
 
