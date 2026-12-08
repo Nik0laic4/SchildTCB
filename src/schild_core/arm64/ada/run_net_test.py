@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 Alexander Irganov
+# Copyright (C) 2026 Aleksandr Irganov
 # SPDX-License-Identifier: GPL-2.0-only
 #
 # Schild TCB -- ARM64 virtio-net end-to-end validation harness.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 Alexander Irganov
+# Copyright (C) 2026 Aleksandr Irganov
 # SPDX-License-Identifier: GPL-2.0-only
 #
 # Schild TCB -- deterministic host-side network peer for QEMU's `-netdev socket`

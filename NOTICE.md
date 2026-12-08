@@ -5,7 +5,7 @@
 Собственный код Schild TCB (модули `src/`, `tools/`, собственные части
 `patches/`, скрипты сборки) распространяется под лицензией **GPL-2.0-only**.
 
-Copyright (C) 2026 Alexander Irganov.
+Copyright (C) 2026 Aleksandr Irganov.
 
 Полный текст лицензии — в файле [`LICENSE`](LICENSE).
 

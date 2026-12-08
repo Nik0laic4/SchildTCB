@@ -1,4 +1,4 @@
-/* Copyright (C) 2026 Alexander Irganov
+/* Copyright (C) 2026 Aleksandr Irganov
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * Schild TCB -- host-side unit test for the pure protocol logic in net_test.c.

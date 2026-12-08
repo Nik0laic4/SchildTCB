@@ -1,4 +1,4 @@
--- Copyright (C) 2026 Alexander Irganov
+-- Copyright (C) 2026 Aleksandr Irganov
 -- SPDX-License-Identifier: GPL-2.0-only
 --
 -- Known-answer test (KAT) for Schild_Elf_Core (H87 ELF64 parser).

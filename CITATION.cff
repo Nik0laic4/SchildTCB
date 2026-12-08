@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 authors:
   - family-names: Irganov
-    given-names: Alexander
+    given-names: Aleksandr
 title: "Schild TCB — a Trusted Computing Base (TCB) research prototype on seL4 (Ada/SPARK)"
 version: 1.0.0-textbook
 date-released: 2026-11-22

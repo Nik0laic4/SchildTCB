@@ -1,8 +1,8 @@
-![Schild TCB](../assets/brand/04_wordmark_mono_512.png){width=9cm}
+![Schild TCB](../assets/brand/04_wordmark_mono_512.png){width=4.2cm}
 
 # Schild TCB: A Reference Architecture for Formally Verified Services on seL4
 
-**Alexander Irganov** · Independent researcher, Russia
+**Aleksandr Irganov** · Independent researcher, Russia
 
 **v1.0 — 2026-11-23** (replaces the 2026-11-01 draft, commit `fd97c120`)
 

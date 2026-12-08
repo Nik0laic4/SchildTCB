@@ -1,4 +1,4 @@
-/* Copyright (C) 2026 Alexander Irganov
+/* Copyright (C) 2026 Aleksandr Irganov
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * Schild TCB -- host-side ABI unit test for the seL4 msgInfo encoding (AS6/C4).

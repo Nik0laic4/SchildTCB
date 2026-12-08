@@ -1,4 +1,4 @@
--- Copyright (C) 2026 Alexander Irganov
+-- Copyright (C) 2026 Aleksandr Irganov
 -- SPDX-License-Identifier: GPL-2.0-only
 --
 -- Known-answer test (KAT) for Schild_Fs_Core (SchildFS on-disk parsing core).

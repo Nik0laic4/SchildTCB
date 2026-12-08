@@ -15,7 +15,7 @@ virtio-net elf child: failed
 ```
 - Вывод по UART — PL011 (`serial0`): `config.txt` с `dtoverlay=disable-bt` + смена в `overlay-rpi4.dts` `serial1 → serial0`.
 - Загрузка: `config.txt` → `u-boot.bin` → U-Boot `fatload usb 0 0x10000000 <image>` + `go 0x10000000`.
-- GENET-драйвер (Ethernet Pi 4) — следующий шаг (заменит virtio из QEMU-пути).
+- GENET-драйвер (Ethernet Pi 4) — **почти готов**: `ada/genet.h` (регистровая карта GENETv5) + `ada/genet.c` (`genet_init`/`genet_send`/`genet_recv` — MMIO **`0xfd580000`** через best-match device-untyped `scb` `0xfc000000` + skip-частицы 64КБ; DMA-кольца 256 дескрипторов, RX-буферы 2 МиБ @ `0x800000`; UMAC; PHY BCM54210 по MDIO + autoneg; `genet_arp_icmp_test` — ARP who-has + ICMP echo на `192.168.4.1`). Инициализация проходит целиком; осталось добить TX/RX (линк) — сейчас `no ARP reply` (детали в HANDOFF).
 
 > ⚠️ **Tier-статус:** код этого каталога (включая `ada/`) **не доказан** — SPARK-контракты отсутствуют (Pre=0, Post=0, ~452 строки Ada). Это отдельный arm64-трек, **не часть** доказанного x86_64-ядра (188 модулей, Level 4). Не смешивать с verified-кодом master.
 
