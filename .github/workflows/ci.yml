@@ -38,7 +38,7 @@ jobs:
             ~/.local/share/alire/toolchains
             ~/.local/share/alire/releases
             ~/.alire
-          key: alire-${{ runner.os }}-${{ runner.arch }}-v1
+          key: alire-${{ runner.os }}-${{ runner.arch }}-v2
 
       - name: Install Ada/SPARK toolchain
         run: |
@@ -50,7 +50,7 @@ jobs:
             if [ "$i" -eq 5 ]; then exit 1; fi
           done
           alr -n toolchain --select gprbuild=22.0.1
-          alr -n install gnatprove
+          alr -n install gnatprove=16.2.0
           echo "$HOME/.alire/bin" >> "$GITHUB_PATH"
 
       - name: Locate toolchain (debug)
@@ -113,7 +113,7 @@ jobs:
             ~/.local/share/alire/toolchains
             ~/.local/share/alire/releases
             ~/.alire
-          key: alire-${{ runner.os }}-${{ runner.arch }}-v1
+          key: alire-${{ runner.os }}-${{ runner.arch }}-v2
 
       - name: Install Ada/SPARK toolchain
         run: |
@@ -125,7 +125,7 @@ jobs:
             if [ "$i" -eq 5 ]; then exit 1; fi
           done
           alr -n toolchain --select gprbuild=22.0.1
-          alr -n install gnatprove
+          alr -n install gnatprove=16.2.0
           echo "$HOME/.alire/bin" >> "$GITHUB_PATH"
 
       - name: SPARK full proof (180 kernel modules, Level 4)
@@ -179,7 +179,7 @@ jobs:
             ~/.local/share/alire/toolchains
             ~/.local/share/alire/releases
             ~/.alire
-          key: alire-${{ runner.os }}-${{ runner.arch }}-v1
+          key: alire-${{ runner.os }}-${{ runner.arch }}-v2
 
       - name: Install Ada/SPARK toolchain
         run: |
