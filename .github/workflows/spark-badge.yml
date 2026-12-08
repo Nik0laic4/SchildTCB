@@ -30,13 +30,13 @@ jobs:
             ~/.local/share/alire/toolchains
             ~/.local/share/alire/releases
             ~/.alire
-          key: alire-${{ runner.os }}-${{ runner.arch }}-v1
+          key: alire-${{ runner.os }}-${{ runner.arch }}-v2
 
       - name: Install Ada/SPARK toolchain
         run: |
           alr -n toolchain --select gnat_native=14.2.1
           alr -n toolchain --select gprbuild=22.0.1
-          alr -n install gnatprove
+          alr -n install gnatprove=16.2.0
           echo "$HOME/.alire/bin" >> "$GITHUB_PATH"
 
       - name: Prove kernel (full SPARK sweep)
