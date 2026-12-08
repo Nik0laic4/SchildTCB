@@ -36,6 +36,7 @@
 - [Chapter 14. Patches on a verified kernel: reviewed ≠ re-proven](#chapter-14-patches-on-a-verified-kernel-reviewed--re-proven)
 - [Chapter 15. The dead gate: verifying the verifier](#chapter-15-the-dead-gate-verifying-the-verifier)
 - [Chapter 16. The hardware remembers: a stale descriptor and the PHY that already worked](#chapter-16-the-hardware-remembers-a-stale-descriptor-and-the-phy-that-already-worked)
+- [Chapter 17. The syscall-label shift: one kernel config, and the whole ABI moved by +1](#chapter-17-the-syscall-label-shift-one-kernel-config-and-the-whole-abi-moved-by-1)
 - [Appendix A. The verified basis of this collection: where every number comes from](#appendix-a-the-verified-basis-of-this-collection-where-every-number-comes-from)
 - [Appendix B. How to reproduce what you read](#appendix-b-how-to-reproduce-what-you-read)
 
@@ -503,6 +504,31 @@ A bonus from the same release — a third, smallest failure: the laptop silently
 
 ---
 
+## Chapter 17. The syscall-label shift: one kernel config, and the whole ABI moved by +1
+
+Changelog moment — December 8 (v0.72): enabling SMP on the Raspberry Pi 4 (4 Cortex-A72 cores) broke every syscall, even though the same root task ran perfectly on a single core. The cause was not a race, not a cache, not DMA — it was **hardcoded syscall numbers that stopped being correct the moment a kernel config inserted one entry into the invocation-label enum.**
+
+The symptom looked absurd. `ARMPageMap` — the very call the root task uses to map the driver's MMIO — returned `seL4_IllegalOperation` ("capability of the wrong type"), even though the cap, the slot and the VSpace were all fine. Debugging veered into DMA, cache and the GENET broadcast filters — all red herrings — until it had to go down into the syscall dispatcher itself and print two numbers: `invLabel` and `capType`.
+
+`capType=1` is `cap_frame_cap`; the cap was correct. `invLabel=40` was where it broke: under SMP the kernel inserts `TCBSetAffinity` into the label enum between `TCBUnbindNotification` and `TCBSetTLSBase`, so **every label after 14 shifts by +1**. `ARMPageMap` under SMP is `41`, not `40`; `40` now belongs to `ARMPageTableUnmap`. The root task sent 40 — the kernel honestly decoded that as "unmap a page table" and refused.
+
+The cure is not "fix one constant" but to admit that syscall numbers are an **ABI that depends on the kernel build config**, and to encode the shift explicitly:
+
+> `src/schild_core/arm64/ada/sel4_mmio.c`
+
+```c
+/* SMP: the kernel inserts TCBSetAffinity into the label enum → every label >14 shifts by +1. */
+#define SCHILD_LABEL_SHIFT 1  /* +1 for CONFIG_ENABLE_SMP_SUPPORT, 0 otherwise */
+u64 info = ((40ULL + SCHILD_LABEL_SHIFT) << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap */
+```
+
+Why read this chapter: it is the sibling of "proved ≠ works" from Chapter 4, in a different layer. The code was correct for non-SMP; it became wrong not through logic but through an **undeclared dependency on the kernel config**. Formal proof and single-core runtime tests cannot catch this — they exercise *one* config. Two habits this chapter taught: **print the actual values the dispatcher receives** (`invLabel`, `capType`) instead of guessing at the layers beneath it, and **never hardcode an ABI generated from config** — either encode the shift explicitly or take the numbers from the generated headers.
+
+> **Lesson.** Syscall numbers are part of the ABI, and under SMP the enum shifts by +1 because of a single inserted label. Hardcoding "40 = ARMPageMap" holds only until the kernel config changes. When a "capability of the right type" returns "wrong type", do not fix the cap: print what the dispatcher actually got.
+
+**Postscript (same release):** on the way to SMP the GENET driver surfaced three more "proved ≠ works" — the 64-byte RX status block (`RBUF_64B_EN`, the frame length lives in `status_64.length_status`, not the DMA descriptor), the MDF filter for broadcast, and the HFB disable; plus a network wait that exited on the first received frame — the ARP probe dnsmasq sends ~3 seconds before the OFFER — instead of waiting for the OFFER itself. The packet was on the wire; the code grabbed the wrong frame.
+
+
 ## Appendix A. The verified basis of this collection: where every number comes from
 
 The collection is grounded in a clone of the repository at commit `8d67ecc` (November 20, 2026, 21:15 +0300). All code quotes were verified by reading the files; all numbers come from the project's canonical artifacts or from saved gate runs. The table below lists the key claims and their sources so the reader can re-verify any chapter.
@@ -530,6 +556,7 @@ The collection is grounded in a clone of the repository at commit `8d67ecc` (Nov
 | check_build_lists checker (chapter 13) | scripts/check_build_lists.sh |
 | Eight patches, risk classes (chapter 14) | patches/; SEL4_PATCHES_ANALYSIS.md |
 | verify.sh medium/high gate (chapter 15) | scripts/verify.sh:55–66 |
+| SCHILD_LABEL_SHIFT syscall-label shift (chapter 17) | src/schild_core/arm64/ada/sel4_mmio.c |
 
 *Paths shortened to the last meaningful directory; full paths are in the chapter bodies*
 
