@@ -39,7 +39,7 @@ index e6c6036..14c831e 100644
 +        memzero(regionBase, BIT(seL4_EndpointBits));
          return cap_endpoint_cap_new(0, true, true, true, true,
                                      EP_REF(regionBase));
- 
+
      case seL4_NotificationObject:
          /** AUXUPD: "(True, ptr_retyp
                (Ptr (ptr_val \<acute>regionBase) :: notification_C ptr))" */
@@ -48,4 +48,4 @@ index e6c6036..14c831e 100644
 +        memzero(regionBase, BIT(seL4_NotificationBits));
          return cap_notification_cap_new(0, true, true,
                                          NTFN_REF(regionBase));
- 
+

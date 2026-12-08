@@ -26,7 +26,7 @@ index 5743926..0a70355 100644
 +    paddr_t fb_chunk = boot_state.fb_info.addr & ~(BIT(seL4_HugePageBits) - 1);
      for (paddr = 0; paddr < PADDR_TOP;
           paddr += BIT(seL4_HugePageBits)) {
- 
+
 @@ -96,7 +103,7 @@ BOOT_CODE bool_t map_kernel_window(
          x64KSKernelPDPT[pdpte_index] = pdpte_pdpte_1g_new(
                                             0,          /* xd               */

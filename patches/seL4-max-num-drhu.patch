@@ -27,11 +27,11 @@ index 8e4f61c..3465e2e 100644
 @@ -13,5 +13,9 @@
  #define PPTR_IOAPIC_START (PPTR_APIC + BIT(PAGE_BITS))
  #define PPTR_DRHU_START (PPTR_IOAPIC_START + BIT(PAGE_BITS) * CONFIG_MAX_NUM_IOAPIC)
- 
+
 -#define MAX_NUM_DRHU    ((-PPTR_DRHU_START) >> PAGE_BITS)
 +/* Cap DRHU slots at 8: the formula treats the whole 1 GiB kernel-device
 + * window as DRHU slots (262142), bloating the boot BSS to ~6 MiB and the
 + * boot-reuse untyped to [1..8 MiB); the 4 MiB chunk at 0x400000 hangs on a
 + * real platform. A platform has at most a handful of IOMMUs. */
 +#define MAX_NUM_DRHU    8
- 
+
