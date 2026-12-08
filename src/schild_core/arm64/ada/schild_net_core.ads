@@ -155,17 +155,19 @@ package Schild_Net_Core with SPARK_Mode => On is
    Tcp_Min_Len : constant := 88;   --  14 + 60 (max IHL) + 14 (TCP min)
 
    type Tcp_Segment is record
-      Valid : Boolean;
-      Seq   : Unsigned_32;
-      Ack   : Unsigned_32;
-      Flags : Unsigned_8;
-      Dlen  : Integer;   --  payload length (total - IHL - DOFF, clamped >= 0)
+      Valid      : Boolean;
+      Seq        : Unsigned_32;
+      Ack        : Unsigned_32;
+      Flags      : Unsigned_8;
+      Dlen       : Integer;   --  payload length (total - IHL - DOFF, clamped >= 0)
+      Payload_Off : Integer;  --  frame offset of the payload (14 + IHL + DOFF)
    end record;
 
    function Parse_Tcp (Frame : Byte_Array) return Tcp_Segment
      with Pre  => Frame'Length >= Tcp_Min_Len,
           Post => Parse_Tcp'Result.Valid =
                     (U16_At (Frame, 12) = Ether_Type_IPv4
-                     and Frame (23) = 16#06#);
+                     and Frame (23) = 16#06#)
+                  and Parse_Tcp'Result.Payload_Off in 14 .. 134;
 
 end Schild_Net_Core;

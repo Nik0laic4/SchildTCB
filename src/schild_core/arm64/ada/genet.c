@@ -20,6 +20,10 @@ void schild_set_dma_cap(u64 cap);
 void schild_set_ipc_buf(u64 va);
 void schild_set_label_shift(u64 v);
 void schild_save_genet_caps(void);
+/* Ada/SPARK parser wrappers (Schild_Net_Core_C) — GENET-HLR-10. */
+extern int schild_parse_dhcp_offer(const u8 *frame, u8 *yiaddr);
+extern int schild_parse_dns_reply(const u8 *frame, u8 *ip);
+extern int schild_parse_tcp(const u8 *frame, u32 *seq, u32 *ack, u8 *flags, int *dlen, int *payload_off);
 
 /* Provided by sel4_mmio.c (root-side IRQ path): bind GENET_IRQ to a seL4
  * notification + launch the waiter thread; genet_irq_poll blocks until the

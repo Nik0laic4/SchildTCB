@@ -84,11 +84,12 @@ package body Schild_Net_Core with SPARK_Mode => On is
         U16_At (Frame, 12) = Ether_Type_IPv4
         and Frame (23) = 16#06#;
    begin
-      return (Valid => Valid,
-              Seq   => U32_At (Frame, Tcp_Off + 4),
-              Ack   => U32_At (Frame, Tcp_Off + 8),
-              Flags => Frame (Tcp_Off + 13),
-              Dlen  => Dlen);
+      return (Valid       => Valid,
+              Seq         => U32_At (Frame, Tcp_Off + 4),
+              Ack         => U32_At (Frame, Tcp_Off + 8),
+              Flags       => Frame (Tcp_Off + 13),
+              Dlen        => Dlen,
+              Payload_Off => Tcp_Off + Doff);
    end Parse_Tcp;
 
 end Schild_Net_Core;
