@@ -30,7 +30,12 @@
 #include "virtio_net.h"
 #include "genet.h"
 
-#define SCHILD_LABEL_SHIFT 1  /* +1 for CONFIG_ENABLE_SMP_SUPPORT, 0 otherwise */
+/* Syscall-label shift: +1 under SMP (the kernel inserts TCBSetAffinity into
+ * the invocation-label enum, shifting every label >14 by +1).  The root sets
+ * it from the bootinfo numNodes; the child sets it from its dispatch mode. */
+extern u64 g_label_shift;
+void schild_set_label_shift(u64 v);
+#define SCHILD_LABEL_SHIFT g_label_shift
 
 extern u64 rt_bootinfo;      /* saved by root_start.S */
 extern u64 rt_ipcbuffer;     /* IPC buffer VA, saved from x1 by root_start.S */
@@ -77,6 +82,7 @@ static inline u64 sel4_call(u64 dest, u64 info, u64 mr0, u64 mr1, u64 mr2, u64 m
 static inline u64 info_label(u64 info) { return (info >> 12) & 0xfffff; }
 
 /* ---- BootInfo layout (AArch64, MCS) ---- */
+#define BI_NUM_NODES      16    /* seL4_Word numNodes (1 = uniprocessor) */
 #define BI_IPCBUF         32    /* seL4_Word ipcBuffer */
 #define BI_UNTYPED_START  152   /* untyped.start (non-MCS: no schedcontrol) */
 #define BI_UNTYPED_END    160   /* untyped.end */
@@ -84,6 +90,16 @@ static inline u64 info_label(u64 info) { return (info >> 12) & 0xfffff; }
 /* seL4_UntypedDesc: paddr (u64) @0, sizeBits (u8) @8, isDevice (u8) @9; 16 B. */
 
 static inline u64 bi_word(u64 bi, int off) { return ((volatile u64 *)(bi + off))[0]; }
+
+u64 g_label_shift = 0;   /* 0 = non-SMP, 1 = SMP (bcm2711) */
+
+void schild_set_label_shift(u64 v) { g_label_shift = v; }
+
+/* Root-only: derive the shift from the bootinfo numNodes (1 = uniprocessor).
+ * Dropped by --gc-sections in the child (no rt_bootinfo there). */
+void schild_root_init_label_shift(void) {
+    g_label_shift = (bi_word(rt_bootinfo, BI_NUM_NODES) > 1) ? 1 : 0;
+}
 
 /* Retype an untyped (device or RAM) into one 2 MiB large page, placing the cap
  * at `target_slot` of the root CNode. */
@@ -472,6 +488,8 @@ u64 schild_map_mmio(u64 phys, u64 vaddr)
     u64 bi = rt_bootinfo;
     u64 start, end, slot;
 
+    schild_root_init_label_shift();   /* SMP shift from bootinfo numNodes */
+
     ipc_buf = bi_word(bi, BI_IPCBUF);
     start   = bi_word(bi, BI_UNTYPED_START);
     end     = bi_word(bi, BI_UNTYPED_END);
@@ -506,6 +524,8 @@ u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
 {
     u64 bi = rt_bootinfo;
     u64 start = bi_word(bi, BI_UNTYPED_START);
+
+    schild_root_init_label_shift();   /* SMP shift from bootinfo numNodes */
     u64 end = bi_word(bi, BI_UNTYPED_END);
     u64 slot;
     u64 saved_slot;

@@ -18,6 +18,7 @@ u64 page_clean(u64 start, u64 end);
 u64 page_invalidate(u64 start, u64 end);
 void schild_set_dma_cap(u64 cap);
 void schild_set_ipc_buf(u64 va);
+void schild_set_label_shift(u64 v);
 void schild_save_genet_caps(void);
 
 /* Provided by sel4_mmio.c (root-side IRQ path): bind GENET_IRQ to a seL4
@@ -1273,6 +1274,10 @@ void schild_net_elf_child_main(void);
 
 void child_dispatch(void)
 {
+    /* GENET = Pi 4 = SMP kernel (syscall-label shift +1); virtio-net = QEMU =
+     * non-SMP (shift 0).  The same root task serves both, so the child must
+     * pick the shift from its dispatch mode. */
+    schild_set_label_shift(*(volatile u64 *)0x900000 == 1 ? 1 : 0);
     if (*(volatile u64 *)0x900000 == 1)
         genet_child_main();
     else
