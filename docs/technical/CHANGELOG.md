@@ -12,6 +12,17 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.73 (2026-12-08) — SPARK parsers wired into the child (Tier A, GENET-HLR-10)
+
+**Validated on real Raspberry Pi 4: the protocol parsers now run as proved Ada/SPARK in both the root task and the ELF child — `net: DHCP offered IP = 192.168.4.105` → `net: [body] HTTP/1.0 200 OK` → `net: [ack]` → `net: DNS resolved` → `genet child: OK (own VSpace)` — with the C parsers in genet.c delegating to the exported SPARK parsers.**
+
+- **`schild_net_core` (SPARK On):** `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp`; `Pre` on the frame length, precise `Post` on the bytes (`U16_At`/`U32_At` via `Shift_Left`). Memory-safety (no OOB) proved (`--mode=flow 8/8`), including the bounds the C parsers left unchecked (DNS `Plen <= Frame'Length - 42`, TCP `IHL <= 60`). Host KAT (`schild_net_core_kat`) — `ALL KAT PASS`.
+- **`schild_net_core_c` (SPARK Off):** C-visible shim exporting `schild_parse_dhcp_offer`/`schild_parse_dns_reply`/`schild_parse_tcp` via `Address_To_Access_Conversions` (`To_Pointer` is `Intrinsic`, so no `adainit` elaboration in the child).
+- **`child.elf`:** `build_root.sh` compiles the parser closure into `obj_child/` and links it; the child's `genet_net_run_attached` parses through the proved parsers (the TCP delegate computes the payload from the proved `Payload_Off`).
+- **`genet.c`:** `parse_dhcp_offer_genet`/`parse_tcp_genet`/`parse_dns_reply_genet` delegate to the SPARK parsers.
+- **Requirement IDs:** `GENET-HLR-10`, `GENET-LLR-10.1` (`REQUIREMENTS_ARM64_NET.md` §6).
+- **gates:** `build_root.sh` PASS; hardware boot PASS on Pi 4 (full-stack markers above).
+
 ## v0.72 (2026-12-08) — SMP on 4 Cortex-A72 cores (bcm2711) + GENET full stack
 
 **Validated on real Raspberry Pi 4: the seL4 kernel boots SMP — 4 cores (`KernelArmSMP=ON`, `KernelNumNodes=4`, sel4test 145/145 with `Core 1/2/3 is up`) — and the GENET root task + ELF child run the full stack under SMP: `timer: fired` → `genet timer: OK` → `net: ARP ok` → `net: DHCP offered IP = 192.168.4.105` → `net: [body] HTTP/1.0 200 OK` → `net: [ack]` → `net: DNS resolved` → `genet child: OK (own VSpace)`.**

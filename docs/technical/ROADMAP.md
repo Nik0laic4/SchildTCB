@@ -322,7 +322,7 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
    - ✅ (2) таймер IRQ (`CNTP_TVAL/CTL` + GIC PPI 30, `KernelArmExportPTMRUser=ON`) + `udelay`-sleep + deadline — v0.70 (deadline — root `genet_net_run`, не прогонялся изолированно);
    - ✅ (3) SMP на 4 ядра Cortex-A72 — v0.72 (сдвиг меток сисколлов под SMP `SCHILD_LABEL_SHIFT` + GENETv5 RX layout `RBUF_64B_EN`/MDF/HFB; sel4test 145/145, полный стек в ELF-child под SMP);
    - ✅ (4) DMA cache-coherency (Normal + `dc civac`) — v0.71 (`GENET-HLR-8`), валидировано на Pi 4 (`genet child: OK` на кешируемом фрейме); ⚠️ shareability (Inner-Shareable в `makeUserPagePTE`) — временная локальная правка `/tmp/sel4arm`, уходит при SMP (task 3: `SMP_TERNARY`→Inner-Shareable) — патчем НЕ оформлять;
-   - ⬜ (5) SPARK-верификация протокольных билдеров/парсеров (подъём в Tier A, как x86_64 `T1`).
+   - ✅ (5) SPARK-верификация протокольных билдеров/парсеров (подъём в Tier A) — v0.73 (`schild_net_core` SPARK On, memory-safety 8/8, KAT PASS, вшиты в root + child, валидировано на Pi 4).
 
 Детали и gotchas — `docs/technical/ARM64_VIRTIO_NET.md`; журнал GENET —
 `docs/technical/CHANGELOG.md` (v0.60–v0.69); трассируемость — `REQUIREMENTS_ARM64_NET.md` §6.
