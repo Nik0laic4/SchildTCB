@@ -19,10 +19,18 @@
  *   ARMPageMap = 40.  Object types: seL4_ARM_SmallPageObject = 7.
  * Caps: seL4_CapInitThreadCNode = 2, seL4_CapInitThreadVSpace = 3.
  * Rights: seL4_ReadWrite = (0<<3)|(0<<2)|(1<<1)|(1<<0) = 3.
+ *
+ * SMP label shift: with CONFIG_ENABLE_SMP_SUPPORT the kernel inserts
+ *   TCBSetAffinity into the invocation-label enum (between TCBUnbindNotification
+ *   and TCBSetTLSBase), so every label after 14 shifts by +1.  The labels used
+ *   here that sit above 14 (CNodeMint, IRQ*, ARMPage*) must be bumped by this
+ *   shift for an SMP kernel and left at 0 for a non-SMP kernel.
  */
 
 #include "virtio_net.h"
 #include "genet.h"
+
+#define SCHILD_LABEL_SHIFT 1  /* +1 for CONFIG_ENABLE_SMP_SUPPORT, 0 otherwise */
 
 extern u64 rt_bootinfo;      /* saved by root_start.S */
 extern u64 rt_ipcbuffer;     /* IPC buffer VA, saved from x1 by root_start.S */
@@ -93,7 +101,7 @@ static u64 retype_large_page(u64 untyped_cap, u64 target_slot)
 /* Map a small page into the root VSpace at `vaddr`. */
 static u64 map_page(u64 page_cap, u64 vaddr)
 {
-    u64 info = (40ULL << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap: label=40, extraCaps=1, len=3 */
+    u64 info = ((40ULL + SCHILD_LABEL_SHIFT) << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap, extraCaps=1, len=3 */
     set_cap(0, 3);                                 /* EC[0] = VSpace */
     /* MR[0]=vaddr, MR[1]=rights(3=ReadWrite), MR[2]=attr(0) */
     return info_label(sel4_call(page_cap, info, vaddr, 3, 0, 0));
@@ -104,7 +112,7 @@ static u64 map_page(u64 page_cap, u64 vaddr)
  * bit1 (parity) is a no-op outside hyp mode. */
 static u64 map_page_cached(u64 page_cap, u64 vaddr)
 {
-    u64 info = (40ULL << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap */
+    u64 info = ((40ULL + SCHILD_LABEL_SHIFT) << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap */
     set_cap(0, 3);
     return info_label(sel4_call(page_cap, info, vaddr, 3, 3, 0)); /* attr=3 */
 }
@@ -168,7 +176,7 @@ u64 page_read_device(u64 offset)
  * The reply MR0 (x2) carries the PA.  Used to cross-check the descriptor PA. */
 u64 page_get_address(void)
 {
-    u64 info = (46ULL << 12) | 0ULL; /* ARMPageGetAddress: label=46, len=0 */
+    u64 info = ((46ULL + SCHILD_LABEL_SHIFT) << 12) | 0ULL; /* ARMPageGetAddress, len=0 */
     register u64 x0 asm("x0") = dma_page_cap;
     register u64 x1 asm("x1") = info;
     register u64 x2 asm("x2") = 0;
@@ -207,7 +215,7 @@ static u32 net_irq_count;     /* IRQs delivered through the notification */
 /* IRQControl_Get: label IRQIssueIRQHandler=26, extraCaps=1 (root CNode), len=3. */
 static u64 sel4_irq_control_get(u64 irq_control, u64 irq, u64 index, u64 depth)
 {
-    u64 info = (26ULL << 12) | (1ULL << 7) | 3ULL;
+    u64 info = ((26ULL + SCHILD_LABEL_SHIFT) << 12) | (1ULL << 7) | 3ULL;
     set_cap(0, 2);   /* EC[0] = root CNode */
     return info_label(sel4_call(irq_control, info, irq, index, depth, 0));
 }
@@ -215,7 +223,7 @@ static u64 sel4_irq_control_get(u64 irq_control, u64 irq, u64 index, u64 depth)
 /* IRQHandler_SetNotification: label IRQSetIRQHandler=28, extraCaps=1, len=0. */
 static u64 sel4_irq_handler_set_ntfn(u64 irq_handler, u64 ntfn)
 {
-    u64 info = (28ULL << 12) | (1ULL << 7) | 0ULL;
+    u64 info = ((28ULL + SCHILD_LABEL_SHIFT) << 12) | (1ULL << 7) | 0ULL;
     set_cap(0, ntfn);
     return info_label(sel4_call(irq_handler, info, 0, 0, 0, 0));
 }
@@ -223,7 +231,7 @@ static u64 sel4_irq_handler_set_ntfn(u64 irq_handler, u64 ntfn)
 /* IRQHandler_Ack: label IRQAckIRQ=27, extraCaps=0, len=0. */
 static u64 sel4_irq_handler_ack(u64 irq_handler)
 {
-    u64 info = (27ULL << 12) | 0ULL;
+    u64 info = ((27ULL + SCHILD_LABEL_SHIFT) << 12) | 0ULL;
     return info_label(sel4_call(irq_handler, info, 0, 0, 0, 0));
 }
 
@@ -233,7 +241,7 @@ static u64 sel4_cnode_mint(u64 dest_cnode, u64 dest_index, u64 dest_depth,
                            u64 src_cnode, u64 src_index, u64 src_depth,
                            u64 rights, u64 badge)
 {
-    u64 info = (21ULL << 12) | (1ULL << 7) | 6ULL;
+    u64 info = ((21ULL + SCHILD_LABEL_SHIFT) << 12) | (1ULL << 7) | 6ULL;
     set_cap(0, src_cnode);    /* EC[0] = src_root CNode */
     set_mr(4, rights);
     set_mr(5, badge);
@@ -442,7 +450,7 @@ static u64 retype_object(u64 untyped, u64 cnode, u64 target_slot, u64 type, u64 
 /* Map a page into `vspace` at `vaddr`. */
 static u64 map_page_ctx(u64 page_cap, u64 vaddr, u64 vspace)
 {
-    u64 info = (40ULL << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap: label=40, extraCaps=1, len=3 */
+    u64 info = ((40ULL + SCHILD_LABEL_SHIFT) << 12) | (1ULL << 7) | 3ULL; /* ARMPageMap, extraCaps=1, len=3 */
     set_cap(0, vspace);
     return info_label(sel4_call(page_cap, info, vaddr, 3, 0, 0));
 }
@@ -504,7 +512,7 @@ u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
     int i;
 
     ipc_buf = bi_word(bi, BI_IPCBUF);
-    if (next_slot == 0) next_slot = end;  /* one-time init of the slot allocator */
+    if (next_slot == 0) next_slot = end;  /* one-time init: first free slot after the untyped region */
     saved_slot = next_slot;               /* restore on any failure: a failed map
                                            * must not corrupt the allocator for
                                            * the next (virtio-net) map. */
@@ -1421,12 +1429,12 @@ u64 schild_net_child_test(void)
 #define OBJ_LARGE_PAGE    8
 #define OBJ_PAGE_TABLE    9
 
-/* ---- seL4 AArch64 invocation labels (non-MCS) ---- */
-#define LBL_PAGE_TABLE_MAP  38
-#define LBL_PAGE_MAP        40
-#define LBL_PAGE_UNMAP      41
-#define LBL_ASID_MAKE_POOL  47
-#define LBL_ASID_ASSIGN     48
+/* ---- seL4 AArch64 invocation labels (non-MCS; + SCHILD_LABEL_SHIFT for SMP) ---- */
+#define LBL_PAGE_TABLE_MAP  (38 + SCHILD_LABEL_SHIFT)
+#define LBL_PAGE_MAP        (40 + SCHILD_LABEL_SHIFT)
+#define LBL_PAGE_UNMAP      (41 + SCHILD_LABEL_SHIFT)
+#define LBL_ASID_MAKE_POOL  (47 + SCHILD_LABEL_SHIFT)
+#define LBL_ASID_ASSIGN     (48 + SCHILD_LABEL_SHIFT)
 
 /* ---- fixed root-CNode capabilities ---- */
 #define CAP_ROOT_CNODE   2

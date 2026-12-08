@@ -284,11 +284,11 @@ static int genet_mac_setup(const u8 *hwaddr)
 
     wr(UMAC_MAX_FRAME_LEN, ENET_MAX_MTU_SIZE);
 
-    /* RX buffer 2-byte align — match U-Boot bcmgenet_umac_reset: only
-     * RBUF_ALIGN_2B, no RBUF_64B_EN / RBUF_CHK_CTRL / TBUF_64B_EN. */
-    /* U-Boot config: only RBUF_ALIGN_2B (no RBUF_64B_EN — that switches the
-     * RX buffer to a 64-byte status block and moves the frame to +66). */
-    wr(RBUF_CTRL, rd(RBUF_CTRL) | RBUF_ALIGN_2B);
+    /* RX buffer: 64-byte status block + 2-byte align (GENETv3+ layout, as in
+     * Linux bcmgenet: RBUF_ALIGN_2B | RBUF_64B_EN).  The frame data then
+     * starts at +66 (64-byte status_64 + 2-byte pad); the frame length lives
+     * in status_64.length_status, not the DMA descriptor. */
+    wr(RBUF_CTRL, rd(RBUF_CTRL) | RBUF_ALIGN_2B | RBUF_64B_EN);
     wr(RBUF_TBUF_SIZE_CTRL, 1);
 
     /* MAC address. */
@@ -297,6 +297,24 @@ static int genet_mac_setup(const u8 *hwaddr)
     hi = ((u32)hwaddr[4] << 8)  |  (u32)hwaddr[5];
     wr(UMAC_MAC0, lo);
     wr(UMAC_MAC1, hi);
+
+    /* Program the MAC destination filter: broadcast + our MAC, then enable
+     * those two filters (GENMASK(16,15), as in Linux bcmgenet_set_rx_mode).
+     * Without it the UMAC drops broadcast frames, so the DHCP OFFER never
+     * reaches the driver. */
+    wr(UMAC_MDF_ADDR + 0,  0xff << 8 | 0xff);
+    wr(UMAC_MDF_ADDR + 4,  0xffu << 24 | 0xffu << 16 | 0xffu << 8 | 0xffu);
+    wr(UMAC_MDF_ADDR + 8,  (u32)hwaddr[0] << 8 | hwaddr[1]);
+    wr(UMAC_MDF_ADDR + 12, (u32)hwaddr[2] << 24 | (u32)hwaddr[3] << 16 |
+                           (u32)hwaddr[4] << 8 | hwaddr[5]);
+    wr(UMAC_MDF_CTRL, 0x18000);   /* GENMASK(16,15): broadcast + unicast */
+
+    /* Disable the HFB (Hardware Filter Block): the boot ROM / U-Boot may leave
+     * an IPv4 flow filter that drops non-TFTP frames (e.g. the DHCP OFFER),
+     * while ARP (0x0806) passes through unfiltered. */
+    wr(HFB_CTRL, 0);
+    wr(HFB_FLT_ENABLE_V3PLUS, 0);
+    wr(HFB_FLT_ENABLE_V3PLUS + 4, 0);
 
     /* GPHY port mode (EXT_RGMII_OOB_CTRL is set after PHY link-up below). */
     wr(SYS_PORT_CTRL, PORT_MODE_EXT_GPHY);
@@ -387,7 +405,8 @@ static int genet_mac_setup(const u8 *hwaddr)
      * the TX output. */
     wr(EXT_RGMII_OOB_CTRL, rd(EXT_RGMII_OOB_CTRL) | RGMII_LINK | RGMII_MODE_EN | ID_MODE_DIS);
 
-    /* 1 Gbps + TX/RX enable. */
+    /* 1 Gbps + TX/RX enable.  The MAC destination filter (UMAC_MDF_CTRL) is
+     * cleared below so the UMAC accepts unicast + broadcast + multicast. */
     wr(UMAC_CMD, UMAC_SPEED_1000 << CMD_SPEED_SHIFT);
     wr(UMAC_CMD, rd(UMAC_CMD) | CMD_TX_EN | CMD_RX_EN);
 
@@ -438,7 +457,7 @@ int genet_recv(u8 *out)
 {
     u32 desc = GENET_RX_OFF + rx_index * DMA_DESC_SIZE;
     u32 prod = rd(RDMA_PROD_INDEX);
-    u32 len_stat, addr_lo;
+    u32 addr_lo;
     u32 i;
     const u8 *src;
 
@@ -449,11 +468,15 @@ int genet_recv(u8 *out)
     page_invalidate((u64)rx_bufs + rx_index * RX_BUF_LENGTH,
                     (u64)rx_bufs + rx_index * RX_BUF_LENGTH + RX_BUF_LENGTH);
 
-    len_stat = rd(desc + DMA_DESC_LENGTH_STATUS);
     addr_lo = rd(desc + DMA_DESC_ADDRESS_LO);
     src = rx_bufs + (addr_lo - (u32)(rx_bufs_pa & 0xffffffff)) + RX_BUF_OFFSET;
     {
-        u32 length = (len_stat >> DMA_BUFLENGTH_SHIFT) & DMA_BUFLENGTH_MASK;
+        /* The frame length lives in the 64-byte status_64 block at the start
+         * of the RX buffer (status_64.length_status), not in the DMA
+         * descriptor.  GENET-LLR-8.1: the non-coherent GENET wrote this block
+         * straight to DRAM, so it was already invalidated above. */
+        u32 length_status = ((volatile u32 *)(src - RX_BUF_OFFSET))[0];
+        u32 length = (length_status >> DMA_BUFLENGTH_SHIFT) & DMA_BUFLENGTH_MASK;
         u32 n = length - RX_BUF_OFFSET;
         for (i = 0; i < n; i++) out[i] = src[i];
 
@@ -1123,8 +1146,13 @@ int genet_net_run_attached(void)
     build_udp_genet(pkt + 14 + 20, 68, 67, pi_ip, (const u8[]){255,255,255,255}, pkt + 14 + 20 + 8, 300);
     build_ipv4_genet(pkt + 14, 20 + 8 + 300, 17, pi_ip, (const u8[]){255,255,255,255});
     genet_send(pkt, 14 + 20 + 8 + 300);
-    for (n = 0, i = 0; i < 200000 && n == 0; i++) n = genet_recv_wait(pkt);
-    if (n == 0 || !parse_dhcp_offer_genet(pkt, offered_ip)) { put_str("net: no DHCP offer\n"); return 3; }
+    /* dnsmasq ARP-probes the offered IP for ~3 s before it sends the OFFER, so
+     * keep waiting past those probe frames for a valid DHCP OFFER. */
+    for (i = 0; i < 8; i++) {
+        n = genet_recv_wait(pkt);
+        if (n && parse_dhcp_offer_genet(pkt, offered_ip)) break;
+    }
+    if (i == 8) { put_str("net: no DHCP offer\n"); return 3; }
     put_str("net: DHCP offered IP = ");
     for (i = 0; i < 4; i++) { if (i) put_ch('.'); put_dec(offered_ip[i]); }
     put_str("\n");
@@ -1134,11 +1162,16 @@ int genet_net_run_attached(void)
         u32 server_isn = 0;
         build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080, isn, 0, 0x02, 0, 0);
         genet_send(pkt, 14 + 20 + 20);
-        for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv_wait(pkt);
         {
             const u8 *pl; u32 seq, ack; u8 fl; int plen;
-            if (n == 0 || !parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) ||
-                (fl & 0x12) != 0x12 || ack != isn + 1) { put_str("net: no SYN-ACK\n"); return 6; }
+            /* The host may ARP for our IP before it sends the SYN-ACK, so
+             * skip non-TCP frames and keep waiting for the SYN-ACK. */
+            for (i = 0; i < 8; i++) {
+                n = genet_recv_wait(pkt);
+                if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+                    (fl & 0x12) == 0x12 && ack == isn + 1) break;
+            }
+            if (i == 8) { put_str("net: no SYN-ACK\n"); return 6; }
             server_isn = seq;
         }
         build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080,

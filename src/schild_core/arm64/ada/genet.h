@@ -71,6 +71,12 @@ typedef unsigned char      u8;
 #define UMAC_TX_FLUSH       (GENET_UMAC_OFF + 0x334)
 #define UMAC_MIB_CTRL       (GENET_UMAC_OFF + 0x580)
 #define MDIO_CMD            (GENET_UMAC_OFF + 0x614)
+#define UMAC_MDF_CTRL       (GENET_UMAC_OFF + 0x650)
+#define UMAC_MDF_ADDR       (GENET_UMAC_OFF + 0x654)
+
+/* GENETv5 HFB (Hardware Filter Block) control registers (hfb_reg_offset). */
+#define HFB_CTRL            0xfc00
+#define HFB_FLT_ENABLE_V3PLUS 0xfc04
 
 /* UMAC_CMD bits */
 #define CMD_TX_EN        (1u << 0)
@@ -254,7 +260,8 @@ typedef unsigned char      u8;
 
 #define RX_BUF_LENGTH       2048
 #define RX_TOTAL_BUFSIZE    (RX_BUF_LENGTH * RX_DESCS)
-#define RX_BUF_OFFSET       2
+/* 64-byte status_64 block + 2-byte alignment pad (GENETv3+ layout). */
+#define RX_BUF_OFFSET       66
 
 /* MTU + padding (body + eth + vlan + brcmtag + fcs + pad), multiple of 256 */
 #define ENET_MAX_MTU_SIZE   1536
