@@ -65,7 +65,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | ID | Дизайн (файл) | Код (функция) | Тест (маркер) |
 |---|---|---|---|
 | `ARM64-SYS-1` / `HLR-1` | `root_start.S`, `sel4_stubs.c`, `schild_arm_root_task.adb` | `_sel4_start` → `_ada_schild_arm_root_task`; `schild_sel4_debug_putchar` | `==== Schild TCB ... ====`, `Hello from Ada (seL4 AArch64 root task)!` |
-| `ARM64-HLR-1` | `build_root.sh` | — | сборка: `svc #0` present, `_sel4_start` present, Ada entry present |
+| `ARM64-HLR-1` | `build_root.sh` | `_ada_schild_arm_root_task`, `schild_sel4_debug_putchar` | сборка: `svc #0` present, `_sel4_start` present, Ada entry present |
 | `ARM64-HLR-2` | `sel4_mmio.c` | `schild_map_mmio`, `schild_virtio_mac` | `virtio-net MAC = 52:54:00:12:34:56` |
 | `ARM64-LLR-2.1` | `sel4_mmio.c` | `retype_large_page`, `map_page` | (покрывается `HLR-2`) |
 | `ARM64-HLR-3` | `net_test.c` | `build_arp_request`, `build_tcp_frame`, `parse_tcp`, `build_dhcp_frame`, `parse_dhcp_offer`, `build_dns_frame`, `parse_dns_reply`, `schild_virtio_net_run_test` | `[body] SchildTCB-body`, `[dns] 1.2.3.4` |
@@ -97,31 +97,32 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 
 ### 6.2 High-level требования
 
-| ID | Требование |
-|---|---|
-| `GENET-HLR-1` | Драйвер: MMIO-мап + PHY-takeover + TX/RX + ARP/ICMP |
-| `GENET-HLR-2` | Консолидированный стек одним init (`genet_net_run`: ARP→DHCP→TCP/HTTP→DNS) |
-| `GENET-HLR-3` | ELF-child изоляция (свой VSpace; D/I-cache flush при загрузке ELF) |
-| `GENET-HLR-4` | Аппаратный таймер `udelay` (`CNTPCT_EL0`/`CNTFRQ_EL0`, `KernelArmExportPCNTUser=ON`) |
-| `GENET-HLR-5` | Автозагрузка (U-Boot `BOOTMETH_SCRIPT` + `boot.scr.uimg`) |
-| `GENET-HLR-6` | IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189 → notification → waiter) в root и child |
-| `GENET-HLR-7` | Таймер IRQ (`CNTP_TVAL/CTL` + PPI 30 → seL4 IRQ 30 → ntfn → waiter) + `udelay`-sleep + deadline (в коде `GENET-TIMER-1`) |
-| `GENET-HLR-8` | DMA cache-coherency: DMA-фрейм Normal cacheable (WB-WA) + `dc civac` вокруг RX/TX (не Device/uncached) |
-| `GENET-HLR-9` | SMP на 4 ядра (KernelArmSMP=ON, KernelNumNodes=4): root-task и child работают под SMP (сдвиг меток сисколлов учтён) |
-| `GENET-HLR-10` | SPARK-верификация протокольных парсеров (ARP/IPv4/UDP/DHCP/DNS/TCP): memory-safety (no-OOB) доказана, подъём в Tier A (как x86_64 `T1`) |
+| ID | Требование | Статус |
+|---|---|---|
+| `GENET-HLR-1` | Драйвер: MMIO-мап + PHY-takeover + TX/RX + ARP/ICMP | Closed |
+| `GENET-HLR-2` | Консолидированный стек одним init (`genet_net_run`: ARP→DHCP→TCP/HTTP→DNS) | Closed |
+| `GENET-HLR-3` | ELF-child изоляция (свой VSpace; D/I-cache flush при загрузке ELF) | Closed |
+| `GENET-HLR-4` | Аппаратный таймер `udelay` (`CNTPCT_EL0`/`CNTFRQ_EL0`, `KernelArmExportPCNTUser=ON`) | Closed |
+| `GENET-HLR-5` | Автозагрузка (U-Boot `BOOTMETH_SCRIPT` + `boot.scr.uimg`) | Closed |
+| `GENET-HLR-6` | IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189 → notification → waiter) в root и child | Closed |
+| `GENET-HLR-7` | Таймер IRQ (`CNTP_TVAL/CTL` + PPI 30 → seL4 IRQ 30 → ntfn → waiter) + `udelay`-sleep + deadline (`GENET-LLR-7.2`) | Partial |
+| `GENET-HLR-8` | DMA cache-coherency: DMA-фрейм Normal cacheable (WB-WA) + `dc civac` вокруг RX/TX (не Device/uncached) | Closed |
+| `GENET-HLR-9` | SMP на 4 ядра (KernelArmSMP=ON, KernelNumNodes=4): root-task и child работают под SMP (сдвиг меток сисколлов учтён) | Closed |
+| `GENET-HLR-10` | SPARK-верификация протокольных парсеров (ARP/IPv4/UDP/DHCP/DNS/TCP): memory-safety (no-OOB) доказана, подъём в Tier A (как x86_64 `T1`) | Closed |
 
 ### 6.3 Low-level требования
 
-| ID | Требование |
-|---|---|
-| `GENET-LLR-1.1` | MMIO 16×4 KiB (0xfd580000→0x500000) + DMA 2 MiB; PHY-takeover без reset |
-| `GENET-LLR-3.1` | Child-spawn: VSpace + page tables + ELF-segments + I/D-cache flush после копии страницы |
-| `GENET-LLR-4.1` | `KernelArmExportPCNTUser=ON` (`cntkctl_el1.EL0PCTEN`) — НЕ через `head.S` |
-| `GENET-LLR-6.1` | IRQ: `IRQControl_Get(189)` → badged ntfn → waiter (`seL4_Wait`→`IRQHandler_Ack`→`genet_irq_ack`) |
-| `GENET-LLR-7.1` | `KernelArmExportPTMRUser=ON` (`cntkctl_el1.EL0PTEN`); `IRQControl_Get(30)` → ntfn → timer-waiter |
-| `GENET-LLR-8.1` | DMA-фрейм маппится Normal cacheable (`ARMPageMap` attr `seL4_ARM_PageCacheable`); `page_clean`/`page_invalidate` = `dc civac` + `dsb sy` по абсолютному VA; handoff-слово (PA) чистится в root до `ARMPageUnmap` и инвалидируется в child до чтения |
-| `GENET-LLR-9.1` | Под SMP ядро вставляет `TCBSetAffinity` в enum invocation-меток → все метки >14 сдвигаются на +1; `SCHILD_LABEL_SHIFT` (1 под SMP) применяется ко всем таким меткам |
-| `GENET-LLR-10.1` | `schild_net_core` (SPARK On): `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp`; `Pre` на длину кадра + точные `Post` (`U16_At`/`U32_At` через `Shift_Left`); flow-проверка `not-proved: 0` + host-KAT |
+| ID | Требование | Статус |
+|---|---|---|
+| `GENET-LLR-1.1` | MMIO 16×4 KiB (0xfd580000→0x500000) + DMA 2 MiB; PHY-takeover без reset | Closed |
+| `GENET-LLR-3.1` | Child-spawn: VSpace + page tables + ELF-segments + I/D-cache flush после копии страницы | Closed |
+| `GENET-LLR-4.1` | `KernelArmExportPCNTUser=ON` (`cntkctl_el1.EL0PCTEN`) — НЕ через `head.S` | Closed |
+| `GENET-LLR-6.1` | IRQ: `IRQControl_Get(189)` → badged ntfn → waiter (`seL4_Wait`→`IRQHandler_Ack`→`genet_irq_ack`) | Closed |
+| `GENET-LLR-7.1` | `KernelArmExportPTMRUser=ON` (`cntkctl_el1.EL0PTEN`); `IRQControl_Get(30)` → ntfn → timer-waiter | Closed |
+| `GENET-LLR-7.2` | RX-deadline на таймере: `genet_recv_wait` вооружает 2-секундный дедлайн; в root-`genet_net_run` прогоняется, в child-спавне дедлайн не изолирован | Partial |
+| `GENET-LLR-8.1` | DMA-фрейм маппится Normal cacheable (`ARMPageMap` attr `seL4_ARM_PageCacheable`); `page_clean`/`page_invalidate` = `dc civac` + `dsb sy` по абсолютному VA; handoff-слово (PA) чистится в root до `ARMPageUnmap` и инвалидируется в child до чтения | Closed |
+| `GENET-LLR-9.1` | Под SMP ядро вставляет `TCBSetAffinity` в enum invocation-меток → все метки >14 сдвигаются на +1; `SCHILD_LABEL_SHIFT` (1 под SMP) применяется ко всем таким меткам | Closed |
+| `GENET-LLR-10.1` | `schild_net_core` (SPARK On): `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp`; `Pre` на длину кадра + точные `Post` (`U16_At`/`U32_At` через `Shift_Left`); flow-проверка `not-proved: 0` + host-KAT | Closed |
 
 ### 6.4 Матрица трассировки
 

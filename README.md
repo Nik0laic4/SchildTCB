@@ -90,7 +90,7 @@ The ARM64 port (on `master`) targets the **Raspberry Pi 4B** (BCM2711) — an se
 
 - Full QEMU cycle works: ELF loader → seL4 kernel → root task → UART output.
 - **virtio-net in QEMU** — validated end-to-end: ARP → ICMP → DHCP → TCP/HTTP → TCP server → DNS, with a split-ring descriptor ring, IRQ routed through seL4 Notifications (blocking `seL4_Wait` on a waiter thread), and the driver + protocol stack running in an **isolated child domain** with its own CSpace.
-- **GENET (Pi 4, BCM2711)** — validated end-to-end: IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189), hardware-timer IRQ, Normal-cacheable DMA with `dc civac`, and the full stack (ARP→DHCP→TCP/HTTP→DNS) isolated in an **ELF child with its own VSpace** (`genet child: OK`). See [`CHANGELOG.md`](docs/technical/CHANGELOG.md) v0.60–v0.71.
+- **GENET (Pi 4, BCM2711)** — validated end-to-end on 4 SMP cores: IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189), hardware-timer IRQ, Normal-cacheable DMA with `dc civac`, and the full stack (ARP→DHCP→TCP/HTTP→DNS) isolated in an **ELF child with its own VSpace** (`genet child: OK`). The untrusted-input protocol parsers (ARP/IPv4/UDP/DHCP/DNS/TCP) are **proved in SPARK** (memory-safety, `--mode=flow 8/8`) and wired into both root and child. See [`CHANGELOG.md`](docs/technical/CHANGELOG.md) v0.60–v0.73.
 - Toolchain: QEMU aarch64, `gcc/g++-aarch64-linux-gnu`, `gnat-aarch64`, `repo`, `protoc`, `dtc`.
 - Raspberry Pi has **no SMMU**, so DMA isolation stays out of scope on that platform.
 

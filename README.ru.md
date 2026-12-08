@@ -90,7 +90,7 @@ Schild TCB — исследовательский прототип довере�
 
 - Полный цикл в QEMU работает: ELF loader → ядро seL4 → root task → вывод по UART.
 - **virtio-net в QEMU** — валидирован end-to-end: ARP → ICMP → DHCP → TCP/HTTP → TCP-сервер → DNS, с split-ring кольцом дескрипторов, IRQ через seL4 Notifications (блокирующий `seL4_Wait` в waiter-треде) и драйвером + протоколом в **изолированном child-домене** со своим CSpace.
-- **GENET (Pi 4, BCM2711)** — валидирован end-to-end: IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189), аппаратный таймер-IRQ, кешируемый DMA (Normal + `dc civac`) и полный стек (ARP→DHCP→TCP/HTTP→DNS) в **изолированном ELF-child со своим VSpace** (`genet child: OK`). См. [`CHANGELOG.md`](docs/technical/CHANGELOG.md) v0.60–v0.71.
+- **GENET (Pi 4, BCM2711)** — валидирован end-to-end на 4 ядрах SMP: IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189), аппаратный таймер-IRQ, кешируемый DMA (Normal + `dc civac`) и полный стек (ARP→DHCP→TCP/HTTP→DNS) в **изолированном ELF-child со своим VSpace** (`genet child: OK`). Протокольные парсеры недоверенного ввода (ARP/IPv4/UDP/DHCP/DNS/TCP) **доказаны в SPARK** (memory-safety, `--mode=flow 8/8`) и вшиты в root и child. См. [`CHANGELOG.md`](docs/technical/CHANGELOG.md) v0.60–v0.73.
 - Инструментарий: QEMU aarch64, `gcc/g++-aarch64-linux-gnu`, `gnat-aarch64`, `repo`, `protoc`, `dtc`.
 - У Raspberry Pi **нет SMMU**, поэтому DMA-изоляция на этой платформе вне скоупа.
 
