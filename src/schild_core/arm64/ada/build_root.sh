@@ -77,8 +77,18 @@ rm -rf obj obj_child && mkdir -p obj obj_child
     -ffunction-sections -fdata-sections \
     -o obj_child/sel4_stubs.o sel4_stubs.c
 "$GCC" -c -fno-pie -fno-pic -o obj_child/child_start.o child_start.S
+
+# 4b. Compile the Ada/SPARK parser closure for the child: the same proved
+#     parsers the root uses, exported to C via Schild_Net_Core_C.  The runtime
+#     units (Interfaces/System/Address_To_Access_Conversions) are pure specs +
+#     generics, so no separate .o files are produced.
+"$GNATMAKE" -c --RTS="$RTS" -gnat2022 -gnatwa -O0 -g \
+    -fno-pie -fno-pic -ffunction-sections -fdata-sections -I. -D obj_child \
+    schild_net_core_c.adb
+
 "$LD" --gc-sections -T child_linker.ld -o obj_child/child.elf \
-    obj_child/child_start.o obj_child/sel4_mmio.o obj_child/net_test.o obj_child/genet.o obj_child/sel4_stubs.o
+    obj_child/child_start.o obj_child/sel4_mmio.o obj_child/net_test.o obj_child/genet.o obj_child/sel4_stubs.o \
+    obj_child/schild_net_core.o obj_child/schild_net_core_c.o
 
 echo "[root] child.elf: $(wc -c < obj_child/child.elf) bytes"
 LC_ALL=C "$READELF" -h obj_child/child.elf | grep -E 'Type:|Machine:|Entry point'

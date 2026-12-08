@@ -730,13 +730,7 @@ static void build_dhcp_discover_genet(u8 *p, const u8 *mac)
 
 static int parse_dhcp_offer_genet(const u8 *rxpkt, u8 *offered_ip)
 {
-    int i;
-    if (rxpkt[12] != 0x08 || rxpkt[13] != 0x00) return 0;  /* EtherType IPv4 */
-    if (rxpkt[23] != 0x11) return 0;                        /* proto UDP */
-    if (rxpkt[36] != 0x00 || rxpkt[37] != 0x44) return 0;   /* UDP dport 68 */
-    if (rxpkt[42] != 0x02) return 0;                        /* BOOTREPLY */
-    for (i = 0; i < 4; i++) offered_ip[i] = rxpkt[42 + 16 + i]; /* yiaddr */
-    return 1;
+    return schild_parse_dhcp_offer(rxpkt, offered_ip);
 }
 
 int genet_dhcp_test(void)
@@ -824,20 +818,9 @@ static void build_tcp_frame_genet(u8 *pkt, const u8 *dst_mac,
 static int parse_tcp_genet(const u8 *rxpkt, u32 *seq, u32 *ack, u8 *flags,
                            const u8 **payload, int *plen)
 {
-    int ihl, doff, total;
-    const u8 *tcp;
-    if (rxpkt[12] != 0x08 || rxpkt[13] != 0x00) return 0;
-    if (rxpkt[23] != 0x06) return 0;
-    ihl = (rxpkt[14] & 0x0f) * 4;
-    tcp = rxpkt + 14 + ihl;
-    doff = (tcp[12] >> 4) * 4;
-    *seq = ((u32)tcp[4] << 24) | ((u32)tcp[5] << 16) | ((u32)tcp[6] << 8) | tcp[7];
-    *ack = ((u32)tcp[8] << 24) | ((u32)tcp[9] << 16) | ((u32)tcp[10] << 8) | tcp[11];
-    *flags = tcp[13];
-    *payload = tcp + doff;
-    total = ((u16)rxpkt[16] << 8) | rxpkt[17];
-    *plen = total - ihl - doff;
-    if (*plen < 0) *plen = 0;
+    int poff;
+    if (!schild_parse_tcp(rxpkt, seq, ack, flags, plen, &poff)) return 0;
+    *payload = rxpkt + poff;
     return 1;
 }
 
@@ -987,20 +970,7 @@ static void build_dns_query_genet(u8 *p)
 
 static int parse_dns_reply_genet(const u8 *rxpkt, u8 *ip)
 {
-    const u8 *dns;
-    int udp_len, plen, i;
-    if (rxpkt[12] != 0x08 || rxpkt[13] != 0x00) return 0;  /* EtherType IPv4 */
-    if (rxpkt[23] != 0x11) return 0;                        /* proto UDP */
-    if (rxpkt[34] != 0x00 || rxpkt[35] != 0x35) return 0;   /* UDP sport 53 */
-    dns = rxpkt + 42;                                        /* after Eth+IP+UDP */
-    if (dns[0] != 0x12 || dns[1] != 0x34) return 0;          /* ID */
-    if ((dns[2] & 0x80) == 0) return 0;                      /* QR = response */
-    if ((dns[6] << 8 | dns[7]) == 0) return 0;               /* ANCOUNT > 0 */
-    udp_len = ((u16)rxpkt[38] << 8) | rxpkt[39];
-    plen = udp_len - 8;
-    if (plen < 4) return 0;
-    for (i = 0; i < 4; i++) ip[i] = dns[plen - 4 + i];       /* last 4 bytes = A */
-    return 1;
+    return schild_parse_dns_reply(rxpkt, ip);
 }
 
 int genet_dns_test(void)
