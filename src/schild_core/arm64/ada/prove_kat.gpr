@@ -1,0 +1,6 @@
+-- Schild TCB — host-side KAT for the SPARK protocol parsers.
+project Prove_Kat is
+   for Source_Dirs use (".");
+   for Object_Dir use "obj/prove_kat";
+   for Main use ("schild_net_core_kat.adb");
+end Prove_Kat;

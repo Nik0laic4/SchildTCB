@@ -108,6 +108,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-HLR-7` | Таймер IRQ (`CNTP_TVAL/CTL` + PPI 30 → seL4 IRQ 30 → ntfn → waiter) + `udelay`-sleep + deadline (в коде `GENET-TIMER-1`) |
 | `GENET-HLR-8` | DMA cache-coherency: DMA-фрейм Normal cacheable (WB-WA) + `dc civac` вокруг RX/TX (не Device/uncached) |
 | `GENET-HLR-9` | SMP на 4 ядра (KernelArmSMP=ON, KernelNumNodes=4): root-task и child работают под SMP (сдвиг меток сисколлов учтён) |
+| `GENET-HLR-10` | SPARK-верификация протокольных парсеров (ARP/IPv4/UDP/DHCP/DNS/TCP): memory-safety (no-OOB) доказана, подъём в Tier A (как x86_64 `T1`) |
 
 ### 6.3 Low-level требования
 
@@ -120,6 +121,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-LLR-7.1` | `KernelArmExportPTMRUser=ON` (`cntkctl_el1.EL0PTEN`); `IRQControl_Get(30)` → ntfn → timer-waiter |
 | `GENET-LLR-8.1` | DMA-фрейм маппится Normal cacheable (`ARMPageMap` attr `seL4_ARM_PageCacheable`); `page_clean`/`page_invalidate` = `dc civac` + `dsb sy` по абсолютному VA; handoff-слово (PA) чистится в root до `ARMPageUnmap` и инвалидируется в child до чтения |
 | `GENET-LLR-9.1` | Под SMP ядро вставляет `TCBSetAffinity` в enum invocation-меток → все метки >14 сдвигаются на +1; `SCHILD_LABEL_SHIFT` (1 под SMP) применяется ко всем таким меткам |
+| `GENET-LLR-10.1` | `schild_net_core` (SPARK On): `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp`; `Pre` на длину кадра + точные `Post` (`U16_At`/`U32_At` через `Shift_Left`); flow-проверка `not-proved: 0` + host-KAT |
 
 ### 6.4 Матрица трассировки
 
@@ -140,6 +142,8 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-LLR-8.1` | `sel4_mmio.c` | `cache_maint_va_range` (`dc civac` + `dsb sy`), `map_frame(…, ATTR_CACHEABLE)` | (покрывается `HLR-8`) |
 | `GENET-HLR-9` | `sel4_mmio.c`, `genet.c` | `SCHILD_LABEL_SHIFT`, `genet_net_run_attached` (skip non-matching в DHCP/TCP wait) | sel4test 145/145 (4 ядра) + `genet child: OK (own VSpace)` под SMP |
 | `GENET-LLR-9.1` | `sel4_mmio.c` | `SCHILD_LABEL_SHIFT` (метки >14: ARMPageMap, IRQ*, CNodeMint, LBL_*) | (покрывается `HLR-9`) |
+| `GENET-HLR-10` | `schild_net_core.ads/.adb` | `Parse_*` (6 парсеров), `U16_At`/`U32_At` | `--mode=flow` 8/8 checks proved + `schild_net_core_kat` `ALL KAT PASS` |
+| `GENET-LLR-10.1` | `schild_net_core.ads` | `Pre`/`Post` контракты, `Shift_Left` (без `* 256`), без `pragma Assume` | (покрывается `HLR-10`) |
 
 ---
 

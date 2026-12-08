@@ -1,0 +1,7 @@
+-- Schild TCB — ARM64 protocol parsing core: SPARK Level-4 proof project.
+-- Run: gnatprove -P prove_net.gpr --level=4
+project Prove_Net is
+   for Source_Dirs use (".");
+   for Object_Dir use "obj/prove_net";
+   for Main use ("schild_net_core.adb");
+end Prove_Net;
