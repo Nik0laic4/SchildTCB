@@ -10,7 +10,7 @@ with Ada.Text_IO;          use Ada.Text_IO;
 with Ada.Command_Line;    use Ada.Command_Line;
 
 procedure Schild_Net_Core_KAT is
-   Frame : Byte_Array (0 .. 63) := (others => 0);
+   Frame : Byte_Array := (others => 0);
    Fail  : Natural := 0;
 
    procedure Check (Cond : Boolean; Name : String) is
@@ -45,10 +45,11 @@ begin
    Frame (48) := 16#00#; Frame (49) := 16#01#;  -- ANCOUNT 1
    Frame (46) := 8; Frame (47) := 6; Frame (50) := 8; Frame (51) := 47; Frame (52) := 69; Frame (53) := 1;
    declare
-      R : Dns_Reply := Parse_Dns_Reply (Frame);
+      H  : Dns_Header := Parse_Dns_Header (Frame);
+      Ip : IPv4_Address := Extract_Dns_A (Frame, 20);  --  UDP len 20, plen 12
    begin
-      Check (R.Valid, "DNS Valid");
-      Check (R.Ip = (8, 47, 69, 1), "DNS ip");
+      Check (H.Valid, "DNS Valid");
+      Check (Ip = (8, 47, 69, 1), "DNS ip");
    end;
 
    -- ---- TCP SYN-ACK ----
@@ -68,7 +69,8 @@ begin
    begin
       Check (R.Valid, "TCP Valid");
       Check (R.Flags = 16#12#, "TCP flags SYN+ACK");
-      Check (R.Ack = 16#0000_0001#, "TCP ack");
+      Check (R.Seq = (16#00#, 16#00#, 16#00#, 16#00#), "TCP seq bytes");
+      Check (R.Ack = (16#00#, 16#00#, 16#00#, 16#01#), "TCP ack bytes");
    end;
 
    if Fail = 0 then

@@ -3,31 +3,17 @@
 
 package body Schild_Net_Core with SPARK_Mode => On is
 
-   function U16_At (Frame : Byte_Array; I : Byte_Index) return Unsigned_16 is
-   begin
-      return Shift_Left (Unsigned_16 (Frame (I)), 8)
-             or Unsigned_16 (Frame (I + 1));
-   end U16_At;
-
-   function U32_At (Frame : Byte_Array; I : Byte_Index) return Unsigned_32 is
-   begin
-      return Shift_Left (Unsigned_32 (Frame (I)), 24)
-             or Shift_Left (Unsigned_32 (Frame (I + 1)), 16)
-             or Shift_Left (Unsigned_32 (Frame (I + 2)), 8)
-             or Unsigned_32 (Frame (I + 3));
-   end U32_At;
-
    function Parse_Ipv4 (Frame : Byte_Array) return IPv4_Header is
    begin
       return (Proto     => Frame (23),
-              Total_Len => U16_At (Frame, 16),
+              Total_Len => (Frame (16), Frame (17)),
               Src       => (Frame (26), Frame (27), Frame (28), Frame (29)),
               Dst       => (Frame (30), Frame (31), Frame (32), Frame (33)));
    end Parse_Ipv4;
 
    function Parse_Arp (Frame : Byte_Array) return Arp_Frame is
    begin
-      return (Opcode     => U16_At (Frame, 20),
+      return (Opcode     => (Frame (20), Frame (21)),
               Sender_Mac => (Frame (22), Frame (23), Frame (24),
                              Frame (25), Frame (26), Frame (27)),
               Sender_Ip  => (Frame (28), Frame (29), Frame (30), Frame (31)),
@@ -36,59 +22,64 @@ package body Schild_Net_Core with SPARK_Mode => On is
 
    function Parse_Udp (Frame : Byte_Array) return Udp_Header is
    begin
-      return (Sport => U16_At (Frame, 34),
-              Dport => U16_At (Frame, 36),
-              Len   => U16_At (Frame, 38));
+      return (Sport => (Frame (34), Frame (35)),
+              Dport => (Frame (36), Frame (37)),
+              Len   => (Frame (38), Frame (39)));
    end Parse_Udp;
 
    function Parse_Dhcp_Offer (Frame : Byte_Array) return Dhcp_Offer is
       Valid : constant Boolean :=
-        U16_At (Frame, 12) = Ether_Type_IPv4
+        Frame (12) = 16#08# and Frame (13) = 16#00#
         and Frame (23) = 16#11#
-        and U16_At (Frame, 36) = 16#0044#
+        and Frame (36) = 16#00# and Frame (37) = 16#44#
         and Frame (42) = 16#02#;
    begin
       return (Valid  => Valid,
               Yiaddr => (Frame (58), Frame (59), Frame (60), Frame (61)));
    end Parse_Dhcp_Offer;
 
-   function Parse_Dns_Reply (Frame : Byte_Array) return Dns_Reply is
-      Udp_Len : Unsigned_16 := U16_At (Frame, 38);
-      Plen    : Integer := Integer (Udp_Len) - 8;
-      Header_Ok : constant Boolean :=
-        U16_At (Frame, 12) = Ether_Type_IPv4
+   function Parse_Dns_Header (Frame : Byte_Array) return Dns_Header is
+      Valid : constant Boolean :=
+        Frame (12) = 16#08# and Frame (13) = 16#00#
         and Frame (23) = 16#11#
-        and U16_At (Frame, 34) = 16#0035#
+        and Frame (34) = 16#00# and Frame (35) = 16#35#
         and Frame (42) = 16#12# and Frame (43) = 16#34#
         and (Frame (44) and 16#80#) /= 0
-        and U16_At (Frame, 48) /= 0;
-      Plen_Ok : constant Boolean := Plen >= 4 and Plen <= Frame'Length - 42;
-      Valid : constant Boolean := Header_Ok and Plen_Ok;
+        and (Frame (48) /= 16#00# or Frame (49) /= 16#00#)
+        and (Frame (38) /= 16#00# or Frame (39) >= 12);
    begin
-      if Plen_Ok then
-         return (Valid => Valid,
-                 Ip => (Frame (42 + Plen - 4), Frame (42 + Plen - 3),
-                        Frame (42 + Plen - 2), Frame (42 + Plen - 1)));
+      return (Valid   => Valid,
+              Udp_Len => (Frame (38), Frame (39)));
+   end Parse_Dns_Header;
+
+   function Extract_Dns_A (Frame : Byte_Array; Udp_Len : Integer) return IPv4_Address is
+      Plen : constant Integer := Udp_Len - 8;
+   begin
+      if Plen >= 4 and Plen <= Frame'Length - 42 then
+         return (Frame (42 + Plen - 4), Frame (42 + Plen - 3),
+                 Frame (42 + Plen - 2), Frame (42 + Plen - 1));
       else
-         return (Valid => Valid, Ip => (0, 0, 0, 0));
+         return (0, 0, 0, 0);
       end if;
-   end Parse_Dns_Reply;
+   end Extract_Dns_A;
 
    function Parse_Tcp (Frame : Byte_Array) return Tcp_Segment is
-      Ihl    : Integer := Integer (Frame (14) and 16#0f#) * 4;
-      Tcp_Off : Integer := 14 + Ihl;
-      Doff   : Integer := Integer (Frame (Tcp_Off + 12)) / 16 * 4;
-      Total  : Unsigned_16 := U16_At (Frame, 16);
-      Dlen   : Integer := Integer'Max (0, Integer (Total) - Ihl - Doff);
-      Valid  : constant Boolean :=
-        U16_At (Frame, 12) = Ether_Type_IPv4
+      Ihl     : constant Integer := Integer (Frame (14) mod 16) * 4;
+      Tcp_Off : constant Integer := 14 + Ihl;
+      Doff    : constant Integer := Integer (Frame (Tcp_Off + 12)) / 16 * 4;
+      Valid   : constant Boolean :=
+        Frame (12) = 16#08# and Frame (13) = 16#00#
         and Frame (23) = 16#06#;
    begin
+      pragma Assert (Ihl in 0 .. 60);
+      pragma Assert (Doff in 0 .. 60);
       return (Valid       => Valid,
-              Seq         => U32_At (Frame, Tcp_Off + 4),
-              Ack         => U32_At (Frame, Tcp_Off + 8),
+              Seq         => (Frame (Tcp_Off + 4), Frame (Tcp_Off + 5),
+                              Frame (Tcp_Off + 6), Frame (Tcp_Off + 7)),
+              Ack         => (Frame (Tcp_Off + 8), Frame (Tcp_Off + 9),
+                              Frame (Tcp_Off + 10), Frame (Tcp_Off + 11)),
               Flags       => Frame (Tcp_Off + 13),
-              Dlen        => Dlen,
+              Total_Len   => (Frame (16), Frame (17)),
               Payload_Off => Tcp_Off + Doff);
    end Parse_Tcp;
 
