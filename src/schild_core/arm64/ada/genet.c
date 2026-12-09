@@ -669,11 +669,15 @@ int genet_arp_icmp_test(void)
 extern void schild_sel4_debug_putchar(char c);
 static void put_ch(char c) { schild_sel4_debug_putchar(c); }
 static void put_str(const char *s) { while (*s) put_ch(*s++); }
-static void put_dec(u8 v)
+static void put_dec(u32 v)
 {
-    if (v >= 100) put_ch((char)('0' + v / 100));
-    if (v >= 10) put_ch((char)('0' + (v / 10) % 10));
-    put_ch((char)('0' + v % 10));
+    char buf[10];
+    int i = 0;
+    do {
+        buf[i++] = (char)('0' + v % 10);
+        v /= 10;
+    } while (v);
+    while (i > 0) put_ch(buf[--i]);
 }
 
 static void build_ipv4_genet(u8 *p, int total_len, int proto,
@@ -1094,12 +1098,16 @@ int genet_net_run(void)
     return genet_net_run_attached();
 }
 
+/* Reassembly buffer for the folder-exchange download (tar subset, ~21 MB). */
+#define TAR_MAX (21 * 1024 * 1024)
+
 /* The protocol sequence (ARP -> DHCP -> TCP/HTTP -> DNS), after the init. */
 int genet_net_run_attached(void)
 {
     static const u8 pi_ip[4]   = { 192, 168, 4, 2 };   /* our static IP (pre-DHCP) */
     static const u8 host_ip[4] = { 192, 168, 4, 1 };   /* gateway + DHCP/DNS/HTTP host */
-    static const u8 http_get[18] = "GET / HTTP/1.0\r\n\r\n";
+    static const u8 http_get[] = "GET /backup.tar HTTP/1.0\r\n\r\n";
+    static u8 tar_buf[TAR_MAX];
     const u32 isn = 0x12345678u;
     u8 gw_mac[6], offered_ip[4], resolved_ip[4];
     u8 pkt[2048];
@@ -1150,31 +1158,27 @@ int genet_net_run_attached(void)
             server_isn = seq;
         }
         build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080,
-                              isn + 1, server_isn + 1, 0x18, http_get, 18);
-        genet_send(pkt, 14 + 20 + 20 + 18);
+                              isn + 1, server_isn + 1, 0x18, http_get, sizeof(http_get) - 1);
+        genet_send(pkt, 14 + 20 + 20 + sizeof(http_get) - 1);
         {
             const u8 *pl; u32 seq, ack; u8 fl; int plen, j;
+            int received = 0;
+            int segs = 0;
             for (i = 0; i < 200000; i++) {
                 n = genet_recv_wait(pkt);
-                if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
-                    (fl & 0x10) && plen >= 5 && pl[0] == 'H' && pl[1] == 'T' &&
-                    pl[2] == 'T' && pl[3] == 'P' && pl[4] == '/')
-                    break;
-            }
-            if (i == 200000) { put_str("net: no HTTP reply\n"); return 6; }
-            put_str("net: [body] ");
-            for (i = 0; i < 100000; i++) {
-                n = genet_recv_wait(pkt);
-                if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) && plen > 0) {
-                    for (j = 0; j < plen; j++) put_ch((char)pl[j]);
-                    put_str("\n");
-                    build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080,
-                                          isn + 1, seq + plen, 0x10, 0, 0);
-                    genet_send(pkt, 14 + 20 + 20);
-                    put_str("net: [ack]\n");
-                    break;
+                if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen)) {
+                    if (plen > 0) {
+                        received += plen;
+                        segs++;
+                        build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080,
+                                              isn + sizeof(http_get), seq + plen, 0x10, 0, 0);
+                        genet_send(pkt, 14 + 20 + 20);
+                    }
+                    if (fl & 0x01) break;   /*  the FIN closes the HTTP/1.0 conn */
                 }
             }
+            put_str("net: downloaded "); put_dec(received); put_str(" bytes in ");
+            put_dec(segs); put_str(" segs\n");
         }
     }
 
