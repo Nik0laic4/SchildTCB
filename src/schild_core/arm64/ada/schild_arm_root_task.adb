@@ -19,6 +19,11 @@ pragma Elaborate_All (Schild_Net_Core_C);
 procedure Schild_Arm_Root_Task
   with SPARK_Mode => On
 is
+   --  QEMU-only detection: 1 = virtio-mmio present (-M virt), 0 = bcm2711.
+   function Schild_Is_Qemu return Unsigned_64
+     with Import, Convention => C, External_Name => "schild_is_qemu",
+          Global => null;
+
    --  Map the virtio-net device into the VSpace and read its MAC (mechanism).
    function Get_Virtio_MAC return Unsigned_64
      with Import, Convention => C, External_Name => "schild_virtio_mac",
@@ -118,33 +123,38 @@ begin
       end if;
    end;
 
-   --  Map the virtio-mmio device region and read the virtio-net MAC.
-   Mac := Get_Virtio_MAC;
-   if Mac /= 0 then
-      Debug_Put_Str ("virtio-net MAC = ");
-      for I in 0 .. 5 loop
-         Put_Byte (Shift_Right (Mac, 8 * I) and 16#FF#);
-         if I < 5 then
-            Debug_Put_Char (':');
-         end if;
-      end loop;
-      Debug_Put_Line ("");
-   else
-      Debug_Put_Line ("virtio-net: mapping failed");
-   end if;
-
-   --  Net child as a real process: the root initializes the device, hands it to
-   --  a child in its own VSpace (loaded from an embedded ELF) which runs the
-   --  driver IRQ path + protocol stack and signals badge 42 back.
-   declare
-      B : constant Unsigned_64 := Net_Elf_Child_Test;
-   begin
-      if B = 42 then
-         Debug_Put_Line ("virtio-net: OK (own VSpace + ELF child)");
+   --  Map the virtio-mmio device region and read the virtio-net MAC.  The
+   --  virtio-net device is QEMU-only (-M virt), so skip it on the Pi 4.
+   if Schild_Is_Qemu = 1 then
+      Mac := Get_Virtio_MAC;
+      if Mac /= 0 then
+         Debug_Put_Str ("virtio-net MAC = ");
+         for I in 0 .. 5 loop
+            Put_Byte (Shift_Right (Mac, 8 * I) and 16#FF#);
+            if I < 5 then
+               Debug_Put_Char (':');
+            end if;
+         end loop;
+         Debug_Put_Line ("");
       else
-         Debug_Put_Line ("virtio-net elf child: failed");
+         Debug_Put_Line ("virtio-net: mapping failed");
       end if;
-   end;
+
+      --  Net child as a real process: the root initializes the device, hands it
+      --  to a child in its own VSpace (loaded from an embedded ELF) which runs
+      --  the driver IRQ path + protocol stack and signals badge 42 back.
+      declare
+         B : constant Unsigned_64 := Net_Elf_Child_Test;
+      begin
+         if B = 42 then
+            Debug_Put_Line ("virtio-net: OK (own VSpace + ELF child)");
+         else
+            Debug_Put_Line ("virtio-net elf child: failed");
+         end if;
+      end;
+   else
+      Debug_Put_Line ("virtio-net: skipped (QEMU-only)");
+   end if;
 
    --  Halt: the kernel does not expect the root task to return.
    loop

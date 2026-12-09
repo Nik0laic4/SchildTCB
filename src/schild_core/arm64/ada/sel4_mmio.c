@@ -607,6 +607,13 @@ static volatile u32 *get_dev_regs(void)
     return dev_regs;
 }
 
+/* 1 = the virtio-mmio device is present (QEMU -M virt); 0 = bcm2711 / no device. */
+u64 schild_is_qemu(void)
+{
+    volatile u32 *regs = get_dev_regs();
+    return (regs != 0 && regs[0] == 0x74726976u) ? 1 : 0;
+}
+
 /* Read the virtio-net MAC.  Returns the 6-byte MAC in the low 48 bits, or 0. */
 u64 schild_virtio_mac(void)
 {
