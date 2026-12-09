@@ -39,14 +39,31 @@ begin
    -- ---- DNS reply ----
    Frame (23) := 16#11#;              -- proto UDP
    Frame (34) := 16#00#; Frame (35) := 16#35#;  -- sport 53
-   Frame (38) := 16#00#; Frame (39) := 16#14#;  -- UDP len 20 (plen 12)
+   Frame (38) := 16#00#; Frame (39) := 16#35#;  -- UDP len 53 (plen 45)
    Frame (42) := 16#12#; Frame (43) := 16#34#;  -- ID
-   Frame (44) := 16#80#;              -- QR = response
+   Frame (44) := 16#81#; Frame (45) := 16#80#;  -- flags: QR + RD + RA
+   Frame (46) := 16#00#; Frame (47) := 16#01#;  -- QDCOUNT 1
    Frame (48) := 16#00#; Frame (49) := 16#01#;  -- ANCOUNT 1
-   Frame (46) := 8; Frame (47) := 6; Frame (50) := 8; Frame (51) := 47; Frame (52) := 69; Frame (53) := 1;
+   --  QNAME "example.com" (length-prefixed labels, 0-terminated).
+   Frame (54) := 7;
+   Frame (55) := 16#65#; Frame (56) := 16#78#; Frame (57) := 16#61#;  -- e x a
+   Frame (58) := 16#6D#; Frame (59) := 16#70#; Frame (60) := 16#6C#;  -- m p l
+   Frame (61) := 16#65#;                                             -- e
+   Frame (62) := 3;
+   Frame (63) := 16#63#; Frame (64) := 16#6F#; Frame (65) := 16#6D#;  -- c o m
+   Frame (66) := 0;                                                -- terminator
+   Frame (67) := 16#00#; Frame (68) := 16#01#;  -- QTYPE A
+   Frame (69) := 16#00#; Frame (70) := 16#01#;  -- QCLASS IN
+   --  ANSWER: NAME compression pointer to offset 12.
+   Frame (71) := 16#C0#; Frame (72) := 16#0C#;
+   Frame (73) := 16#00#; Frame (74) := 16#01#;  -- TYPE A
+   Frame (75) := 16#00#; Frame (76) := 16#01#;  -- CLASS IN
+   Frame (77) := 16#00#; Frame (78) := 16#00#; Frame (79) := 16#0E#; Frame (80) := 16#10#;  -- TTL 3600
+   Frame (81) := 16#00#; Frame (82) := 16#04#;  -- RDLENGTH 4
+   Frame (83) := 8; Frame (84) := 47; Frame (85) := 69; Frame (86) := 1;  -- 8.47.69.1
    declare
       H  : Dns_Header := Parse_Dns_Header (Frame);
-      Ip : IPv4_Address := Extract_Dns_A (Frame, 20);  --  UDP len 20, plen 12
+      Ip : IPv4_Address := Extract_Dns_A (Frame, 53);  --  UDP len 53, plen 45
    begin
       Check (H.Valid, "DNS Valid");
       Check (Ip = (8, 47, 69, 1), "DNS ip");

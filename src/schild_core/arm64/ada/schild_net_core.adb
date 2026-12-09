@@ -54,13 +54,40 @@ package body Schild_Net_Core with SPARK_Mode => On is
 
    function Extract_Dns_A (Frame : Byte_Array; Udp_Len : Integer) return IPv4_Address is
       Plen : constant Integer := Udp_Len - 8;
+      Off  : Integer;
    begin
-      if Plen >= 4 and Plen <= Frame'Length - 42 then
-         return (Frame (42 + Plen - 4), Frame (42 + Plen - 3),
-                 Frame (42 + Plen - 2), Frame (42 + Plen - 1));
-      else
-         return (0, 0, 0, 0);
+      if Plen >= 45 and Plen <= Frame'Length - 42 then
+         Off := 42 + 12;
+         --  Skip the question QNAME (length-prefixed labels, 0-terminated).
+         while Off < 42 + Plen and then Frame (Off) /= 0 loop
+            pragma Loop_Invariant (Off in 54 .. 42 + Plen);
+            pragma Loop_Variant (Increases => Off);
+            Off := Off + Integer (Frame (Off)) + 1;
+         end loop;
+         if Off < 42 + Plen then
+            Off := Off + 1 + 4;
+            --  Skip the answer NAME (compression pointer 0xC0 or full labels).
+            if Off < 42 + Plen then
+               if Frame (Off) = 16#C0# then
+                  Off := Off + 2;
+               else
+                  while Off < 42 + Plen and then Frame (Off) /= 0 loop
+                     pragma Loop_Invariant (Off in 54 .. 42 + Plen);
+                     pragma Loop_Variant (Increases => Off);
+                     Off := Off + Integer (Frame (Off)) + 1;
+                  end loop;
+                  Off := Off + 1;
+               end if;
+               --  TYPE=A (2) + CLASS (2) + TTL (4) + RDLENGTH=4 (2) + RDATA (4).
+               if Off + 14 <= 42 + Plen
+                 and then Frame (Off) = 16#00# and then Frame (Off + 1) = 16#01#
+                 and then Frame (Off + 8) = 16#00# and then Frame (Off + 9) = 16#04# then
+                  return (Frame (Off + 10), Frame (Off + 11), Frame (Off + 12), Frame (Off + 13));
+               end if;
+            end if;
+         end if;
       end if;
+      return (0, 0, 0, 0);
    end Extract_Dns_A;
 
    function Parse_Tcp (Frame : Byte_Array) return Tcp_Segment is
