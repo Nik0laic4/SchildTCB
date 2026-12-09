@@ -109,6 +109,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-HLR-8` | DMA cache-coherency: DMA-фрейм Normal cacheable (WB-WA) + `dc civac` вокруг RX/TX (не Device/uncached) | Closed |
 | `GENET-HLR-9` | SMP на 4 ядра (KernelArmSMP=ON, KernelNumNodes=4): root-task и child работают под SMP (сдвиг меток сисколлов учтён) | Closed |
 | `GENET-HLR-10` | SPARK-верификация протокольных парсеров (ARP/IPv4/UDP/DHCP/DNS/TCP): memory-safety (no-OOB) доказана, подъём в Tier A (как x86_64 `T1`) | Closed |
+| `GENET-HLR-11` | Обмен папкой (folder exchange), Phase 1: клиент качает tar с HTTP-сервера по мульти-сегментному TCP (ACK на каждый payload-сегмент, стоп на FIN) | Closed |
 
 ### 6.3 Low-level требования
 

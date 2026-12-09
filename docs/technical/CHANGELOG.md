@@ -12,6 +12,25 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.75 (2026-12-09) — GENET multi-segment HTTP download (folder-exchange Phase 1)
+
+**Validated on real Raspberry Pi 4: `backup.tar` (21 MiB) downloads from the laptop over GENET TCP — the client reassembles the HTTP/1.0 response across ~40k segments (ACK per payload segment, stop on FIN) — `net: downloaded 21012679 bytes in 40829 segs`.**
+
+- **`genet.c` (`genet_net_run_attached`):** the single-segment HTTP-reply path becomes a multi-segment reassembly loop — ACK each payload segment (`seq + plen`), stop on FIN. The client ACK carries `seq = isn + sizeof(http_get)` (was `isn + 1`, so the peer never advanced its window and collapsed to `cwnd:1`/`retrans`).
+- **`genet.c` (`put_dec`):** widen the debug printer from `u8` to `u32` (10 digits) — the 8-bit version silently truncated byte counters (536 → "24", 21 MiB → "199").
+- **Requirement IDs:** `GENET-HLR-11` (`REQUIREMENTS_ARM64_NET.md` §6).
+- **gates:** `build_root.sh` PASS (root_task.elf + child.elf); hardware boot PASS on Pi 4 (`21012679 bytes in 40829 segs`).
+
+## v0.74 (2026-12-09) — Post-proof achieved: Level-4 0 unproved + honest DNS A-record
+
+**The SPARK protocol parsers reach full Level-4 proof — `gnatprove --level=4 0 unproved` (48 checks) — and `Extract_Dns_A` becomes honest (RDLENGTH-driven) instead of "last 4 bytes"; on bcm2711 the QEMU-only virtio-net test is skipped by a guard.**
+
+- **`schild_net_core` (SPARK On, Level 4):** the `Post` combining bytes via `Shift_Left`/`or` could not be discharged by the SMT provers (14 unproved VCs) — return the raw bytes and prove the byte-level `Post`; the big-endian combination moves to the C shim (`U16_Of`/`U32_Of`, SPARK Off, covered by the host KAT). The earlier Level-4 hang's root cause: `Byte_Array` was unconstrained, so `Frame'First` was unprovable in the `Post` array-index checks; fix `Byte_Array` to a fixed `0..2047` index and bound `Extract_Dns_A.Udp_Len` (0..65535). Result: `0 unproved` (48 checks), KAT PASS.
+- **`Extract_Dns_A` (honest):** parse QNAME (length-prefixed labels, 0-terminated) → NAME (compression pointer `0xC0` or full labels) → TYPE=A / CLASS / TTL / RDLENGTH=4 → RDATA.
+- **`sel4_mmio.c`:** `schild_is_qemu()` (virtio-mmio magic check) guards the virtio-net test — on bcm2711 it prints `virtio-net: skipped (QEMU-only)` instead of `mapping failed`.
+- **Requirement IDs:** `GENET-HLR-10` (Level-4 extension), `ARM64-HLR-3` (honest DNS).
+- **gates:** `build_root.sh` PASS; `gnatprove --level=4 0 unproved`; host KAT PASS; hardware boot PASS on Pi 4.
+
 ## v0.73 (2026-12-08) — SPARK parsers wired into the child (Tier A, GENET-HLR-10)
 
 **Validated on real Raspberry Pi 4: the protocol parsers now run as proved Ada/SPARK in both the root task and the ELF child — `net: DHCP offered IP = 192.168.4.105` → `net: [body] HTTP/1.0 200 OK` → `net: [ack]` → `net: DNS resolved` → `genet child: OK (own VSpace)` — with the C parsers in genet.c delegating to the exported SPARK parsers.**

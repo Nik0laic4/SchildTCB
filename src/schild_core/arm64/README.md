@@ -3,21 +3,25 @@
 ## Статус
 ✅ Полный цикл seL4 AArch64 работает в QEMU: **elfloader → ядро → root task → вывод по UART** (`Hello, Schild TCB (ARM64 root task)!`).
 
-✅ **Валидирован на реальном железе Raspberry Pi 4B (bcm2711)** — 2026-11-26: U-Boot (загрузка с USB-SSD) → elfloader (Cortex-A72) → ядро seL4 → Ada root-task:
+✅ **Валидирован на реальном железе Raspberry Pi 4B (bcm2711)** — SMP 4 ядра, полный сетевой стек (обновлено 2026-12-09):
 ```
 Booting all finished, dropped to user space
 ==== Schild TCB: Ada/SPARK seL4 root task (AArch64) ====
 Root task running under seL4 (DebugPutChar via svc #0).
-sum(1..5) = 0x000000000000000f
-Hello from Ada (seL4 AArch64 root task)!
-virtio-net: mapping failed        ← ожидаемо: у Pi 4 GENET, не virtio
-virtio-net elf child: failed
+net: ARP ok
+net: DHCP offered IP = 192.168.4.105
+net: downloaded 21012679 bytes in 40829 segs   ← HTTP GET /backup.tar (21 МБ, мульти-сегментный TCP)
+net: DNS resolved = 8.47.69.1
+genet child: OK (own VSpace)
+virtio-net: skipped (QEMU-only)
 ```
 - Вывод по UART — PL011 (`serial0`): `config.txt` с `dtoverlay=disable-bt` + смена в `overlay-rpi4.dts` `serial1 → serial0`.
-- Загрузка: `config.txt` → `u-boot.bin` → U-Boot `fatload usb 0 0x10000000 <image>` + `go 0x10000000`.
-- GENET-драйвер (Ethernet Pi 4) — **почти готов**: `ada/genet.h` (регистровая карта GENETv5) + `ada/genet.c` (`genet_init`/`genet_send`/`genet_recv` — MMIO **`0xfd580000`** через best-match device-untyped `scb` `0xfc000000` + skip-частицы 64КБ; DMA-кольца 256 дескрипторов, RX-буферы 2 МиБ @ `0x800000`; UMAC; PHY BCM54210 по MDIO + autoneg; `genet_arp_icmp_test` — ARP who-has + ICMP echo на `192.168.4.1`). Инициализация проходит целиком; осталось добить TX/RX (линк) — сейчас `no ARP reply` (детали в HANDOFF).
+- Загрузка: U-Boot → TFTP (`tftpboot 0x10000000 <image>` + `go 0x10000000`); автозагрузка — `GENET-HLR-5`.
+- **GENET (Ethernet Pi 4)** — MMIO **`0xfd580000`** (best-match device-untyped `scb` `0xfc000000` + skip-частицы 64КБ), DMA-кольца 256 дескрипторов, RX-буферы 2 МиБ @ `0x800000`, UMAC, PHY BCM54210 (MDIO, takeover). Полный стек одним `genet_net_run_attached` в ELF-child со своим VSpace (badge 42): ARP → DHCP → TCP-клиент/HTTP (мульти-сегментная загрузка tar) → DNS. IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189), аппаратный таймер, DMA Normal-cacheable + `dc civac`, SMP на 4 ядрах.
+- **SPARK-парсеры доказаны (Tier A):** `schild_net_core` — `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp`; `gnatprove --level=4 0 unproved` (48 checks), memory-safety (no-OOB), host-KAT PASS. DNS честно парсит A-запись по `RDLENGTH` (QNAME → NAME → TYPE/CLASS/TTL → RDATA), а не «последние 4 байта».
+- **virtio-net** — QEMU-only; на Pi 4 отключается гардом `schild_is_qemu()`.
 
-> ⚠️ **Tier-статус:** код этого каталога (включая `ada/`) **не доказан** — SPARK-контракты отсутствуют (Pre=0, Post=0, ~452 строки Ada). Это отдельный arm64-трек, **не часть** доказанного x86_64-ядра (188 модулей, Level 4). Не смешивать с verified-кодом master.
+> **Tier-статус:** GENET-путь (`genet.c`, `sel4_mmio.c`, C-стек) — **Tier B** (isolated periphery; контейнмент в ELF-child — backstop). Протокольные парсеры (`schild_net_core`) — **Tier A** (доказаны Level 4). Трассируемость — `REQUIREMENTS_ARM64_NET.md` §6 (`GENET-HLR-*`); журнал — `docs/technical/CHANGELOG.md` v0.60–v0.74.
 
 ## Структура
 - `apps/hello/` — минимальная C root-задача (печать через `seL4_DebugPutChar`, syscall -9).
@@ -45,9 +49,9 @@ ninja
 ```
 
 ## Следующие шаги
-- **Ada root-задача** — ✅ валидирована: полный цикл elfloader → ядро → Ada root task работает в QEMU (см. `ada/README.md`).
-- **virtio-net в QEMU** — ✅ валидированы TX + RX + ICMP echo + DHCP + TCP/HTTP + TCP-сервер + DNS под seL4 (см. `ada/README.md`).
-- Рефакторинг драйвера ✅: кольцо дескрипторов (split-ring: RX-пул + ротация TX, рециклинг через used ring) и маршрутизация virtio-IRQ через seL4 Notifications (`IRQControl_Get` → Notification → блокирующий `seL4_Wait` в waiter-треде + Ack).
-- Изоляция (increment 2) ✅: драйвер IRQ-пути + протокол выполняются в child-домене со своим CSpace (self CNode + RAM untyped + IRQ handler + VSpace + result notification); device (MMIO/DMA/queues) инициализирует root-задача, VSpace пока общий.
-- Полная process-изоляция (increment 3) ✅: root-задача создаёт **отдельный VSpace** (VSpaceObject + ASID pool + ASID assignment), загружает в него **дочерний ELF** с драйвером + протоколом (код RX / данные RW+NX), передаёт device MMIO + DMA в VSpace ребёнка и запускает child-TCB со своим CSpace + VSpace + IPC-buffer — `virtio-net: OK (own VSpace + ELF child)` (см. `ada/README.md`).
-- Драйвер Ethernet **GENET** (Pi 4) — вместо e1000e.
+- **GENET (Pi 4) полный стек + SMP + IRQ + DMA** — ✅ валидировано (см. «Статус» и `docs/technical/CHANGELOG.md` v0.60–v0.74).
+- **SPARK-парсеры (Tier A)** — ✅ доказаны Level 4 (`0 unproved`), вшиты в root + child (v0.73).
+- **Обмен папкой (folder exchange)** — Phase 1 (Pi качает tar с ноута) ✅: мульти-сегментный HTTP GET `/backup.tar`, 21 МБ за 40 829 сегментов (v0.74). Далее:
+  - Phase 2 — Pi отдаёт тот же tar назад (HTTP-сервер: пассивный TCP-open + парсинг GET + поштучная отдача);
+  - Phase 3 — сверка размера + SHA-256 (`Schild_Sha256_Compress`).
+- Хранилище на SSD/USB — отдельный трек (нет USB/SSD-драйвера + ФС в root-задаче).

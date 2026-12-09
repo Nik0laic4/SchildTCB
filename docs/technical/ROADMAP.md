@@ -12,12 +12,12 @@
 
 ---
 
-## 1. Текущее валидированное состояние (2026-11-01, HEAD — см. `git log -1`)
+## 1. Текущее валидированное состояние (обновлено 2026-12-09, HEAD — см. `git log -1`)
 
 | Компонент | Статус | Механическая проверка |
 |---|---|---|
 | Bare-metal ядро — сборка | ✅ 0 ошибок | `./build.sh` |
-| Bare-metal ядро — SPARK L4 | ✅ `not-proved: 0` | `scripts/prove_kernel.sh` → `obj/proof/report.txt` (180 модулей; `132 proved / 48 skipped`, 2026-11-09; 8 scaffold excluded) |
+| Bare-metal ядро — SPARK L4 | ✅ `not-proved: 0` | `scripts/prove_kernel.sh` → `obj/proof/report.txt` (189 swept · 179 in proof: 133 proved / 44 skipped / 2 no-output · 10 scaffold excluded, 2026-11-24; см. `metrics.json`) |
 | Демоны root-задачи — SPARK L4 | ✅ все VC доказаны | `scripts/verify.sh` (`verify.gpr`, 8 модулей) |
 | Модель угроз | ✅ | `docs/technical/THREAT_MODEL.md` |
 | Контрактный аудит (Tier-A) | ✅ усилены, `not-proved: 0` | `docs/technical/THREAT_MODEL.md` §7 + `CHANGELOG.md` (W8) |
@@ -48,9 +48,10 @@
 
 Реальная I219-V (`8086:15d8`) на T580 работает по ECAM-скану + MSI (реализовано
 в **bare-metal** ядре: `schild_pci_scanner.adb`, `schild_msi_allocator.adb`,
-`schild_e1000e.adb`), но в seL4-NetServer ещё **не перенесено**. Маркеры
-`[S8.3]`/`[S8.4]` на T580 проходят **вакуумно** (grep видит строку, реальная NIC
-не задействована).
+`schild_e1000e.adb`) и **перенесено в seL4-NetServer в W2** (см. ниже): ECAM-скан
++ MSI + map BAR0 в VSpace NetServer, HTTP с реальной I219-V (смартфон открыл
+страницу, IRQ-RX badge `0xE1`). Маркеры `[S8.3]`/`[S8.4]` на T580 проходят **не**
+вакуумно (реальная NIC задействована).
 
 ---
 
@@ -307,10 +308,12 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
 | **GENET (Pi 4) — полный стек** (ARP→DHCP→TCP/HTTP→DNS) одним `genet_net_run` | ✅ | `genet net: full stack OK` (Pi 4, v0.65) |
 | **GENET (Pi 4) — ELF-child изоляция со своим VSpace** | ✅ | `genet child: OK (own VSpace)` (Pi 4, v0.66, badge 42) |
 | **GENET (Pi 4) — IRQ-driven RX** (GIC SPI 157 → seL4 IRQ 189 → notification → waiter) в root и child | ✅ | `genet net: full stack OK` + `genet child: OK` (v0.69, без `Undelivered IRQ`) |
+| **SPARK-парсеры (Tier A, Level 4)** — `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp` | ✅ | `gnatprove --level=4 0 unproved` (48 checks), host-KAT PASS (v0.74) |
+| **Обмен папкой (Phase 1)** — HTTP GET `/backup.tar` (мульти-сегментный TCP: ACK на payload-сегмент, стоп на FIN) | ✅ | `net: downloaded 21012679 bytes in 40829 segs` (v0.75) |
 
 > **Tier:** весь GENET-путь (`genet.c`, `sel4_mmio.c`, C-стек) — **Tier B** (isolated
 > periphery; контейнмент в ELF-child — единственный backstop, `THREAT_MODEL` §7-T8).
-> Протокольные парсеры/билдеры — кандидаты в Tier A (пункт 5 ниже). Трассируемость —
+> Протокольные парсеры/билдеры — **Tier A, доказаны Level 4** (v0.74). Трассируемость —
 > `REQUIREMENTS_ARM64_NET.md` §6 (`GENET-SYS/HLR/LLR`).
 
 ### 6.2 Осталось (по приоритету)
@@ -322,10 +325,12 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
    - ✅ (2) таймер IRQ (`CNTP_TVAL/CTL` + GIC PPI 30, `KernelArmExportPTMRUser=ON`) + `udelay`-sleep + deadline — v0.70 (deadline — root `genet_net_run`, не прогонялся изолированно);
    - ✅ (3) SMP на 4 ядра Cortex-A72 — v0.72 (сдвиг меток сисколлов под SMP `SCHILD_LABEL_SHIFT` + GENETv5 RX layout `RBUF_64B_EN`/MDF/HFB; sel4test 145/145, полный стек в ELF-child под SMP);
    - ✅ (4) DMA cache-coherency (Normal + `dc civac`) — v0.71 (`GENET-HLR-8`), валидировано на Pi 4 (`genet child: OK` на кешируемом фрейме); ⚠️ shareability (Inner-Shareable в `makeUserPagePTE`) — временная локальная правка `/tmp/sel4arm`, уходит при SMP (task 3: `SMP_TERNARY`→Inner-Shareable) — патчем НЕ оформлять;
-   - ✅ (5) SPARK-верификация протокольных билдеров/парсеров (подъём в Tier A) — v0.73 (`schild_net_core` SPARK On, memory-safety 8/8, KAT PASS, вшиты в root + child, валидировано на Pi 4).
+   - ✅ (5) SPARK-верификация протокольных билдеров/парсеров (подъём в Tier A) — v0.73 (`schild_net_core` SPARK On, memory-safety 8/8, KAT PASS, вшиты в root + child, валидировано на Pi 4);
+   - ✅ (6) Level-4 proof (Post-proof) — v0.74: `gnatprove --level=4 0 unproved` (48 checks), DNS A-запись по `RDLENGTH`, virtio-net QEMU-only guard;
+   - ✅ (7) Обмен папкой, Phase 1 — v0.75: мульти-сегментный HTTP GET `/backup.tar` (21 МБ / 40 829 сегментов). Далее: Phase 2 (отдача tar назад) + Phase 3 (размер + SHA-256).
 
 Детали и gotchas — `docs/technical/ARM64_VIRTIO_NET.md`; журнал GENET —
-`docs/technical/CHANGELOG.md` (v0.60–v0.69); трассируемость — `REQUIREMENTS_ARM64_NET.md` §6.
+`docs/technical/CHANGELOG.md` (v0.60–v0.75); трассируемость — `REQUIREMENTS_ARM64_NET.md` §6.
 
 ---
 
