@@ -1479,6 +1479,11 @@ u64 schild_net_child_test(void)
 #define CHILD_ELF_VA   0x400000
 /* Free VA in the root VSpace used as a scratch slot while filling frames. */
 #define COPY_VA        0xA00000
+/* Folder-exchange Phase 2: an 22 MiB CPU-only buffer in the child VSpace
+ * (11 x 2 MiB large pages at 32 MiB VA).  Holds the downloaded tar so the child
+ * can serve it back over HTTP.  Must match TAR_BUF_VA in genet.c. */
+#define TAR_BUF_VA     0x2000000
+#define TAR_PAGES      11
 #define ELF_CHILD_BADGE 42
 
 /* Embedded child ELF image (obj_child/child.elf, emitted by build_root.sh). */
@@ -1936,6 +1941,21 @@ u64 schild_net_elf_child_test(void)
 /* Root-side: bring the GENET up in the root VSpace, hand MMIO + DMA to a child
  * in its own VSpace, load the child ELF, grant the caps, run the child, wait
  * for its badge.  Returns the child's badge (42) on success, 0 on failure. */
+static u64 map_tar_buffer(u64 vspace)
+{
+    u64 untyped = find_ram_untyped(25);   /* >= 32 MiB (11 x 2 MiB = 22 MiB) */
+    int i;
+    if (untyped == (u64)-1) return 0;
+    mark_untyped_used(untyped);
+    for (i = 0; i < TAR_PAGES; i++) {
+        u64 cap = next_slot++;
+        if (retype_large_page(untyped, cap) != 0) return 0;
+        if (map_frame(cap, vspace, TAR_BUF_VA + (u64)i * 0x200000,
+                      RIGHTS_RW, ATTR_CACHEABLE) != 0) return 0;
+    }
+    return 1;
+}
+
 u64 genet_elf_child_test(void)
 {
     const struct elf64_ehdr *eh = (const struct elf64_ehdr *)child_elf_start;
@@ -1991,6 +2011,9 @@ u64 genet_elf_child_test(void)
     }
     if (unmap_frame(dma_page_cap) != 0) { return 0; }
     if (map_frame(dma_page_cap, vspace_slot, 0x600000, RIGHTS_RW, ATTR_CACHEABLE /* DMA, Normal (GENET-LLR-8.1) */) != 0) { return 0; }
+
+/* 4b. Map the 22 MiB folder-exchange buffer into the child VSpace (Phase 2). */
+    if (!map_tar_buffer(vspace_slot)) return 0;
 
 /* 5. Load the child ELF segments. */
     seg_untyped = find_ram_untyped(17);

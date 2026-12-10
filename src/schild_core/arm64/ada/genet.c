@@ -11,6 +11,14 @@
  */
 #include "genet.h"
 
+/* Folder-exchange Phase 2: the downloaded tar is stored in the 22 MiB buffer the
+ * root mapped into this child's VSpace at TAR_BUF_VA (11 x 2 MiB large pages,
+ * CPU-only, Normal cacheable -- no DMA, so no cache maintenance).  Must match
+ * TAR_BUF_VA/TAR_PAGES in sel4_mmio.c. */
+#define TAR_BUF_VA   0x2000000
+#define TAR_BUF_SIZE (11 * 2 * 1024 * 1024)   /* 22 MiB */
+#define TAR_BUF      ((volatile u8 *)TAR_BUF_VA)
+
 /* Provided by sel4_mmio.c: map a device untyped, and carve a 2 MiB RAM frame. */
 u64 schild_map_mmio_4k(u64 phys, u64 vaddr);
 u64 alloc_dma_2m(u64 vaddr, u64 cached);
@@ -1082,6 +1090,108 @@ int genet_tcp_server_test(void)
     return 6;
 }
 
+/* ---- Folder-exchange Phase 2: serve the stored tar over passive HTTP/1.0 ----
+ * Listens on port 8080 (answering ARP who-has for our IP), handshakes, then
+ * streams the stored body (skipping the client's HTTP response header) in
+ * segments.  `received` is the total stored byte count (header + body). */
+static int genet_serve_tar(int received)
+{
+    static const u8 pi_ip[4]   = { 192, 168, 4, 2 };
+    static const u8 host_ip[4] = { 192, 168, 4, 1 };
+    static const u8 hdr[] = "HTTP/1.0 200 OK\r\nContent-Type: application/x-tar\r\nConnection: close\r\n\r\n";
+    const u32 sisn = 0x87654321u;
+    u32 client_isn = 0;
+    u16 client_port = 0;
+    u8 client_mac[6];
+    u8 pkt[2048];
+    int i, j, n;
+    int body_off = -1;
+    int body_len;
+    int sent = 0;
+    int segs = 0;
+    int chunk;
+
+    /* Find the HTTP header/body boundary ("\r\n\r\n") in the stored download. */
+    for (i = 0; i + 3 < received; i++) {
+        if (TAR_BUF[i] == '\r' && TAR_BUF[i + 1] == '\n' &&
+            TAR_BUF[i + 2] == '\r' && TAR_BUF[i + 3] == '\n') {
+            body_off = i + 4;
+            break;
+        }
+    }
+    if (body_off < 0) { put_str("srv: no header end\n"); return 8; }
+    body_len = received - body_off;
+    put_str("net: serving "); put_dec(body_len); put_str(" bytes on 8080\n");
+
+    /* 1. Wait for the host's SYN (answering ARP who-has for our IP). */
+    for (i = 0; i < 300000; i++) {
+        const u8 *pl; u32 seq, ack; u8 fl; int plen;
+        n = genet_recv_wait(pkt);
+        if (n) {
+            if (pkt[12] == 0x08 && pkt[13] == 0x06 && pkt[20] == 0x00 && pkt[21] == 0x01 &&
+                pkt[38] == pi_ip[0] && pkt[39] == pi_ip[1] && pkt[40] == pi_ip[2] && pkt[41] == pi_ip[3]) {
+                build_arp_reply_genet(pkt, pi_mac, pi_ip);
+                genet_send(pkt, 42);
+            }
+            if (parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+                (fl & 0x02) && !(fl & 0x10) &&
+                (((u16)pkt[36] << 8) | pkt[37]) == 8080) {
+                client_isn = seq;
+                client_port = ((u16)pkt[34] << 8) | pkt[35];
+                for (j = 0; j < 6; j++) client_mac[j] = pkt[6 + j];
+                break;
+            }
+        }
+    }
+    if (i == 300000) { put_str("srv: no SYN\n"); return 9; }
+
+    /* 2. SYN-ACK. */
+    build_tcp_frame_genet(pkt, client_mac, pi_ip, host_ip, 8080, client_port,
+                          sisn, client_isn + 1, 0x12, 0, 0);
+    genet_send(pkt, 14 + 20 + 20);
+
+    /* 3. Wait for the ACK + GET request (advance the client ack by the GET len). */
+    {
+        u32 client_ack = client_isn + 1;
+        for (i = 0; i < 300000; i++) {
+            const u8 *pl; u32 seq, ack; u8 fl; int plen;
+            n = genet_recv_wait(pkt);
+            if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+                (fl & 0x10) && ack == sisn + 1 && plen > 0) {
+                client_ack = client_isn + 1 + plen;
+                break;
+            }
+        }
+        if (i == 300000) { put_str("srv: no GET\n"); return 10; }
+        client_isn = client_ack;   /* reuse as the running ack field */
+    }
+
+    /* 4. Stream the response header + body, then FIN. */
+    build_tcp_frame_genet(pkt, client_mac, pi_ip, host_ip, 8080, client_port,
+                          sisn + 1, client_isn, 0x18, hdr, sizeof(hdr) - 1);
+    genet_send(pkt, 14 + 20 + 20 + sizeof(hdr) - 1);
+    {
+        u32 sseq = sisn + 1 + (sizeof(hdr) - 1);
+        for (sent = 0; sent < body_len; sent += chunk) {
+            chunk = body_len - sent;
+            if (chunk > 1400) chunk = 1400;
+            build_tcp_frame_genet(pkt, client_mac, pi_ip, host_ip, 8080, client_port,
+                                  sseq, client_isn, 0x18,
+                                  (const u8 *)(TAR_BUF + body_off + sent), chunk);
+            genet_send(pkt, 14 + 20 + 20 + chunk);
+            sseq += chunk;
+            segs++;
+        }
+        /* FIN (the HTTP/1.0 connection is close-delimited). */
+        build_tcp_frame_genet(pkt, client_mac, pi_ip, host_ip, 8080, client_port,
+                              sseq, client_isn, 0x11, 0, 0);
+        genet_send(pkt, 14 + 20 + 20);
+    }
+    put_str("net: served "); put_dec(body_len); put_str(" bytes in ");
+    put_dec(segs); put_str(" segs\n");
+    return 0;
+}
+
 /* ---- Consolidated network stack: one init, then the full sequence ---- */
 
 int genet_net_run_attached(void);
@@ -1098,16 +1208,12 @@ int genet_net_run(void)
     return genet_net_run_attached();
 }
 
-/* Reassembly buffer for the folder-exchange download (tar subset, ~21 MB). */
-#define TAR_MAX (21 * 1024 * 1024)
-
 /* The protocol sequence (ARP -> DHCP -> TCP/HTTP -> DNS), after the init. */
 int genet_net_run_attached(void)
 {
     static const u8 pi_ip[4]   = { 192, 168, 4, 2 };   /* our static IP (pre-DHCP) */
     static const u8 host_ip[4] = { 192, 168, 4, 1 };   /* gateway + DHCP/DNS/HTTP host */
     static const u8 http_get[] = "GET /backup.tar HTTP/1.0\r\n\r\n";
-    static u8 tar_buf[TAR_MAX];
     const u32 isn = 0x12345678u;
     u8 gw_mac[6], offered_ip[4], resolved_ip[4];
     u8 pkt[2048];
@@ -1168,6 +1274,8 @@ int genet_net_run_attached(void)
                 n = genet_recv_wait(pkt);
                 if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen)) {
                     if (plen > 0) {
+                        for (j = 0; j < plen && received + j < TAR_BUF_SIZE; j++)
+                            TAR_BUF[received + j] = pl[j];
                         received += plen;
                         segs++;
                         build_tcp_frame_genet(pkt, gw_mac, pi_ip, host_ip, 12345, 8080,
@@ -1179,6 +1287,13 @@ int genet_net_run_attached(void)
             }
             put_str("net: downloaded "); put_dec(received); put_str(" bytes in ");
             put_dec(segs); put_str(" segs\n");
+            /* Phase 2 sanity: the buffer is mapped + written.  First byte is the
+             * HTTP response header ('H'), the last is the final tar byte. */
+            put_str("net: tar buf [");
+            put_dec((int)TAR_BUF[0]); put_ch(' ');
+            put_dec((int)TAR_BUF[received - 1]); put_str("]\n");
+            /* Phase 2: serve the stored tar back over passive HTTP/1.0 (port 8080). */
+            genet_serve_tar(received);
         }
     }
 
