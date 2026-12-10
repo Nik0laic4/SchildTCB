@@ -12,6 +12,23 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.78 (2026-12-10) — capability model: well-founded derivation (Stage 1 / F5b)
+
+**The capability model is made architecturally sound, and the full SPARK sweep stays green (`prove_kernel.sh` → `not-proved: 0`).**
+
+- **`Cap_Mint`:** `Pre` forbids cycles (`not Is_Derived_From (Src, Dest)`) and depth overflow (`Src.Depth < Cap_Depth'Last`); `Post` states `Depth (Dest) = Depth (Src) + 1` (the clamp is gone, so `Depth` is a strict well-founded order).
+- **`Cap_Retype`:** a retyped cap is a **root** (`Parent = Null_Cap_Id`), not an orphan pointing at the now-consumed untyped.
+- **Nulling** (`Cap_Delete` / `Cap_Revoke` / `Cap_Retype`) clears only `The_Kind`, preserving `Depth`/`Parent` so the new `Well_Founded` invariant is maintained.
+- **`Cap_Revoke`:** explicit depth-ordered sweep (children before parents) with a `Well_Founded` loop invariant; the post remains `Is_Null (Slot)`.
+
+**gates:** `prove_kernel.sh` → `not-proved: 0` (189 swept · 133 proved · 44 skipped · 2 no-output · 10 scaffold). Tier A: 124 On / 263 total.
+
+> **Deferred (F5b remainder):** the parent-closure (full-release) postcondition of
+> `Cap_Revoke` — «no surviving cap points at a null parent» — is not yet proved:
+> the induction over the depth sweep is prover-hostile (2 VCs) and needs a ghost
+> lemma (`orphan ⇒ Depth = parent.Depth + 1`). The model is now prepared; the
+> full-release proof is a separate step.
+
 ## v0.77 (2026-12-10) — GENET folder-exchange Phase 3: SHA-256 integrity of the served tar
 
 **Validated on real Raspberry Pi 4: the child computes SHA-256 of the served tar and prints the digest — `net: sha256 a46e52a4f88aad40cbd9aecda1f4a3a32d17920730d3f982dc4afb27b33ce6d5` — identical to the host `sha256sum` of both the original and the round-tripped file.**
