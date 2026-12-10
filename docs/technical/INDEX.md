@@ -56,7 +56,7 @@
 ### Roadmap и история
 
 - `ROADMAP.md` — дорожная карта (Блоки 2→3→4).
-- `CHANGELOG.md` — история версий (v0.x → v0.71).
+- `CHANGELOG.md` — история версий (v0.x → v0.75).
 - `DEVELOPMENT_VECTORS.md` — векторы разработки.
 
 ### Прочее
@@ -69,7 +69,8 @@
 
 **Глоссарий:** [`../GLOSSARY.md`](../GLOSSARY.md) — VC, Pre/Post, Tier, Capability.
 **Методология:** [`../methodology/README.md`](../methodology/README.md) — «конституция ИИ-агента», кейсы.
-**Локальный handoff-каталог** `START/` (gitignored): `HANDOFF.md` (где мы),
-`AGENT_RULES.md` (правила агента), `AUDIT_REGISTRY.md`, `AUDITOR_REVIEW.md` (внешний аудит),
-планы даемонов (`FS_DAEMON_PLAN.md`, `H87_MLS_DAEMON_DESIGN.md`, `H88_MLS_IPC_DESIGN.md`,
-`PATCHES_CRYPTO_PLAN.md`).
+**Локальный handoff-каталог** `START/` (gitignored, карта — `START/README.md`):
+`HANDOFF.md` (где мы), `AGENT_RULES.md` (правила агента), `AUDIT_REGISTRY.md`,
+`SEL4_UPSTREAM.md` (статус PR + правила подачи), `AS8_UPSTREAM_PLAYBOOK.md` (досье патчей),
+`ARM64_GENET.md` (Pi 4), `DEFERRED_WORK.md` (отложенные диффы),
+`DAEMON_DESIGNS_HISTORY.md` (исторические дизайны).

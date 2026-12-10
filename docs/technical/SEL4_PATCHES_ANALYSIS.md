@@ -3,7 +3,7 @@
 **Дата:** 2026-11-15
 **Статус:** решения приняты частично; путь минимизации tracked in `ROADMAP.md` (Блок 3) и `ASSURANCE.md` §9 (residual AS8)
 **Scope:** все модификации seL4 в Schild TCB, их назначение, риски, альтернативы, актуальные данные из первоисточников
-**Связанные документы:** `THREAT_MODEL.md` §9; `START/PATCHES_CRYPTO_PLAN.md`, `START/HANDOFF.md`, `START/AUDIT_REGISTRY.md` (локальный handoff-каталог, gitignored)
+**Связанные документы:** `THREAT_MODEL.md` §9; `START/HANDOFF.md`, `START/AUDIT_REGISTRY.md`, `START/SEL4_UPSTREAM.md`, `START/AS8_UPSTREAM_PLAYBOOK.md` (локальный handoff-каталог, gitignored)
 
 ## 1. Назначение
 
@@ -13,7 +13,7 @@
 
 ## 2. Контекст: почему патчи вообще есть
 
-`seL4` — формально верифицированное микроядро. Любой патч в коде ядра выводит соответствующую часть из-под доказательства. В `PATCHES_CRYPTO_PLAN.md` уже зафиксирован честный принцип: патчи «self-reviewed by author, not independently reviewed, not re-proven». Это правильная формулировка, но она же задаёт и цель: сократить число таких «trusted-but-not-re-proven» участков.
+`seL4` — формально верифицированное микроядро. Любой патч в коде ядра выводит соответствующую часть из-под доказательства. В плане патчей (`START/_archive/PATCHES_CRYPTO_PLAN.md`) уже зафиксирован честный принцип: патчи «self-reviewed by author, not independently reviewed, not re-proven». Это правильная формулировка, но она же задаёт и цель: сократить число таких «trusted-but-not-re-proven» участков.
 
 Официальные verification assumptions `seL4` (`sel4.systems/Verification/assumptions.html`) прямо перечисляют, что proofs **не** покрывают:
 
@@ -43,6 +43,11 @@
 - **Среднесрочная:** проверить, можно ли поднять `MAX_NUM_DRHU` не через патч, а через конфигурацию `seL4`. Сейчас параметр жёстко зашит в `boot_sys.h`; в upstream PR #721 (`CONFIG_MAX_NUM_BOOTINFO_UNTYPED_CAPS`) видно, что upstream движется в сторону конфигурируемости, но `MAX_NUM_DRHU` пока не в этом списке.
 
 #### 1.2. `smap.patch`
+
+> **Исход (2026-12-09): принят в апстрим — PR seL4/seL4#1863, merge-коммит `e9bcc428`
+> (`src/arch/x86/kernel/boot.c`, +2/−3).** Класс SMAP из AS8 закрыт апстримом. Локальный
+> патч избыточен на master ≥ `e9bcc428`; его снятие из дерева — отдельный PR
+> (AGENT_RULES §3.6) и решение человека. Ниже — анализ по состоянию до подачи.
 
 **Назначение.** Включает SMAP (Supervisor Mode Access Prevention) при `CONFIG_PRINTING=1`.
 
@@ -82,7 +87,7 @@
 
 **Назначение.** Отображение boot-консоли на framebuffer (T580 без serial-порта).
 
-**Риск.** По `PATCHES_CRYPTO_PLAN.md` §1: framebuffer использует `paddr_to_pptr(boot_state.fb_info.addr)`, нового mapping нет, assert `kernel_window_used + fb_size <= ...` не нужен. Это cosmetic-патч, не security-relevant.
+**Риск.** По плану патчей (`START/_archive/PATCHES_CRYPTO_PLAN.md`) §1: framebuffer использует `paddr_to_pptr(boot_state.fb_info.addr)`, нового mapping нет, assert `kernel_window_used + fb_size <= ...` не нужен. Это cosmetic-патч, не security-relevant.
 
 **Альтернативы.**
 - **Вывести из security TCB.** Уже сделано в плане: «Framebuffer display-only (вывести из security TCB)». Патч остаётся, но не считается частью trust surface.
@@ -136,7 +141,9 @@
 
 **`bootinfo-8k` — можно свести к конфигурации.** `KernelMaxNumBootinfoUntypedCaps` настраивается. Если размер boot-info frame тоже станет настраиваемым (или 8 KB станет дефолтом для больших RAM), патч сузится или уйдёт. Проверить текущий `Kconfig` на размер frame.
 
-**`smap` — upstream не развязал PRINTING и SMAP.** В `CHANGES.md` 16.0.0/17.0.0 нет коммитов, меняющих условие `!PRINTING && !DANGEROUS`. Патч остаётся, либо нужен собственный UART-драйвер в root task.
+**`smap` — ✅ развязан (2026-12-09).** Upstream-коммит `e9bcc428` (PR #1863) убирает
+проверку `CONFIG_PRINTING` из условия включения SMAP; см. §1.2. Локальный патч стал
+избыточным (снятие — отдельный PR).
 
 **`load-image` и `max-num-drhu` — архитектурная альтернатива.** Оба патча из-за GRUB-module. Root task **уже** стал ELF-child (v0.53, §5.1), но bootstrap сам — GRUB-module, поэтому оба патча остаются (загрузка bootstrap). Чтобы снять, bootstrap надо встроить в kernel.
 
@@ -219,7 +226,7 @@ kernel (не модуль) и/или сократить `MaxNumBootinfoUntypedCa
 ## 8. Ссылки
 
 - `THREAT_MODEL.md` §9 — trust surface, AS8 (патчи).
-- `START/PATCHES_CRYPTO_PLAN.md`, `START/HANDOFF.md`, `START/AUDIT_REGISTRY.md` — локальный handoff-каталог (gitignored; H102/H103, история патчей, эксперименты DRHU/SMAP).
+- `START/HANDOFF.md`, `START/AUDIT_REGISTRY.md`, `START/SEL4_UPSTREAM.md` — локальный handoff-каталог (gitignored; H102/H103, история патчей, эксперименты DRHU/SMAP).
 - `docs.sel4.systems/projects/sel4/configurations.html` — `Kconfig`-опции.
 - `docs.sel4.systems/projects/sel4/releases/` — release notes.
 - `sel4.systems/Verification/assumptions.html` — verification assumptions.
@@ -239,7 +246,8 @@ Bootinfo-тест: в 4 КиБ (`seL4_BootInfoFrameSize`) влезает мак�
 (`sizeof(seL4_BootInfo) = 184 + 16N`), поэтому `KernelMaxNumBootinfoUntypedCaps=500`
 требует рамки 8 КиБ — `seL4-bootinfo-8k-untyped.patch` **необходим**.
 
-План подачи (см. `START/AS8_UPSTREAM_PLAYBOOK.md`):
-- **Tier 1:** `smap` → `load-image-above-kernel` → `max-num-drhu` → `bootinfo-8k-untyped`.
+План подачи (см. `START/AS8_UPSTREAM_PLAYBOOK.md`, статус — `START/SEL4_UPSTREAM.md`):
+- **Tier 1:** ~~`smap`~~ ✅ принят (#1863) → `load-image-above-kernel` (часть B — PR #1887
+  на ревью; часть A — следующий PR) → `max-num-drhu` → `bootinfo-8k-untyped`.
 - **Tier 2:** `framebuffer` (тег MB2) → `framebuffer-wc` → `framebuffer-console`.
 - **Не подавать:** `object-zeroing` (proof-gate, локально).
