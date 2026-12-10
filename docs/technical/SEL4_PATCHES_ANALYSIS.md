@@ -196,7 +196,8 @@ kernel (не модуль) и/или сократить `MaxNumBootinfoUntypedCa
 - `MAX_NUM_DRHU`: пока не конфигурируем, но upstream движется в эту сторону.
 - `KernelMaxNumBootinfoUntypedCaps`: уже конфигурируем, PR #721 предлагает вычислять.
 - `KernelRootCNodeSizeBits`, `KernelRetypeFanOutLimit`, `KernelResetChunkBits`: проверить, не решают ли проблему `Slot non-empty` без патча.
-- `CONFIG_PRINTING` и SMAP: в 16.0.0/17.0.0 развязки нет, проверять каждый релиз.
+- `CONFIG_PRINTING` и SMAP: в 16.0.0/17.0.0 развязки нет; появилась после 17.0.0 —
+  PR #1863, коммит `e9bcc428` (2026-12-09).
 
 ## 6. Целевое состояние: чистое upstream-ядро
 
