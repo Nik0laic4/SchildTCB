@@ -12,6 +12,15 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.76 (2026-12-10) — GENET folder-exchange Phase 2: serve the tar back (passive HTTP)
+
+**Validated on real Raspberry Pi 4: the child serves the downloaded 21 MiB tar back over a passive HTTP/1.0 connection — `net: downloaded 22020295 bytes in 42848 segs` → `net: serving 22020096 bytes on 8080` → `net: served 22020096 bytes in 15729 segs`, and the host `curl` + `cmp` confirms a byte-identical round-trip.**
+
+- **`sel4_mmio.c` (`map_tar_buffer`):** the root maps an 22 MiB CPU-only buffer into the child VSpace — 11 × 2 MiB RAM large pages at `TAR_BUF_VA` 0x2000000, `RIGHTS_RW` + `ATTR_CACHEABLE` (no DMA, so no cache maintenance), carved from one ≥32 MiB untyped (`find_ram_untyped(25)`).
+- **`genet.c` (`genet_serve_tar` + download store):** the child stores the reassembled download into the buffer (previously counter-only) and, after the download, serves it back on port 8080 — ARP who-has reply, SYN/SYN-ACK, GET parse, then streams the body (skipping the stored HTTP response header, found via `\r\n\r\n`) in 1400-byte segments + FIN (close-delimited, no Content-Length). The host round-trips byte-for-byte.
+- **Requirement IDs:** `GENET-HLR-12` (`REQUIREMENTS_ARM64_NET.md` §6).
+- **gates:** `build_root.sh` PASS (root_task.elf + child.elf); hardware boot PASS on Pi 4 (markers above + `curl`/`cmp`).
+
 ## v0.75 (2026-12-09) — GENET multi-segment HTTP download (folder-exchange Phase 1)
 
 **Validated on real Raspberry Pi 4: `backup.tar` (21 MiB) downloads from the laptop over GENET TCP — the client reassembles the HTTP/1.0 response across ~40k segments (ACK per payload segment, stop on FIN) — `net: downloaded 21012679 bytes in 40829 segs`.**

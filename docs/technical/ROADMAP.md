@@ -310,6 +310,7 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
 | **GENET (Pi 4) — IRQ-driven RX** (GIC SPI 157 → seL4 IRQ 189 → notification → waiter) в root и child | ✅ | `genet net: full stack OK` + `genet child: OK` (v0.69, без `Undelivered IRQ`) |
 | **SPARK-парсеры (Tier A, Level 4)** — `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp` | ✅ | `gnatprove --level=4 0 unproved` (48 checks), host-KAT PASS (v0.74) |
 | **Обмен папкой (Phase 1)** — HTTP GET `/backup.tar` (мульти-сегментный TCP: ACK на payload-сегмент, стоп на FIN) | ✅ | `net: downloaded 21012679 bytes in 40829 segs` (v0.75) |
+| **Обмен папкой (Phase 2)** — Pi отдаёт tar назад (пассивный HTTP/1.0 на 8080: ARP reply + SYN/SYN-ACK + GET + поштучная отдача) | ✅ | `net: served 22020096 bytes in 15729 segs` + host `curl`/`cmp` байт-в-байт (v0.76) |
 
 > **Tier:** весь GENET-путь (`genet.c`, `sel4_mmio.c`, C-стек) — **Tier B** (isolated
 > periphery; контейнмент в ELF-child — единственный backstop, `THREAT_MODEL` §7-T8).
@@ -327,7 +328,7 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
    - ✅ (4) DMA cache-coherency (Normal + `dc civac`) — v0.71 (`GENET-HLR-8`), валидировано на Pi 4 (`genet child: OK` на кешируемом фрейме); ⚠️ shareability (Inner-Shareable в `makeUserPagePTE`) — временная локальная правка `/tmp/sel4arm`, уходит при SMP (task 3: `SMP_TERNARY`→Inner-Shareable) — патчем НЕ оформлять;
    - ✅ (5) SPARK-верификация протокольных билдеров/парсеров (подъём в Tier A) — v0.73 (`schild_net_core` SPARK On, memory-safety 8/8, KAT PASS, вшиты в root + child, валидировано на Pi 4);
    - ✅ (6) Level-4 proof (Post-proof) — v0.74: `gnatprove --level=4 0 unproved` (48 checks), DNS A-запись по `RDLENGTH`, virtio-net QEMU-only guard;
-   - ✅ (7) Обмен папкой, Phase 1 — v0.75: мульти-сегментный HTTP GET `/backup.tar` (21 МБ / 40 829 сегментов). Далее: Phase 2 (отдача tar назад) + Phase 3 (размер + SHA-256).
+   - ✅ (7) Обмен папкой, Phase 1 — v0.75: мульти-сегментный HTTP GET `/backup.tar` (21 МБ / 40 829 сегментов); ✅ Phase 2 — v0.76: отдача tar назад (пассивный HTTP/1.0 на 8080, буфер 22 МиБ, `curl`/`cmp` байт-в-байт). Далее: Phase 3 (размер + SHA-256).
 
 Детали и gotchas — `docs/technical/ARM64_VIRTIO_NET.md`; журнал GENET —
 `docs/technical/CHANGELOG.md` (v0.60–v0.75); трассируемость — `REQUIREMENTS_ARM64_NET.md` §6.
