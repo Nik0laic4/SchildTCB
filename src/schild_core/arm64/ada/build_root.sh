@@ -37,6 +37,12 @@ rm -rf obj obj_child && mkdir -p obj obj_child
 "$GNATMAKE" -c --RTS="$RTS" -gnat2022 -gnatwa -O0 -g \
     -fno-pie -fno-pic -I. -D obj schild_arm_root_task.adb
 
+# 1b. SHA-256 closure for the ROOT task (folder-exchange Phase 3); genet.o
+#     (linked into both) references schild_sha256, so the root link needs it too.
+"$GNATMAKE" -c --RTS="$RTS" -gnat2022 -gnatwa -O0 -g \
+    -fno-pie -fno-pic -I. -I../../src/03_crypto -D obj \
+    schild_sha256_c.adb
+
 # 2. Assemble the entry point.
 "$GCC" -c -fno-pie -fno-pic -o obj/root_start.o root_start.S
 
@@ -79,16 +85,19 @@ rm -rf obj obj_child && mkdir -p obj obj_child
 "$GCC" -c -fno-pie -fno-pic -o obj_child/child_start.o child_start.S
 
 # 4b. Compile the Ada/SPARK parser closure for the child: the same proved
-#     parsers the root uses, exported to C via Schild_Net_Core_C.  The runtime
-#     units (Interfaces/System/Address_To_Access_Conversions) are pure specs +
+#     parsers the root uses, exported to C via Schild_Net_Core_C, plus the
+#     SHA-256 closure (Schild_Sha256_C -> Schild_HMAC_SHA256 -> Schild_Sha256_Compress)
+#     for folder-exchange Phase 3.  The runtime units
+#     (Interfaces/System/Address_To_Access_Conversions) are pure specs +
 #     generics, so no separate .o files are produced.
 "$GNATMAKE" -c --RTS="$RTS" -gnat2022 -gnatwa -O0 -g \
-    -fno-pie -fno-pic -ffunction-sections -fdata-sections -I. -D obj_child \
-    schild_net_core_c.adb
+    -fno-pie -fno-pic -ffunction-sections -fdata-sections -I. -I../../src/03_crypto -D obj_child \
+    schild_net_core_c.adb schild_sha256_c.adb
 
 "$LD" --gc-sections -T child_linker.ld -o obj_child/child.elf \
     obj_child/child_start.o obj_child/sel4_mmio.o obj_child/net_test.o obj_child/genet.o obj_child/sel4_stubs.o \
-    obj_child/schild_net_core.o obj_child/schild_net_core_c.o
+    obj_child/schild_net_core.o obj_child/schild_net_core_c.o \
+    obj_child/schild_sha256_c.o obj_child/schild_hmac_sha256.o obj_child/schild_sha256_compress.o
 
 echo "[root] child.elf: $(wc -c < obj_child/child.elf) bytes"
 LC_ALL=C "$READELF" -h obj_child/child.elf | grep -E 'Type:|Machine:|Entry point'

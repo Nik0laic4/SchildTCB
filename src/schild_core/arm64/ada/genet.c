@@ -32,6 +32,8 @@ void schild_save_genet_caps(void);
 extern int schild_parse_dhcp_offer(const u8 *frame, u8 *yiaddr);
 extern int schild_parse_dns_reply(const u8 *frame, u8 *ip);
 extern int schild_parse_tcp(const u8 *frame, u32 *seq, u32 *ack, u8 *flags, int *dlen, int *payload_off);
+/* Ada/SPARK SHA-256 (Schild_HMAC_SHA256.SHA256, FIPS 180-4) — GENET-HLR-13. */
+extern void schild_sha256(const void *data, int len, unsigned long long hash[4]);
 
 /* Provided by sel4_mmio.c (root-side IRQ path): bind GENET_IRQ to a seL4
  * notification + launch the waiter thread; genet_irq_poll blocks until the
@@ -688,6 +690,15 @@ static void put_dec(u32 v)
     while (i > 0) put_ch(buf[--i]);
 }
 
+/* Print a 64-bit value as 16 lowercase hex digits (for the SHA-256 digest). */
+static void put_hex64(u64 v)
+{
+    static const char hex[] = "0123456789abcdef";
+    int i;
+    for (i = 60; i >= 0; i -= 4)
+        put_ch(hex[(v >> i) & 0xf]);
+}
+
 static void build_ipv4_genet(u8 *p, int total_len, int proto,
                              const u8 *src_ip, const u8 *dst_ip)
 {
@@ -1189,6 +1200,15 @@ static int genet_serve_tar(int received)
     }
     put_str("net: served "); put_dec(body_len); put_str(" bytes in ");
     put_dec(segs); put_str(" segs\n");
+
+    /* Phase 3: SHA-256 of the served body (integrity, GENET-HLR-13). */
+    {
+        unsigned long long hash[4];
+        schild_sha256((const void *)(TAR_BUF + body_off), body_len, hash);
+        put_str("net: sha256 ");
+        put_hex64(hash[0]); put_hex64(hash[1]); put_hex64(hash[2]); put_hex64(hash[3]);
+        put_str("\n");
+    }
     return 0;
 }
 
