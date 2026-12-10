@@ -12,6 +12,16 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.77 (2026-12-10) — GENET folder-exchange Phase 3: SHA-256 integrity of the served tar
+
+**Validated on real Raspberry Pi 4: the child computes SHA-256 of the served tar and prints the digest — `net: sha256 a46e52a4f88aad40cbd9aecda1f4a3a32d17920730d3f982dc4afb27b33ce6d5` — identical to the host `sha256sum` of both the original and the round-tripped file.**
+
+- **`schild_sha256_c.ads/.adb` (new):** a C-visible wrapper around `Schild_HMAC_SHA256.SHA256` (FIPS 180-4) — the unconstrained `Byte_Array` is addressed as a constrained subtype slice, the 32-byte digest is written out as four big-endian `Unsigned_64` words. The SHA-256 core is KAT-validated (RFC 4231 / NIST); the wrapper is the trusted C shim.
+- **`build_root.sh`:** the SHA-256 closure (`schild_sha256_c` → `schild_hmac_sha256` → `schild_sha256_compress`, from `src/03_crypto`) is compiled and linked into **both** the root task and the child (genet.o references `schild_sha256` from both).
+- **`genet.c`:** `put_hex64` + a post-serve `net: sha256 <64 hex>` digest of the body.
+- **Requirement IDs:** `GENET-HLR-13` (`REQUIREMENTS_ARM64_NET.md` §6).
+- **gates:** `build_root.sh` PASS; hardware boot PASS on Pi 4 (digest matches host `sha256sum`).
+
 ## v0.76 (2026-12-10) — GENET folder-exchange Phase 2: serve the tar back (passive HTTP)
 
 **Validated on real Raspberry Pi 4: the child serves the downloaded 21 MiB tar back over a passive HTTP/1.0 connection — `net: downloaded 22020295 bytes in 42848 segs` → `net: serving 22020096 bytes on 8080` → `net: served 22020096 bytes in 15729 segs`, and the host `curl` + `cmp` confirms a byte-identical round-trip.**

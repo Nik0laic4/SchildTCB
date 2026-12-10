@@ -111,6 +111,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-HLR-10` | SPARK-верификация протокольных парсеров (ARP/IPv4/UDP/DHCP/DNS/TCP): memory-safety (no-OOB) доказана, подъём в Tier A (как x86_64 `T1`) | Closed |
 | `GENET-HLR-11` | Обмен папкой (folder exchange), Phase 1: клиент качает tar с HTTP-сервера по мульти-сегментному TCP (ACK на каждый payload-сегмент, стоп на FIN) | Closed |
 | `GENET-HLR-12` | Обмен папкой (folder exchange), Phase 2: Pi отдаёт скачанный tar назад по пассивному HTTP/1.0 (порт 8080): ARP who-has reply, SYN/SYN-ACK, парсинг GET, поштучная отдача тела (1400-байтные сегменты + FIN, close-delimited). Буфер 22 МиБ в VSpace child (11×2 МиБ large pages) | Closed |
+| `GENET-HLR-13` | Обмен папкой (folder exchange), Phase 3: SHA-256 отданного tar через `Schild_HMAC_SHA256.SHA256` (KAT-валидирован), печать дайджеста для сверки с host `sha256sum` | Closed |
 
 ### 6.3 Low-level требования
 
@@ -148,6 +149,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-HLR-10` | `schild_net_core.ads/.adb` | `Parse_*` (6 парсеров), `U16_At`/`U32_At` | `--mode=flow` 8/8 checks proved + `schild_net_core_kat` `ALL KAT PASS` |
 | `GENET-LLR-10.1` | `schild_net_core.ads` | `Pre`/`Post` контракты, `Shift_Left` (без `* 256`), без `pragma Assume` | (покрывается `HLR-10`) |
 | `GENET-HLR-12` | `sel4_mmio.c`, `genet.c` | `map_tar_buffer` (11×2 МиБ large pages @0x2000000 в VSpace child), `genet_serve_tar` (пассивный HTTP/1.0 на 8080: ARP reply + SYN/SYN-ACK + GET + поштучная отдача + FIN) | `net: served 22020096 bytes in 15729 segs` + host `curl`/`cmp` — байт-в-байт |
+| `GENET-HLR-13` | `schild_sha256_c.ads/.adb`, `build_root.sh`, `genet.c` | `Schild_HMAC_SHA256.SHA256` (KAT 9/9) + C-обёртка `schild_sha256` + печать `put_hex64` | `net: sha256 a46e52a4…ce6d5` == host `sha256sum` |
 
 ---
 

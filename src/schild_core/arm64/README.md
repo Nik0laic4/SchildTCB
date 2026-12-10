@@ -53,5 +53,5 @@ ninja
 - **SPARK-парсеры (Tier A)** — ✅ доказаны Level 4 (`0 unproved`), вшиты в root + child (v0.73).
 - **Обмен папкой (folder exchange)** — Phase 1 (Pi качает tar с ноута) ✅: мульти-сегментный HTTP GET `/backup.tar`, 21 МБ за 40 829 сегментов (v0.74).
   - Phase 2 ✅ (v0.76): Pi отдаёт тот же tar назад — пассивный HTTP/1.0 на порту 8080 (ARP reply + SYN/SYN-ACK + парсинг GET + поштучная отдача 1400-байтными сегментами + FIN), буфер 22 МиБ (11×2 МиБ large pages) в VSpace child; host `curl`/`cmp` — байт-в-байт;
-  - Phase 3 — сверка размера + SHA-256 (`Schild_Sha256_Compress`).
+  - Phase 3 ✅ (v0.77): SHA-256 отданного tar через `Schild_HMAC_SHA256.SHA256` (KAT 9/9, C-обёртка `schild_sha256`), дайджест == host `sha256sum`.
 - Хранилище на SSD/USB — отдельный трек (нет USB/SSD-драйвера + ФС в root-задаче).
