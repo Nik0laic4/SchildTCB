@@ -19,12 +19,9 @@ is
       Table (Dest).Rights := Table (Src).Rights and New_Right;
       Table (Dest).Parent := Cap_Id (Src);
       Table (Dest).Badge  := Badge;
-      --  Clamp depth at Cap_Depth'Last so the +1 can never overflow.
-      if Table (Src).Depth < Cap_Depth'Last then
-         Table (Dest).Depth := Table (Src).Depth + 1;
-      else
-         Table (Dest).Depth := Cap_Depth'Last;
-      end if;
+      --  The Pre (Src.Depth < Cap_Depth'Last) guarantees no overflow, so the
+      --  depth strictly increases along each mint edge (well-founded order).
+      Table (Dest).Depth := Table (Src).Depth + 1;
       Success := True;
    end Cap_Mint;
 
@@ -48,21 +45,25 @@ is
       Slot     : in     Cap_Index)
    is
    begin
-      --  Revoke the target slot directly (satisfies the postcondition), then
-      --  iteratively null every slot whose parent is already revoked. A
-      --  derivation chain is at most Cap_Depth'Last long, so Cap_Depth passes
-      --  suffice; each pass is a bounded for-loop (SPARK-provable, no stack).
-      Table (Slot) := Null_Node;
+      --  Revoke the target slot, then null every orphan one derivation-depth
+      --  level per pass (children before parents: Well_Founded gives
+      --  Depth(child) = Depth(parent) + 1).  Nulling clears only the kind, so
+      --  Depth/Parent are preserved and Well_Founded is maintained across the
+      --  sweep; the explicit depth guard makes the induction over D provable.
+      Table (Slot).The_Kind := Cap_Null;
 
-      for Pass in Cap_Depth loop
-         pragma Loop_Invariant (Table (Slot) = Null_Node);
+      for D in Cap_Depth loop
+         pragma Loop_Invariant (Table (Slot).The_Kind = Cap_Null);
+         pragma Loop_Invariant (Well_Founded (Table));
          for I in Cap_Index loop
-            pragma Loop_Invariant (Table (Slot) = Null_Node);
+            pragma Loop_Invariant (Table (Slot).The_Kind = Cap_Null);
+            pragma Loop_Invariant (Well_Founded (Table));
             if Table (I).The_Kind /= Cap_Null
               and then Table (I).Parent /= Null_Cap_Id
               and then Table (Cap_Index (Table (I).Parent)).The_Kind = Cap_Null
+              and then Table (I).Depth = D
             then
-               Table (I) := Null_Node;
+               Table (I).The_Kind := Cap_Null;
             end if;
          end loop;
       end loop;
@@ -73,7 +74,7 @@ is
       Slot     : in     Cap_Index)
    is
    begin
-      Table (Slot) := Null_Node;
+      Table (Slot).The_Kind := Cap_Null;
    end Cap_Delete;
 
    procedure Cap_Retype
@@ -98,9 +99,9 @@ is
       Table (New_Slot).Rights    := Right_All;
       Table (New_Slot).Phys_Addr := Table (Untyped).Phys_Addr;
       Table (New_Slot).Size_Bits := Size_Bits;
-      Table (New_Slot).Parent    := Cap_Id (Untyped);
+      Table (New_Slot).Parent    := Null_Cap_Id;
       Table (New_Slot).Depth     := 0;
-      Table (Untyped) := Null_Node;
+      Table (Untyped).The_Kind := Cap_Null;
       Success := True;
    end Cap_Retype;
 

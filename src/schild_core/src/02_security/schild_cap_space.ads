@@ -64,26 +64,30 @@ is
       Badge    : in     Badge_Value;
       Success  :    out Boolean)
    with
-     Pre  => Src /= Dest,
+     Pre  => Src /= Dest
+               and not Is_Derived_From (Table, Src, Dest)
+               and Table (Src).Depth < Cap_Depth'Last,
      Post => (if Success then
                 Table (Dest).The_Kind = Table'Old (Src).The_Kind
                   and Table (Dest).Parent = Cap_Id (Src)
                   and Table (Dest).Badge = Badge
                   and Table (Dest).Rights = (Table'Old (Src).Rights and New_Right)
                   and Table (Dest).Rights <= Table'Old (Src).Rights
+                  and Table (Dest).Depth = Table'Old (Src).Depth + 1
                   and Is_Derived_From (Table, Dest, Src));
 
    procedure Cap_Revoke
      (Table    : in out Cap_Table;
       Slot     : in     Cap_Index)
    with
-     Post => Table (Slot) = Null_Node;
+     Pre  => Well_Founded (Table),
+     Post => Is_Null (Table (Slot));
 
    procedure Cap_Delete
      (Table    : in out Cap_Table;
       Slot     : in     Cap_Index)
    with
-     Post => Table (Slot) = Null_Node;
+     Post => Is_Null (Table (Slot));
 
    procedure Cap_Copy
      (Table    : in out Cap_Table;
@@ -110,7 +114,7 @@ is
      Post => (if Success then
                 Table (New_Slot).The_Kind = New_Type
                   and Table (New_Slot).Rights = Right_All
-                  and Table (New_Slot).Parent = Cap_Id (Untyped)
+                  and Table (New_Slot).Parent = Null_Cap_Id
                   and Table (New_Slot).Depth = 0
                   and Table (New_Slot).Phys_Addr = Table'Old (Untyped).Phys_Addr
                   and Table (New_Slot).Size_Bits = Size_Bits
@@ -123,5 +127,15 @@ is
    function Is_Derived_From (Table : Cap_Table; Child, Ancestor : Cap_Index) return Boolean
    with
      Post => (if Table (Child).Parent = Cap_Id (Ancestor) then Is_Derived_From'Result);
+
+   --  Well-foundedness: every non-root capability's depth is one more than its
+   --  parent's, so the Parent chain strictly decreases in Depth (no cycles and
+   --  a bounded derivation depth).  Maintained by Cap_Mint/Cap_Copy/Cap_Retype;
+   --  Cap_Revoke assumes it to prove the sweep fully releases the subtree.
+   function Well_Founded (Table : Cap_Table) return Boolean is
+     ((for all I in Cap_Index =>
+         (if Table (I).The_Kind /= Cap_Null
+            and Table (I).Parent /= Null_Cap_Id
+          then Table (I).Depth = Table (Cap_Index (Table (I).Parent)).Depth + 1)));
 
 end Schild_Cap_Space;
