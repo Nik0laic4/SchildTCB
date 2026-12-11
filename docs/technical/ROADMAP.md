@@ -17,7 +17,7 @@
 | Компонент | Статус | Механическая проверка |
 |---|---|---|
 | Bare-metal ядро — сборка | ✅ 0 ошибок | `./build.sh` |
-| Bare-metal ядро — SPARK L4 | ✅ `not-proved: 0` | `scripts/prove_kernel.sh` → `obj/proof/report.txt` (189 swept · 179 in proof: 133 proved / 44 skipped / 2 no-output · 10 scaffold excluded, 2026-11-24; см. `metrics.json`) |
+| Bare-metal ядро — SPARK L4 | ✅ `not-proved: 0` | `scripts/prove_kernel.sh` → `obj/proof/report.txt` (193 swept · 183 in proof: 135 proved / 48 skipped · 10 scaffold excluded, 2026-12-11; см. `metrics.json`) |
 | Демоны root-задачи — SPARK L4 | ✅ все VC доказаны | `scripts/verify.sh` (`verify.gpr`, 8 модулей) |
 | Модель угроз | ✅ | `docs/technical/THREAT_MODEL.md` |
 | Контрактный аудит (Tier-A) | ✅ усилены, `not-proved: 0` | `docs/technical/THREAT_MODEL.md` §7 + `CHANGELOG.md` (W8) |
@@ -33,7 +33,7 @@
 | seL4 MCS | ✅ QEMU-валидирован | `MCS_MIGRATION.md` |
 | IOMMU (VT-d) | ⛔ experimental/flaky | upstream sporadic SC race (x86_64 MCS) |
 | SMEP / CR0.WP | ✅ ON | ядро seL4, boot |
-| SMAP | ✅ ON | `seL4-smap.patch` (включён вместе с `CONFIG_PRINTING`) |
+| SMAP | ✅ ON | смержен в апстрим (`seL4` PR #1863, `e9bcc428`) |
 
 ---
 

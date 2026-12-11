@@ -66,7 +66,7 @@
 | Факт | Каноничное значение | Механическая проверка |
 |---|---|---|
 | Модули ядра в proof-наборе | **189** `.adb` (без `null/`) — см. auto-metrics в `../README.md` | `find src -name '*.adb' -not -path '*/null/*'` |
-| Proof ядра (SPARK L4) | **`not-proved: 0`**; 133 proved / 44 skipped / 2 no-output (см. auto-metrics в `../README.md`, commit-pinned) | `bash scripts/prove_kernel.sh` → `obj/proof/report.txt` |
+| Proof ядра (SPARK L4) | **`not-proved: 0`**; 135 proved / 48 skipped (см. auto-metrics в `../README.md`, commit-pinned) | `bash scripts/prove_kernel.sh` → `obj/proof/report.txt` |
 | Фокусно доказуемые (L4) | `schild_firewall` (7), `schild_signals`, `schild_frame_allocator`, `schild_server_security_policy`, `schild_mtf`, `schild_scheduler`, `schild_aes_cbc_engine`, `schild_crypto_fabric`, `schild_sentinel`, `schild_file_descriptors`, `schild_sha256_pad_guard`, `schild_sha_manager` | фокус-прогон одного модуля (команда ниже) |
 | Демоны root-задачи (SPARK L4) | **8** (verify.gpr), `not-proved: 0`; `schild_boot_manager` 21, `schild_watchdog` 5, `schild_root_task` 76 checks | `bash scripts/verify.sh` |
 | Сборка bare-metal (public) | 182 объект, 0 ошибок | `SCHILD_PROFILE=public ./build.sh` |

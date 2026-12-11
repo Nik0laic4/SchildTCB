@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#07111A" media="(prefers-color-scheme: dark)">
   <!-- Соцсети/мессенджеры: превью-карточка (абсолютные адреса под GitHub Pages). -->
   <meta property="og:title" content="SchildTCB — математически доказанная защита">
-  <meta property="og:description" content="Защитное ядро на seL4 + Ada/SPARK: корректность доказана формальным верификатором. 0 недоказанных VCs в proof-скоупе, 133 доказанных модуля.">
+  <meta property="og:description" content="Защитное ядро на seL4 + Ada/SPARK: корректность доказана формальным верификатором. 0 недоказанных VCs в proof-скоупе, 135 доказанных модулей.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://Nik0laic4.github.io/SchildTCB/">
   <meta property="og:image" content="https://Nik0laic4.github.io/SchildTCB/og-image.png">
@@ -194,6 +194,13 @@
       <div class="news">
         <div class="news-inner">
           <span aria-hidden="true">✓</span>
+          <span data-lang="ru">11.12.2026 — постквантовая криптография: Keccak/SHAKE (FIPS 202) и ML-KEM (FIPS 203) в SPARK, KAT-валидация</span>
+          <span data-lang="en">Dec 11, 2026 — post-quantum cryptography: Keccak/SHAKE (FIPS 202) and ML-KEM (FIPS 203) in SPARK, KAT-validated</span>
+        </div>
+      </div>
+      <div class="news">
+        <div class="news-inner">
+          <span aria-hidden="true">✓</span>
           <span data-lang="ru">08.12.2026 — SMP на 4 ядрах Cortex-A72 (bcm2711): sel4test 145/145 на 4 ядрах, полный стек GENET (ARP→DHCP→TCP/HTTP→DNS) работает в изолированном ELF-child под SMP</span>
           <span data-lang="en">Dec 8, 2026 — SMP on 4 Cortex-A72 cores (bcm2711): sel4test 145/145 on 4 cores, full GENET stack (ARP→DHCP→TCP/HTTP→DNS) runs in an isolated ELF child under SMP</span>
         </div>
@@ -217,7 +224,7 @@
           </div>
         </div>
         <div>
-          <div class="metric-val">133</div>
+          <div class="metric-val">135</div>
           <div class="metric-label">
             <span data-lang="ru">доказанных модулей (SPARK Level 4)</span>
             <span data-lang="en">proved modules (SPARK Level 4)</span>
@@ -329,7 +336,7 @@
           <strong>Границы применимости:</strong> SchildTCB — исследовательский прототип. Проект открыто фиксирует свои текущие ограничения: аппаратная защита от прямого доступа к памяти (IOMMU/DMA) на уровне железа и повторная машинная верификация локальных патчей самого ядра seL4 вынесены за рамки текущего этапа.
         </p>
         <p data-lang="ru">
-          <strong>Метрики верификации (proof-скоуп):</strong> из 189 проверяемых модулей доказаны 133 (SPARK Level 4, 0 недоказанных VCs). Вне этого скоупа: 44 модуля с SPARK_Mode Off, 2 без вывода прувера и 10 scaffold-модулей — они не считаются доказанными.
+          <strong>Метрики верификации (proof-скоуп):</strong> из 193 проверяемых модулей доказаны 135 (SPARK Level 4, 0 недоказанных VCs). Вне этого скоупа: 48 модулей с SPARK_Mode Off и 10 scaffold-модулей — они не считаются доказанными.
         </p>
         <p data-lang="ru">
           <strong>Автор:</strong> Aleksandr Irganov • Репозиторий и документация: <a href="https://github.com/Nik0laic4/SchildTCB" target="_blank" rel="noopener">GitHub</a> (основной) • <a href="https://codeberg.org/Nik0laic4/SchildTCB" target="_blank" rel="noopener">Codeberg</a> (зеркало)
@@ -338,7 +345,7 @@
           <strong>Scope &amp; Limitations:</strong> SchildTCB is a research prototype. Current boundaries are explicitly documented: hardware-level IOMMU/DMA isolation and re-running the full seL4 proof chain on local kernel patches remain outside the current verification scope.
         </p>
         <p data-lang="en">
-          <strong>Verification metrics (proof scope):</strong> of 189 swept modules, 133 are proved (SPARK Level 4, 0 unproved VCs). Outside this scope: 44 modules with SPARK_Mode Off, 2 with no prover output, and 10 scaffold modules — these are not counted as proved.
+          <strong>Verification metrics (proof scope):</strong> of 193 swept modules, 135 are proved (SPARK Level 4, 0 unproved VCs). Outside this scope: 48 modules with SPARK_Mode Off and 10 scaffold modules — these are not counted as proved.
         </p>
         <p data-lang="en">
           <strong>Author:</strong> Aleksandr Irganov • Repository &amp; documentation: <a href="https://github.com/Nik0laic4/SchildTCB" target="_blank" rel="noopener">GitHub</a> (primary) • <a href="https://codeberg.org/Nik0laic4/SchildTCB" target="_blank" rel="noopener">Codeberg</a> (mirror)

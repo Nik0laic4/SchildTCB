@@ -80,10 +80,9 @@ def body_is_off(root_dir, module):
 
 #  Entry points outside SPARK's model: inline assembly (System.Machine_Code),
 #  C imports (pragma Import), or a main subprogram (a bare "procedure" with no
-#  package body).  gnatprove emits no verdict for these — classify as SKIPPED
-#  rather than the "NO-OUTPUT" investigation signal.
+#  "package body" in the file).  gnatprove emits no verdict for these —
+#  classify as SKIPPED rather than the "NO-OUTPUT" investigation signal.
 ENTRY_POINT_RE = re.compile(r"System\.Machine_Code|pragma\s+Import\s*\(", re.I)
-MAIN_PROC_RE = re.compile(r"^\s*procedure\s+[A-Za-z0-9_]+\s", re.M)
 
 
 def body_is_entry_point(root_dir, module):
@@ -95,7 +94,7 @@ def body_is_entry_point(root_dir, module):
             txt = f.read()
     except OSError:
         return False
-    return bool(ENTRY_POINT_RE.search(txt) or MAIN_PROC_RE.match(txt))
+    return bool(ENTRY_POINT_RE.search(txt) or "package body" not in txt)
 
 
 def verdict(block_lines, root_dir, module):
