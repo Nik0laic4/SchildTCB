@@ -78,8 +78,28 @@ def body_is_off(root_dir, module):
             file_has_off(find_unit(root_dir, module, ".adb")))
 
 
+#  Entry points outside SPARK's model: inline assembly (System.Machine_Code),
+#  C imports (pragma Import), or a main subprogram (a bare "procedure" with no
+#  package body).  gnatprove emits no verdict for these — classify as SKIPPED
+#  rather than the "NO-OUTPUT" investigation signal.
+ENTRY_POINT_RE = re.compile(r"System\.Machine_Code|pragma\s+Import\s*\(", re.I)
+MAIN_PROC_RE = re.compile(r"^\s*procedure\s+[A-Za-z0-9_]+\s", re.M)
+
+
+def body_is_entry_point(root_dir, module):
+    path = find_unit(root_dir, module, ".adb")
+    if path is None:
+        return False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            txt = f.read()
+    except OSError:
+        return False
+    return bool(ENTRY_POINT_RE.search(txt) or MAIN_PROC_RE.match(txt))
+
+
 def verdict(block_lines, root_dir, module):
-    if body_is_off(root_dir, module):
+    if body_is_off(root_dir, module) or body_is_entry_point(root_dir, module):
         return "SKIPPED"
     blob = "".join(block_lines)
     if "not proved" in blob:

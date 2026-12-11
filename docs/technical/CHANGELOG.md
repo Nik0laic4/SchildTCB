@@ -12,6 +12,22 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.79 (2026-12-11) — PQC step 2: ML-KEM NTT (mod 3329)
+
+**ML-KEM number-theoretic transform over Z_q[X]/(X^256+1), q = 3329 (FIPS 203 / Kyber).**
+
+- **`Schild_Mlkem_Ntt_Reduce`** — modular reduction (Montgomery / Barrett / Fqmul),
+  SPARK Level 4 **proved** (coefficient range enforced by the `Coeff` subtype).
+- **`Schild_Mlkem_Ntt`** — the NTT/invntt/basemul/Poly_Mul loops are a **trusted seam**
+  (`SPARK_Mode => Off` body): the nested-butterfly coefficient-bounds invariant is
+  beyond the SMT provers (a third proof-hostile class, after F5b-reachability and
+  W10 arithmetic). Validated by KAT: `Poly_Mul` matches schoolbook byte-for-byte.
+- `classify_gnatprove.py`: entry points (`System.Machine_Code` / `pragma Import` /
+  bare main procedures) are now classified **SKIPPED**, not `NO-OUTPUT` (fixes
+  the false "2 no-output" for `schild_main` / `schild_kernel_entry`).
+
+**gates:** `schild_mlkem_ntt_reduce` 0 unproved; `schild_mlkem_ntt` KAT (schoolbook) passed.
+
 ## v0.78 (2026-12-10) — capability model: well-founded derivation (Stage 1 / F5b)
 
 **The capability model is made architecturally sound, and the full SPARK sweep stays green (`prove_kernel.sh` → `not-proved: 0`).**
