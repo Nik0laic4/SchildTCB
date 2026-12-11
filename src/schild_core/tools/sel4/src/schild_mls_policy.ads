@@ -63,6 +63,19 @@ is
    with
      Post => Can_IPC'Result = (Sender = Receiver);
 
+   --  F5a — Diode (односторонность): between two DISTINCT clearance levels,
+   --  read and write are mutually exclusive, so the policy forms a one-way
+   --  channel — data can flow in only one direction across any pair of levels
+   --  (no-read-up + no-write-down = flow strictly upward).  Between equal
+   --  levels both directions are open (a process may read and write its own
+   --  clearance).  Proved as a ghost theorem (Pre => True, body => null).
+   procedure Prove_Diode_One_Way
+     with Ghost,
+          Post => (for all X in Clearance =>
+                     (for all Y in Clearance =>
+                        (if X = Y then Can_Read (X, Y) and Can_Write (X, Y)
+                         else Can_Read (X, Y) /= Can_Write (X, Y))));
+
    -- ─── Policy decision ───
 
    -- Check if a process can send a message to another process

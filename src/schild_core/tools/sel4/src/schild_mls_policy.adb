@@ -32,6 +32,11 @@ is
       return Sender = Receiver;
    end Can_IPC;
 
+   procedure Prove_Diode_One_Way is
+   begin
+      null;
+   end Prove_Diode_One_Way;
+
    -- ─── Check send permission ───
    function Check_Send
      (Sender_Clearance   : Clearance;
