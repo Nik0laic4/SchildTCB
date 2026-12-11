@@ -24,10 +24,16 @@
 **gates:** `prove_kernel.sh` → `not-proved: 0` (189 swept · 133 proved · 44 skipped · 2 no-output · 10 scaffold). Tier A: 124 On / 263 total.
 
 > **Deferred (F5b remainder):** the parent-closure (full-release) postcondition of
-> `Cap_Revoke` — «no surviving cap points at a null parent» — is not yet proved:
-> the induction over the depth sweep is prover-hostile (2 VCs) and needs a ghost
-> lemma (`orphan ⇒ Depth = parent.Depth + 1`). The model is now prepared; the
-> full-release proof is a separate step.
+> `Cap_Revoke` — «no surviving cap points at a null parent» — is not proved. Tried
+> (2026-12-11): Alt-Ergo + Z3 4.13.0 + CVC5 (all three fail the same 2 VCs), a ghost
+> lemma `orphan ⇒ Depth = parent.Depth + 1` (proves in isolation, does not close the
+> induction), and explicit loop invariants `nulled ⇒ Depth = D` + `orphan ⇒ Depth =
+> parent.Depth + 1` (prove, but the 2 core VCs remain). Root cause: transitive
+> quantifier instantiation over array reachability — the documented proof-hostile
+> class (`SPARK_PROOF_TECHNIQUES.md` §10). Needs Coq/Isabelle or an inductive
+> reachability encoding. The model (well-founded `Depth`, kind-null, depth sweep,
+> `Well_Founded`) is prepared and fully proved; the full-release proof is a separate,
+> non-SMT step.
 
 ## v0.77 (2026-12-10) — GENET folder-exchange Phase 3: SHA-256 integrity of the served tar
 

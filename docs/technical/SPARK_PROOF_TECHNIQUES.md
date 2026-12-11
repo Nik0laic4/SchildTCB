@@ -148,5 +148,28 @@ SCHILD_PROFILE=public ./build.sh  # bare-metal сборка
 - `schild_hmac_sha256.SHA256_Core`: `(B-1)*64` кладёт прувер (> 300 c при пакетном `On`). SPARK_Mode Off→On на подпрограмме недопустим — только на пакет.
 - `schild_http_server.Handle_Request`: unconstrained `Byte_Array` + C-мост (`Schild_Debug_Render`/`'Address`) + FS; сплит не помог.
 
+**Диагноз F5b (2026-12-11, «опробовано»): parent-closure `Cap_Revoke` — reachability proof-hostile.**
+
+Цель: `Post` «ни один ненулевой слот не ссылается на нулевой родитель» (полное
+освобождение поддерева) у depth-прохода `Cap_Revoke`. Модель well-founded
+(`Well_Founded`: `Depth(child) = Depth(parent)+1`) + kind-null + depth-проход —
+доказаны (`b703776`). Не доказаны ровно **2 VC**: шаг индукции «сирота ⇒ Depth > D»
+и сам parent-closure `Post`.
+
+Пробовал (всё, что даёт gnatprove 14.1.1):
+1. **Alt-Ergo / Z3 4.13.0 / CVC5** — все три падают на одних и тех же 2 VC (проваеры в `gnatprove_*/libexec/spark/bin/`).
+2. **ghost-лемма `Orphan_Depth_Plus_One`** («сирота ⇒ Depth = parent.Depth+1») — доказалась изолированно, индукцию не закрыла.
+3. **Явные loop-инварианты**: «обнулённые за проход ⇒ Depth=D» (`Table'Loop_Entry`) + «сирота ⇒ Depth = parent.Depth+1» — сами доказались, 2 core VC остались.
+
+Корень: **транзитивная кванторная инстанциация над reachability по массиву** —
+прувер не связывает Well_Founded для нового сироты с фактом «родителя обнулили на
+Depth=D» через мутацию массива в цикле. Тот же proof-hostile класс, что `(B-1)*64`,
+но над reachability. SMT-проваеры не берут; нужно **Coq/Isabelle или индуктивная
+кодировка reachability**. Осталось резидуалом (CHANGELOG v0.78 «Deferred»).
+
+**Вывод:** reachability-свойства над массивами (транзитивное замыкание `Parent`) —
+отдельный proof-hostile класс, отличный от арифметики/буферов; ghost-леммы и явные
+инварианты его **не** спасают (в отличие от `(B-1)*64`, где ghost помог).
+
 **План (следующий пункт):** ghost/лемма для `(B-1)*64` → constrained-buffer для http → каждый шаг `verify_private.sh`.
 
