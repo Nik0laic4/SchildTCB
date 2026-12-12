@@ -223,7 +223,7 @@ isolation, signed boot) stated honestly rather than hidden.
 
 ### Figure 1 — Architecture (block diagram)
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}[
     font=\small,
@@ -250,7 +250,7 @@ isolation, signed boot) stated honestly rather than hidden.
 
 ### Table 1 — Verification results
 
-\begin{table}[ht]
+\begin{table}[H]
 \centering
 \footnotesize
 \caption{Representative proved properties and the mechanical check that discharges them.}
