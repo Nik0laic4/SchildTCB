@@ -27,4 +27,8 @@ is
    --  Apply forward NTT to each polynomial.
    procedure Polyvec_Ntt (V : in out Polyvec);
 
+   --  Matrix-vector dot product in the NTT domain:
+   --  R = sum(Basemul(A(I), B(I))), then Barrett-reduced.
+   procedure Polyvec_Basemul_Acc (R : out Poly; A, B : Polyvec);
+
 end Schild_Mlkem_Pv;

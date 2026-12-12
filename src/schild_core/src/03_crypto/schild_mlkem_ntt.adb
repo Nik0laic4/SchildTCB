@@ -141,4 +141,19 @@ package body Schild_Mlkem_Ntt is
       Poly_Invntt_Tomont (R);
    end Poly_Mul;
 
+   procedure Poly_Basemul (R : out Poly; A, B : Poly) is
+   begin
+      R := (others => 0);
+      for I in 0 .. 63 loop
+         Basemul (R (4 * I),     R (4 * I + 1),
+                  A (4 * I),     A (4 * I + 1),
+                  B (4 * I),     B (4 * I + 1),
+                  Zetas (64 + I));
+         Basemul (R (4 * I + 2), R (4 * I + 3),
+                  A (4 * I + 2), A (4 * I + 3),
+                  B (4 * I + 2), B (4 * I + 3),
+                  -Zetas (64 + I));
+      end loop;
+   end Poly_Basemul;
+
 end Schild_Mlkem_Ntt;

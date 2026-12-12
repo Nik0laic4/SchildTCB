@@ -19,13 +19,13 @@ is
    --  R = A + B (no reduction, accumulation in the Montgomery domain).
    procedure Poly_Add (R : out Poly; A, B : Poly)
      with Pre => (for all I in 0 .. 255 =>
-                    A (I) in -1664 .. 1664 and B (I) in -1664 .. 1664),
+                    A (I) in -8192 .. 8192 and B (I) in -8192 .. 8192),
           Post => (for all I in 0 .. 255 => R (I) = A (I) + B (I));
 
    --  R = A - B (no reduction).
    procedure Poly_Sub (R : out Poly; A, B : Poly)
      with Pre => (for all I in 0 .. 255 =>
-                    A (I) in -1664 .. 1664 and B (I) in -1664 .. 1664),
+                    A (I) in -8192 .. 8192 and B (I) in -8192 .. 8192),
           Post => (for all I in 0 .. 255 => R (I) = A (I) - B (I));
 
    --  Barrett-reduce every coefficient (re-center to -1664..1664).
