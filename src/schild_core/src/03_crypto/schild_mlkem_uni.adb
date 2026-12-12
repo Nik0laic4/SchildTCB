@@ -41,7 +41,11 @@ package body Schild_Mlkem_Uni is
       end loop;
 
       if Ctr < 256 then
-         raise Program_Error;  --  fail-closed: XOF window exhausted
+         --  fail-closed: XOF window yielded < 256 coefficients (~1e-100).
+         --  Hang rather than emit a zero-padded polynomial (an explicit
+         --  `raise` would need the GNAT rcheck helper absent from the
+         --  bare-metal runtime).
+         loop null; end loop;
       end if;
    end Poly_Uniform;
 

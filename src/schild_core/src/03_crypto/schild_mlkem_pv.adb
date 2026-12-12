@@ -50,7 +50,12 @@ package body Schild_Mlkem_Pv is
                   end if;
                end loop;
                if Ctr < 256 then
-                  raise Program_Error;  --  fail-closed: XOF window exhausted
+                  --  fail-closed: the XOF window yielded < 256 accepted
+                  --  coefficients (probability ~1e-100).  Hang rather than
+                  --  emit a zero-padded matrix entry.  (An explicit `raise`
+                  --  would pull in the GNAT exception-runtime rcheck helper,
+                  --  which the bare-metal runtime does not link.)
+                  loop null; end loop;
                end if;
             end;
          end loop;
