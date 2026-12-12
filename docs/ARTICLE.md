@@ -6,15 +6,15 @@
 
 **Aleksandr Irganov** · Independent researcher, Russia
 
-**v1.1 — 2026-12-12** (replaces v1.0 of 2026-11-23; commit pinned in the Results block)
+**v1.2 — 2026-12-12** (replaces v1.0 of 2026-11-23; commit pinned in the Results block)
 
 > Updated from v1.0: metrics, patch count (SMAP now upstream), ARM64 validated,
 > and the post-quantum cryptography layer. The SPARK numbers are generated from
 > `obj/proof/metrics.json` (see the block in Results); a companion community
 > textbook (18 case studies, RU+EN) and the Zenodo archive are cited.
 >
-> Concept DOI (all versions): [10.5281/zenodo.24446686](https://doi.org/10.5281/zenodo.24446686) ·
-> This release (v1.0.0-textbook): [10.5281/zenodo.24446687](https://doi.org/10.5281/zenodo.24446687)
+> Concept DOI (all versions): [10.5281/zenodo.25130067](https://doi.org/10.5281/zenodo.25130067) ·
+> This release (v1.2): [10.5281/zenodo.25132092](https://doi.org/10.5281/zenodo.25132092)
 
 ## Abstract
 
