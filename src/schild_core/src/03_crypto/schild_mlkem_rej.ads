@@ -8,6 +8,7 @@
 -- validated by the ML-KEM KAT.
 
 with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
+with Schild_Mlkem_Ntt;
 with Interfaces;              use Interfaces;
 
 package Schild_Mlkem_Rej
@@ -17,7 +18,7 @@ is
    subtype U16 is Unsigned_16;
    subtype U8  is Unsigned_8;
 
-   type Poly is array (0 .. 255) of Coeff;
+   subtype Poly is Schild_Mlkem_Ntt.Poly;
 
    --  One SHAKE128 rate block: 168 bytes = 56 groups of 3 bytes.
    type Buf_Rate is array (0 .. 167) of U8;

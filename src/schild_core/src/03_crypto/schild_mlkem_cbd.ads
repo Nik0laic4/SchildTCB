@@ -8,6 +8,7 @@
 -- loops, constrained buffers).  Conformance via the ML-KEM KAT.
 
 with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
+with Schild_Mlkem_Ntt;
 with Interfaces;              use Interfaces;
 
 package Schild_Mlkem_Cbd
@@ -17,7 +18,7 @@ is
    subtype U8  is Unsigned_8;
 
    --  A degree-255 polynomial (same shape as Schild_Mlkem_Ntt.Poly).
-   type Poly is array (0 .. 255) of Coeff;
+   subtype Poly is Schild_Mlkem_Ntt.Poly;
 
    --  eta=2 input: 2 * 256 / 4 = 128 bytes.
    type Buf_Eta2 is array (0 .. 127) of U8;

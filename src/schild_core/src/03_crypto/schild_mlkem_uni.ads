@@ -11,11 +11,12 @@ with Schild_Mlkem_Sym; use Schild_Mlkem_Sym;
 with Schild_Shake;     use Schild_Shake;
 with Schild_Mlkem_Rej; use Schild_Mlkem_Rej;
 with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
+with Schild_Mlkem_Ntt;
 
 package Schild_Mlkem_Uni
   with SPARK_Mode => On
 is
-   type Poly is array (0 .. 255) of Coeff;
+   subtype Poly is Schild_Mlkem_Ntt.Poly;
 
    --  Rejection-sampled uniform polynomial from Seed (trusted seam + KAT).
    procedure Poly_Uniform (Seed : Seed_32; R : out Poly);

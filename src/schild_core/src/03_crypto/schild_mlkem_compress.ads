@@ -7,6 +7,7 @@
 -- fixed shifts, bounded loops).  Conformance via the ML-KEM KAT.
 
 with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
+with Schild_Mlkem_Ntt;
 with Interfaces;              use Interfaces;
 
 package Schild_Mlkem_Compress
@@ -16,7 +17,7 @@ is
    subtype U8  is Unsigned_8;
 
    --  A degree-255 polynomial (same shape as Schild_Mlkem_Ntt.Poly).
-   type Poly is array (0 .. 255) of Coeff;
+   subtype Poly is Schild_Mlkem_Ntt.Poly;
 
    --  Compressed form: 4 bits per coefficient, 128 bytes.
    type Buf_128 is array (0 .. 127) of U8;
