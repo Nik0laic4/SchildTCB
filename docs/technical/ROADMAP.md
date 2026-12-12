@@ -22,6 +22,7 @@
 | Модель угроз | ✅ | `docs/technical/THREAT_MODEL.md` |
 | Контрактный аудит (Tier-A) | ✅ усилены, `not-proved: 0` | `docs/technical/THREAT_MODEL.md` §7 + `CHANGELOG.md` (W8) |
 | W10 — сетевые парсеры | ✅ доказано (arp/icmp/ipv4/udp/tcp — все подпрограммы `On`) | `scripts/prove_kernel.sh`; `http_server` — prover-ограничение (см. §3 W10) |
+| W12 — постквантовая криптография (T10) | ✅ ML-KEM-768 KEM готов (FIPS 203, NIST KAT 100/100); ⏳ ML-DSA (FIPS 204, подпись) — следующий шаг | `tests/mlkem_kat/` (100 векторов) + `run_mlkem_kat.sh` + gnatprove (10 `On` модулей) |
 | Boot counter (A/B + порог блокировки) | ✅ доказано | `scripts/verify.sh` (`schild_boot_manager` 21 подпрограмма); `BOOT_COUNTER_DESIGN.md` |
 | Health check перед commit (W9.2) | ✅ доказано | `scripts/verify.sh` (`Commit_If_Healthy`, `schild_boot_manager` 21 подпрограмма) |
 | Watchdog (W9.3) + Load/Save (round-trip + byte-упаковка) | ✅ логика доказана | `scripts/verify.sh` (`schild_watchdog` 5; `schild_boot_manager` 21: `To_Persistent`/`From_Persistent` + `Encode_Block`/`Decode_Block`/`Verify_Block`); таймер/NVMe I/O deferred |

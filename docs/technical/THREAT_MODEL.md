@@ -93,6 +93,16 @@ Consequences that shape this threat model:
 abstraction, and (c) treating the Tier-B containment boundary as the primary
 control for all unproven code.
 
+### 3.3 The quantum axis (P5, future capability)
+
+A cryptographically-relevant quantum computer (CRQC) is a *future* capability
+axis, not a present class: it does not weaken the memory-safety or containment
+controls of §7 (those are classical). It *does* break the **classical key
+establishment** (ECDH) and signatures (RSA), which motivates T10: crypto
+agility now (ML-KEM key establishment, ML-DSA signatures) so that
+harvest-now-decrypt-later does not retroactively compromise today's traffic.
+Until a CRQC exists, the classical crypto remains a working fallback.
+
 ---
 
 ## 4. Trust boundaries
@@ -153,6 +163,7 @@ This is the core mapping. Each row is a claim that must stay true; the
 | T7 | P4 rollback / malicious slot update | `Schild_Boot_Manager` SHA-256 + boot-counter lockout (bounded retries → slot lock) | — | residual risk — no signed boot (§8) |
 | T8 | P1 (+AI) exploit of the C shims/stack (`net_test.c`, `sel4_mmio.c`, `runtime_stubs.c`) | **no memory safety** — containment is the only backstop | B | `[CONTAINMENT] core alive after fault` |
 | T9 | P4 (+AI) supply-chain (poisoned upstream/toolchain) | none | — | out of scope (§6) |
+| T10 | P5 (quantum) harvest-now-decrypt-later — record today's ECDH/RSA ciphertext and forge signatures once CRQCs arrive | ML-KEM-768 KEM (FIPS 203) as the post-quantum key-establishment; classical ECDH/RSA retained until ML-DSA (FIPS 204) lands | A + seam | NIST KAT `PQCkemKAT_2400.rsp` 100/100 + gnatprove (10 `On` modules) |
 
 **Reading note:** T1's network parsers (ARP / IPv4 / ICMP / UDP / TCP) are now
 **formally memory-safe** — SPARK Level 4, `not-proved: 0` (W10). The C shims and
