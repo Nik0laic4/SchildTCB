@@ -31,6 +31,7 @@
 | R23 — MLS per-file gate | `Schild_Schild_Fs.Authorize_File_Op` (7 FS-операций) | run_tests `[R23] Fs_Open write-down denied` + SPARK (per-file Level/Owner, delete owner-only) |
 | W10 — AES-128 core no-OOB | `Schild_Aes_Soft_Core` (SPARK On) | gnatprove 0 unproved + KAT FIPS-197 2/2 |
 | W10 — SHA-256 compress no-OOB | `Schild_Sha256_Compress` (SPARK On) | gnatprove 0 unproved + KAT RFC 4231/NIST 9/9 |
+| PQC — постквантовый KEM (FIPS 203, ML-KEM-768) | `schild_mlkem_*` — 15 модулей: 10 `On` (reduce/cbd/compress/rej/sym/poly/ser/msg/noise/pvc) + 5 `Off` seam (ntt/uni/pv/indcpa/kem) | gnatprove 0 unproved (On) + NIST KAT `PQCkemKAT_2400.rsp` 100/100 + roundtrip (`run_mlkem_kat.sh`) |
 | Д3 — C9 liveness-detect | `Schild_Health_Monitor` (Update_Health + Record_Heartbeat/Set_Grace/Mark_Unhealthy) | gnatprove 0 unproved + run_tests 25/25 |
 | C4 — shim fuzz (coverage-guided) | `shared_frame/seam/fs_dispatch/mls_dispatch_libfuzzer.c` | libFuzzer 60с: 0 crash (1.5M–24.8M runs, ASan/UBSan) |
 
