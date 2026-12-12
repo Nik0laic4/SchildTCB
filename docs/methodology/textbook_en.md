@@ -529,7 +529,7 @@ Why read this chapter: it is the sibling of "proved ≠ works" from Chapter 4, i
 **Postscript (same release):** on the way to SMP the GENET driver surfaced three more "proved ≠ works" — the 64-byte RX status block (`RBUF_64B_EN`, the frame length lives in `status_64.length_status`, not the DMA descriptor), the MDF filter for broadcast, and the HFB disable; plus a network wait that exited on the first received frame — the ARP probe dnsmasq sends ~3 seconds before the OFFER — instead of waiting for the OFFER itself. The packet was on the wire; the code grabbed the wrong frame.
 
 
-## Chapter 16. Proof-hostile loops: split reduce-On / loops-Off + KAT
+## Chapter 18. Proof-hostile loops: split reduce-On / loops-Off + KAT
 
 The case — post-quantum **ML-KEM NTT** (FIPS 203): 896 "butterflies" in nested loops (7 layers × groups × butterflies) over `mod 3329` coefficients. The goal is Level 4 (no array out-of-bounds, no overflow). The prover **hangs** — it does not emit a specific unproved VC, it just never finishes. The hard part: coefficients grow through the NTT layers (the butterfly `a + t`, `a - t` widens the range), and that growth has to be *proved* bounded.
 

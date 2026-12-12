@@ -42,7 +42,7 @@
     unroll и 32-битная редукция — не помогают. Решение — **split**: доказуемую
     арифметику вынести в отдельный `On`-пакет, а цикл пометить `Off` + KAT
     (`schild_mlkem_ntt_reduce` vs `schild_mlkem_ntt`). Альтернативы и почему
-    отвергнуты — `textbook` §Глава 16.
+    отвергнуты — `textbook` §Глава 18.
 
 ## GENET (Pi 4 Ethernet, BCM2711)
 
