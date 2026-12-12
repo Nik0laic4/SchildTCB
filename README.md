@@ -17,6 +17,8 @@ A **Trusted Computing Base (TCB)** research prototype: a formally verified core 
 [![SPARK Level 4](https://github.com/Nik0laic4/SchildTCB/actions/workflows/spark-badge.yml/badge.svg)](https://github.com/Nik0laic4/SchildTCB/actions/workflows/spark-badge.yml)
 [![License: GPL-2.0-only](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](LICENSE)
 
+📄 **Preprint:** [*Schild TCB: A Reference Architecture for Formally Verified Services on seL4*](https://doi.org/10.5281/zenodo.25130068) (v1.1, 2026-12-12) · [Zenodo](https://zenodo.org/records/25130068)
+
 ---
 
 ## What is this
