@@ -8,6 +8,8 @@
 
 with Schild_Mlkem_Ntt; use Schild_Mlkem_Ntt;
 with Schild_Mlkem_Ser; use Schild_Mlkem_Ser;
+with Schild_Mlkem_Pv;   use Schild_Mlkem_Pv;
+with Schild_Shake;
 with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
 with Interfaces;              use Interfaces;
 
@@ -21,13 +23,13 @@ is
 
    K : constant := 3;  --  ML-KEM-768
 
-   type Polyvec is array (0 .. K - 1) of Poly;
+   subtype Polyvec is Schild_Mlkem_Pv.Polyvec;
 
    --  12-bit serialized form: K * 384 bytes.
-   type Buf_1152 is array (0 .. K * 384 - 1) of U8;
+   subtype Buf_1152 is Schild_Shake.Byte_Array (0 .. K * 384 - 1);
 
    --  10-bit compressed form: K * 320 bytes.
-   type Buf_960 is array (0 .. K * 320 - 1) of U8;
+   subtype Buf_960 is Schild_Shake.Byte_Array (0 .. K * 320 - 1);
 
    procedure Polyvec_Tobytes (R : out Buf_1152; V : Polyvec);
    procedure Polyvec_Frombytes (V : out Polyvec; A : Buf_1152);

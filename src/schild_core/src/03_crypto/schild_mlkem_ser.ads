@@ -7,6 +7,7 @@
 
 with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
 with Schild_Mlkem_Ntt;        use Schild_Mlkem_Ntt;
+with Schild_Shake;
 with Interfaces;              use Interfaces;
 
 package Schild_Mlkem_Ser
@@ -16,7 +17,7 @@ is
    subtype U16 is Unsigned_16;
 
    --  Serialized form: 256 coefficients * 12 bits = 384 bytes.
-   type Buf_384 is array (0 .. 383) of U8;
+   subtype Buf_384 is Schild_Shake.Byte_Array (0 .. 383);
 
    --  Serialize A to 384 bytes (Kyber poly_tobytes).
    procedure Poly_Tobytes (R : out Buf_384; A : Poly);

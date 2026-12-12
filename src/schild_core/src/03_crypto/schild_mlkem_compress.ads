@@ -8,6 +8,7 @@
 
 with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
 with Schild_Mlkem_Ntt;
+with Schild_Shake;
 with Interfaces;              use Interfaces;
 
 package Schild_Mlkem_Compress
@@ -20,7 +21,7 @@ is
    subtype Poly is Schild_Mlkem_Ntt.Poly;
 
    --  Compressed form: 4 bits per coefficient, 128 bytes.
-   type Buf_128 is array (0 .. 127) of U8;
+   subtype Buf_128 is Schild_Shake.Byte_Array (0 .. 127);
 
    --  Compress: map each coefficient to {0, q/16, 2q/16, ..., 15q/16}.
    procedure Compress_Poly (R : out Buf_128; A : Poly);

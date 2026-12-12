@@ -16,16 +16,23 @@ is
    K : constant := 3;  --  ML-KEM-768 (K=3)
 
    type Polyvec is array (0 .. K - 1) of Poly;
-   type Matrix  is array (0 .. K - 1, 0 .. K - 1) of Poly;
+   type Matrix  is array (0 .. K - 1) of Polyvec;
 
-   --  Deterministically generate matrix A (gen_a, transposed = 0) from Seed.
-   procedure Gen_Matrix (A : out Matrix; Seed : Seed_32);
+   --  Deterministically generate matrix A from Seed.  Transposed = False is
+   --  gen_a (xof(seed, j, i)); True is gen_at (xof(seed, i, j)).
+   procedure Gen_Matrix (A : out Matrix; Seed : Seed_32; Transposed : Boolean := False);
 
    --  R = X + Y (pointwise poly_add).
    procedure Polyvec_Add (R : out Polyvec; X, Y : Polyvec);
 
    --  Apply forward NTT to each polynomial.
    procedure Polyvec_Ntt (V : in out Polyvec);
+
+   --  Apply inverse NTT + to-Montgomery to each polynomial.
+   procedure Polyvec_Invntt_Tomont (V : in out Polyvec);
+
+   --  Barrett-reduce each polynomial.
+   procedure Polyvec_Reduce (V : in out Polyvec);
 
    --  Matrix-vector dot product in the NTT domain:
    --  R = sum(Basemul(A(I), B(I))), then Barrett-reduced.
