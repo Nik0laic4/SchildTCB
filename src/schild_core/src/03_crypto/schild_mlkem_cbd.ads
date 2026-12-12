@@ -9,6 +9,7 @@
 
 with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
 with Schild_Mlkem_Ntt;
+with Schild_Shake;
 with Interfaces;              use Interfaces;
 
 package Schild_Mlkem_Cbd
@@ -21,10 +22,10 @@ is
    subtype Poly is Schild_Mlkem_Ntt.Poly;
 
    --  eta=2 input: 2 * 256 / 4 = 128 bytes.
-   type Buf_Eta2 is array (0 .. 127) of U8;
+   subtype Buf_Eta2 is Schild_Shake.Byte_Array (0 .. 127);
 
    --  eta=3 input: 3 * 256 / 4 = 192 bytes.
-   type Buf_Eta3 is array (0 .. 191) of U8;
+   subtype Buf_Eta3 is Schild_Shake.Byte_Array (0 .. 191);
 
    --  Centered binomial, eta=2 (ML-KEM-768/1024).
    procedure Poly_Cbd_Eta2 (R : out Poly; Buf : Buf_Eta2);
