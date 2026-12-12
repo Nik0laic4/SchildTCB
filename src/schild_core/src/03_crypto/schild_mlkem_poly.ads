@@ -17,13 +17,13 @@ is
    subtype Poly is Schild_Mlkem_Ntt.Poly;
 
    --  R = A + B (no reduction, accumulation in the Montgomery domain).
-   procedure Poly_Add (R : out Poly; A, B : Poly)
+   procedure Poly_Add (R : in out Poly; A, B : Poly)
      with Pre => (for all I in 0 .. 255 =>
                     A (I) in -8192 .. 8192 and B (I) in -8192 .. 8192),
           Post => (for all I in 0 .. 255 => R (I) = A (I) + B (I));
 
    --  R = A - B (no reduction).
-   procedure Poly_Sub (R : out Poly; A, B : Poly)
+   procedure Poly_Sub (R : in out Poly; A, B : Poly)
      with Pre => (for all I in 0 .. 255 =>
                     A (I) in -8192 .. 8192 and B (I) in -8192 .. 8192),
           Post => (for all I in 0 .. 255 => R (I) = A (I) - B (I));

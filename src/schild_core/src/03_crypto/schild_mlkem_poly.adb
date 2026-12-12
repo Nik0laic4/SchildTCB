@@ -7,18 +7,16 @@ with Interfaces; use Interfaces;
 
 package body Schild_Mlkem_Poly is
 
-   procedure Poly_Add (R : out Poly; A, B : Poly) is
+   procedure Poly_Add (R : in out Poly; A, B : Poly) is
    begin
-      R := (others => 0);
       for I in 0 .. 255 loop
          R (I) := A (I) + B (I);
          pragma Loop_Invariant (for all J in 0 .. I => R (J) = A (J) + B (J));
       end loop;
    end Poly_Add;
 
-   procedure Poly_Sub (R : out Poly; A, B : Poly) is
+   procedure Poly_Sub (R : in out Poly; A, B : Poly) is
    begin
-      R := (others => 0);
       for I in 0 .. 255 loop
          R (I) := A (I) - B (I);
          pragma Loop_Invariant (for all J in 0 .. I => R (J) = A (J) - B (J));

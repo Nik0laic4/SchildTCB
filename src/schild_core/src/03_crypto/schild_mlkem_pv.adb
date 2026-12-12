@@ -88,7 +88,11 @@ package body Schild_Mlkem_Pv is
       Schild_Mlkem_Ntt.Poly_Basemul (R, A (0), B (0));
       for I in 1 .. K - 1 loop
          Schild_Mlkem_Ntt.Poly_Basemul (T, A (I), B (I));
-         Schild_Mlkem_Poly.Poly_Add (R, R, T);
+         declare
+            Acc : Poly := R;
+         begin
+            Schild_Mlkem_Poly.Poly_Add (R, Acc, T);
+         end;
       end loop;
       Schild_Mlkem_Poly.Poly_Reduce (R);
    end Polyvec_Basemul_Acc;
