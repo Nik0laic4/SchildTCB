@@ -89,6 +89,13 @@ package body Schild_Shake is
       return D;
    end SHA3_256;
 
+   function SHA3_512 (Data : Byte_Array) return Digest_64 is
+      D : Digest_64;
+   begin
+      Sponge (Data, 72, Domain_SHA3, D);   --  SHA3-512 rate = 72 bytes
+      return D;
+   end SHA3_512;
+
    procedure SHAKE128 (Data : Byte_Array; Output : out Byte_Array) is
    begin
       Sponge (Data, Rate_128, Domain_SHAKE, Output);

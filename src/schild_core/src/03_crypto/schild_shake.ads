@@ -28,6 +28,12 @@ is
    --  SHA3-256 hash (FIPS 202 §6.1), 32-byte digest.
    function SHA3_256 (Data : Byte_Array) return Digest_32;
 
+   --  SHA3-512 digest (64 bytes).
+   subtype Digest_64 is Byte_Array (0 .. 63);
+
+   --  SHA3-512 hash (FIPS 202 §6.1), 64-byte digest.
+   function SHA3_512 (Data : Byte_Array) return Digest_64;
+
    --  SHAKE128 extendable-output function (FIPS 202 §6.2).  Writes
    --  Output'Length bytes.
    procedure SHAKE128 (Data : Byte_Array; Output : out Byte_Array);
