@@ -1,4 +1,6 @@
-![Schild TCB](../assets/brand/04_wordmark_mono_512.png){width=4.2cm}
+\begin{center}
+\includegraphics[width=4.2cm]{../assets/brand/04_wordmark_mono_512.png}
+\end{center}
 
 # Schild TCB: A Reference Architecture for Formally Verified Services on seL4
 
@@ -245,8 +247,6 @@ isolation, signed boot) stated honestly rather than hidden.
 \caption{Architecture: Ring 3 (Root Task + four daemons, MLS Server, NetServer) over the syscall ABI to the Ring 0 seL4 microkernel. NetServer is isolated and contained.}
 \label{fig:arch}
 \end{figure}
-
-*(Draw.io/Excalidraw spec for the diagram: two horizontal bands — top «Ring 3 (user space)», bottom «Ring 0». Top band: one «Root Task» box with three children (a group of 4 daemons, the MLS Server, the NetServer) connected by arrows. NetServer tinted red («isolated · contained»); a dashed line labelled «syscall ABI» separates the bands; seL4 box tinted blue.)*
 
 ### Table 1 — Verification results
 
