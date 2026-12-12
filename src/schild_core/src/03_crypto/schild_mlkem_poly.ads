@@ -7,13 +7,14 @@
 -- the reduced range -1664..1664 so the sums stay in Coeff without overflow.
 
 with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
+with Schild_Mlkem_Ntt;        use Schild_Mlkem_Ntt;
 with Interfaces;              use Interfaces;
 
 package Schild_Mlkem_Poly
   with SPARK_Mode => On
 is
    subtype Coeff is Schild_Mlkem_Ntt_Reduce.Coeff;
-   type Poly is array (0 .. 255) of Coeff;
+   subtype Poly is Schild_Mlkem_Ntt.Poly;
 
    --  R = A + B (no reduction, accumulation in the Montgomery domain).
    procedure Poly_Add (R : out Poly; A, B : Poly)

@@ -1,0 +1,67 @@
+-- Copyright (C) 2026 Aleksandr Irganov
+-- SPDX-License-Identifier: GPL-2.0-only
+
+pragma Spark_Mode (Off);  --  trusted seam: rejection retry + Off NTT
+
+with Schild_Mlkem_Sym;
+with Schild_Shake;
+with Schild_Mlkem_Ntt;
+with Schild_Mlkem_Poly;
+with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
+with Interfaces;              use Interfaces;
+
+package body Schild_Mlkem_Pv is
+
+   procedure Gen_Matrix (A : out Matrix; Seed : Schild_Mlkem_Sym.Seed_32) is
+      Buf : Schild_Shake.Byte_Array (0 .. 839);
+      V0  : Unsigned_16;
+      V1  : Unsigned_16;
+   begin
+      for I in 0 .. K - 1 loop
+         for J in 0 .. K - 1 loop
+            --  gen_a (transposed = 0): xof(seed, j, i).
+            Schild_Mlkem_Sym.XOF (Seed, Unsigned_8 (J), Unsigned_8 (I), Buf);
+            declare
+               Ctr : Natural := 0;
+               Pos : Natural := 0;
+            begin
+               A (I, J) := (others => 0);
+               while Ctr < 256 and Pos + 3 <= 840 loop
+                  V0 := (Unsigned_16 (Buf (Pos))
+                          or Shift_Left (Unsigned_16 (Buf (Pos + 1)), 8))
+                          and 16#FFF#;
+                  V1 := (Shift_Right (Unsigned_16 (Buf (Pos + 1)), 4)
+                          or Shift_Left (Unsigned_16 (Buf (Pos + 2)), 4))
+                          and 16#FFF#;
+                  Pos := Pos + 3;
+                  if V0 < 3329 and Ctr < 256 then
+                     A (I, J) (Ctr) := Schild_Mlkem_Ntt_Reduce.Coeff
+                                         (Integer_32 (V0));
+                     Ctr := Ctr + 1;
+                  end if;
+                  if V1 < 3329 and Ctr < 256 then
+                     A (I, J) (Ctr) := Schild_Mlkem_Ntt_Reduce.Coeff
+                                         (Integer_32 (V1));
+                     Ctr := Ctr + 1;
+                  end if;
+               end loop;
+            end;
+         end loop;
+      end loop;
+   end Gen_Matrix;
+
+   procedure Polyvec_Add (R : out Polyvec; X, Y : Polyvec) is
+   begin
+      for I in 0 .. K - 1 loop
+         Schild_Mlkem_Poly.Poly_Add (R (I), X (I), Y (I));
+      end loop;
+   end Polyvec_Add;
+
+   procedure Polyvec_Ntt (V : in out Polyvec) is
+   begin
+      for I in 0 .. K - 1 loop
+         Schild_Mlkem_Ntt.Poly_Ntt (V (I));
+      end loop;
+   end Polyvec_Ntt;
+
+end Schild_Mlkem_Pv;
