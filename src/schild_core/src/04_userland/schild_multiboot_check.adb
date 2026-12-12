@@ -1,14 +1,14 @@
 package body Schild_Multiboot_Check with
-  SPARK_Mode => Off
+  SPARK_Mode => On
 is
 
    -------------------------
    -- Audit_Binary_Layout --
    -------------------------
    procedure Audit_Binary_Layout
-     (Magic       : in Long_Integer;
-      Flags       : in Long_Integer;
-      Checksum    : in Long_Integer;
+     (Magic       : in Unsigned_32;
+      Flags       : in Unsigned_32;
+      Checksum    : in Unsigned_32;
       File_Offset : in Natural;
       Result      : out Validation_Result_Type)
    is
@@ -23,8 +23,8 @@ is
          if Magic = 16#1BADB002# then
             Result.Magic_Ok := True;
 
-            --  The multiboot spec requires magic + flags + checksum == 0.
-            --  (Only the low word is checked in this scaffold.)
+            --  The multiboot spec requires magic + flags + checksum == 0
+            --  (mod 2^32).
             if Magic + Flags + Checksum = 0 then
                Result.Checksum_Ok := True;
             end if;

@@ -1,5 +1,5 @@
 package body Schild_Mmap_Parser with
-  SPARK_Mode => Off --  Multiboot memory-map parser.
+  SPARK_Mode => On
 is
 
    procedure Validate_Memory_Entry
