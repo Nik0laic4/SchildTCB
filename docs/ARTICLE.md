@@ -4,11 +4,12 @@
 
 **Aleksandr Irganov** · Independent researcher, Russia
 
-**v1.0 — 2026-11-23** (replaces the 2026-11-01 draft, commit `fd97c120`)
+**v1.1 — 2026-12-12** (replaces v1.0 of 2026-11-23; commit pinned in the Results block)
 
-> Updated from the first draft. The SPARK numbers are generated from
+> Updated from v1.0: metrics, patch count (SMAP now upstream), ARM64 validated,
+> and the post-quantum cryptography layer. The SPARK numbers are generated from
 > `obj/proof/metrics.json` (see the block in Results); a companion community
-> textbook (15 case studies, RU+EN) and the Zenodo archive are cited.
+> textbook (18 case studies, RU+EN) and the Zenodo archive are cited.
 >
 > Concept DOI (all versions): [10.5281/zenodo.24446686](https://doi.org/10.5281/zenodo.24446686) ·
 > This release (v1.0.0-textbook): [10.5281/zenodo.24446687](https://doi.org/10.5281/zenodo.24446687)
@@ -17,9 +18,9 @@
 
 Schild TCB is a research prototype of a Trusted Computing Base that pairs the
 seL4 microkernel [Klein2009] with an Ada/SPARK 2022 user-space environment. The
-kernel itself is formally verified upstream; this prototype applies eight small
+kernel itself is formally verified upstream; this prototype applies seven small
 local patches (see SEL4_PATCHES_ANALYSIS.md) that are NOT covered by that proof:
-seven lie in the boot / cache-maintenance code that the upstream proof
+six lie in the boot / cache-maintenance code that the upstream proof
 explicitly excludes, and one (object zeroing) modifies createObject() inside the
 refinement-proof region. The l4v proof suite has not been re-run on the patched
 tree; "formally verified seL4" therefore means "seL4 plus a small,
@@ -27,15 +28,16 @@ self-reviewed, unproven delta".
 
 The security-critical core — an MLS Bell-LaPadula policy, a capability model, a
 process table, and firewall verdicts — is proved at SPARK Level 4 with zero
-unproved verification conditions (**133 of 179 modules in proof, 0 unproved
+unproved verification conditions (**142 of 190 modules in proof, 0 unproved
 VCs**; see the metrics block in Results). Untrusted periphery (network driver
 and storage) runs isolated in Ring 3, so a process-level fault or compromise
 there cannot reach the proved core; a malicious DMA-capable device remains a
 residual risk (see Limitations).
 
 The system boots on a ThinkPad T580 (32 GB) and in QEMU, with an ARM64
-(Raspberry Pi 4B) port in progress. A companion community textbook (15 case
-studies, RU+EN) untangles the engineering changelog through the code. This
+(Raspberry Pi 4B) port validated (GENET: ARP→DHCP→TCP/HTTP→DNS in an isolated
+ELF child, SMP on 4 cores). A companion community textbook (18 case studies,
+RU+EN) untangles the engineering changelog through the code. This
 paper describes the architecture, the threat model, and the contract-driven
 verification approach, and states the honest limits of the current prototype
 (no DMA isolation, weaker x86_64 MCS verification).
@@ -57,7 +59,7 @@ kernel-enforced isolation (THREAT_MODEL §3.2). Schild TCB is an experiment in
 building exactly that: a proved core plus contained periphery.
 
 The code and proofs are open: <https://github.com/Nik0laic4/SchildTCB>.
-A companion "community textbook" — fifteen case studies that untangle the
+A companion "community textbook" — eighteen case studies that untangle the
 engineering changelog through the code, from a vacuous contract to the dead
 gate — is published alongside the repository (RU+EN) and archived on Zenodo
 (concept DOI 10.5281/zenodo.24446686; version 10.5281/zenodo.24446687).
@@ -66,9 +68,9 @@ gate — is published alongside the repository (RU+EN) and archived on Zenodo
 
 Two artifacts, separated by the syscall ABI:
 
-- **seL4 microkernel** (Ring 0) — upstream, locally patched (SMAP, object
-  zeroing, the framebuffer trio, bootinfo-8k, max-num-drhu, load-image); see
-  Limitations for the proof status.
+- **seL4 microkernel** (Ring 0) — upstream, locally patched (object zeroing,
+  the framebuffer trio, bootinfo-8k, max-num-drhu, load-image; SMAP is now
+  upstream, seL4#1863); see Limitations for the proof status.
 - **Root task** (Ring 3) — Ada/SPARK 2022. Orchestrates the daemons and the
   two-level ARINC-653 schedule [ARINC653, Rushby1999]; NetServer is a separate
   isolated ELF.
@@ -122,7 +124,12 @@ Representative proved properties: CBC chaining (`schild_aes_cbc_engine`),
 maximum-priority scheduling + ARINC-653 MTF (`schild_scheduler`, `schild_mtf`),
 Bell-LaPadula no-read-up/no-write-down (`schild_server_security_policy`,
 `schild_file_descriptors`), and memory-safe network parsers
-(`schild_arp/ipv4/icmp/udp/tcp_handler`). The CBC engine wraps a portable
+(`schild_arp/ipv4/icmp/udp/tcp_handler`). A post-quantum cryptography layer —
+the Keccak-f[1600] permutation and SHAKE/SHA3-256 sponge (FIPS 202), and the
+ML-KEM number-theoretic transform, centered-binomial noise, and coefficient
+compression (FIPS 203) — is proved at SPARK Level 4; the NTT loop bodies and the
+rejection-sampling retry are trusted seams validated by known-answer tests, the
+same split used for the AES S-box. The CBC engine wraps a portable
 software AES-128 whose S-box and 10-round transform sit outside the proof gate
 (the body is `SPARK_Mode => Off`); only the no-out-of-bounds chaining around it
 is proved, and FIPS 800-38A conformance is established by KAT, not proof.
@@ -152,7 +159,7 @@ paper cannot drift apart.
 ## Results
 
 <!-- METRICS:START (generated by scripts/generate_metrics.py — do not edit) -->
-**SPARK metrics** (commit `f16a42f`, 2026-12-12): **200 swept** · **190 in proof** (142 proved · 48 skipped · 0 no-output) · **10 scaffold excluded** · **0 unproved VCs**.
+**SPARK metrics** (commit `7fbf7f4`, 2026-12-12): **200 swept** · **190 in proof** (142 proved · 48 skipped · 0 no-output) · **10 scaffold excluded** · **0 unproved VCs**.
 **Tier A**: **126 subprograms On / 265 total** (139 Off — trusted seams: syscall shim, drivers).
 
 Accounting: `swept` = all modules; `in_proof` = `swept` − `scaffold_excluded`; `proved + skipped + no_output + not_proved` = `in_proof`. Source: `obj/proof/metrics.json`.
@@ -166,7 +173,7 @@ below (Figure 2).
 
 ## Limitations & Future Work
 
-- **Locally patched seL4** — eight local patches (SMAP, object zeroing, the framebuffer trio, bootinfo-8k, max-num-drhu, load-image) are self-reviewed, not re-proven. Only object-zeroing modifies `createObject()` inside the refinement-proof region; the other seven lie in upstream's documented unverified scope (boot code, cache maintenance). The l4v proof suite has NOT been re-run on the patched tree. See `SEL4_PATCHES_ANALYSIS.md`.
+- **Locally patched seL4** — seven local patches (object zeroing, the framebuffer trio, bootinfo-8k, max-num-drhu, load-image) are self-reviewed, not re-proven. Only object-zeroing modifies `createObject()` inside the refinement-proof region; the other six lie in upstream's documented unverified scope (boot code, cache maintenance). SMAP was merged upstream (seL4#1863) and is no longer local. The l4v proof suite has NOT been re-run on the patched tree. See `SEL4_PATCHES_ANALYSIS.md`.
 - **Ring-0 C code** — `runtime_stubs.c`, `interrupt_handlers.c`, `hw_io.c`, `boot.S` are trusted, not contained: memory-unsafe, and containment does not apply (THREAT_MODEL §12.5).
 - **No DMA isolation** — IOMMU/VT-d is upstream-experimental; the Pi 4 has no SMMU. Isolation is process-level, not bus-level (P3 remains a residual risk).
 - **IPC availability under P2** — MCS CPU budgets address CPU starvation but not IPC message flood: a high-frequency P2 sender can starve the root task's IPC budget at low CPU cost (THREAT_MODEL R15). Liveness under an IPC flood is open.
@@ -175,9 +182,10 @@ below (Figure 2).
 - **Local build/deploy (P4)** — partially covered: a boot counter bounds the damage of a malicious rollback, and SHA-256 detects corruption. Full supply-chain integrity is out of scope (no HWRoT/TPM).
 - **Identity management** — PID reuse was mitigated via monotonic generation (v0.36), but true capability-based process identity remains a long-term architectural goal.
 
-Next: the ARM64/GENET port when hardware is available, and per-property contract
-strengthening toward the full end-to-end security property. A pilot use case
-("protected network gateway with MLS") is already described in `USE_CASE.md`.
+Next: complete the post-quantum ML-KEM (polyvec, KeyGen/Encaps/Decaps, full
+NIST KAT), and per-property contract strengthening toward the full end-to-end
+security property. A pilot use case ("protected network gateway with MLS") is
+already described in `USE_CASE.md`.
 
 ## Conclusion
 
