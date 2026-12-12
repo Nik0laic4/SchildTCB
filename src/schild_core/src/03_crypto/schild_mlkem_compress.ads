@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 Aleksandr Irganov
 -- SPDX-License-Identifier: GPL-2.0-only
 --
--- Schild TCB — ML-KEM coefficient compression (FIPS 203 / Kyber, d_u = 10).
+-- Schild TCB — ML-KEM coefficient compression (FIPS 203 / Kyber, d_v = 4).
 -- Compresses 256 coefficients (mod 3329) into 128 bytes (4 bits each) and
 -- decompresses back.  Proved at SPARK Level 4 (modular 32-bit arithmetic,
 -- fixed shifts, bounded loops).  Conformance via the ML-KEM KAT.

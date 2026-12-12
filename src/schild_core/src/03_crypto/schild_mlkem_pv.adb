@@ -49,6 +49,9 @@ package body Schild_Mlkem_Pv is
                      Ctr := Ctr + 1;
                   end if;
                end loop;
+               if Ctr < 256 then
+                  raise Program_Error;  --  fail-closed: XOF window exhausted
+               end if;
             end;
          end loop;
       end loop;

@@ -17,7 +17,7 @@ package body Schild_Mlkem_Compress is
                   U  : I32 := I32 (A (8 * I + J)) mod 3329;
                   D0 : U32;
                begin
-                  --  Round U * 16 / Q (FIPS 203 §4.2.1, d_u = 10).  Ada's mod
+                  --  Round U * 16 / Q (FIPS 203 §4.2.1, d_v = 4).  Ada's mod
                   --  is non-negative, so U is already mapped to 0 .. Q-1.
                   D0 := Shift_Left (U32 (U), 4);
                   D0 := D0 + 1665;

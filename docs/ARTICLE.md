@@ -127,11 +127,13 @@ maximum-priority scheduling + ARINC-653 MTF (`schild_scheduler`, `schild_mtf`),
 Bell-LaPadula no-read-up/no-write-down (`schild_server_security_policy`,
 `schild_file_descriptors`), and memory-safe network parsers
 (`schild_arp/ipv4/icmp/udp/tcp_handler`). A post-quantum cryptography layer —
-the Keccak-f[1600] permutation and SHAKE/SHA3-256 sponge (FIPS 202), and the
-ML-KEM number-theoretic transform, centered-binomial noise, and coefficient
-compression (FIPS 203) — is proved at SPARK Level 4; the NTT loop bodies and the
-rejection-sampling retry are trusted seams validated by known-answer tests, the
-same split used for the AES S-box. The CBC engine wraps a portable
+the Keccak-f[1600] permutation and SHAKE/SHA3-256 sponge (FIPS 202), and
+ML-KEM (FIPS 203): the number-theoretic transform, centered-binomial noise,
+coefficient compression, polyvec/PKE core, and the full CCA-secure KEM
+(KeyGen/Encaps/Decaps, ML-KEM-768) — is proved at SPARK Level 4; the NTT loop
+bodies, the rejection-sampling retry, and the Fujisaki–Okamoto transform are
+trusted seams validated by the official NIST known-answer test (all 100
+ML-KEM-768 vectors match byte-for-byte), the same split used for the AES S-box. The CBC engine wraps a portable
 software AES-128 whose S-box and 10-round transform sit outside the proof gate
 (the body is `SPARK_Mode => Off`); only the no-out-of-bounds chaining around it
 is proved, and FIPS 800-38A conformance is established by KAT, not proof.
@@ -184,8 +186,7 @@ below (Figure 2).
 - **Local build/deploy (P4)** — partially covered: a boot counter bounds the damage of a malicious rollback, and SHA-256 detects corruption. Full supply-chain integrity is out of scope (no HWRoT/TPM).
 - **Identity management** — PID reuse was mitigated via monotonic generation (v0.36), but true capability-based process identity remains a long-term architectural goal.
 
-Next: complete the post-quantum ML-KEM (polyvec, KeyGen/Encaps/Decaps, full
-NIST KAT), and per-property contract strengthening toward the full end-to-end
+Next: per-property contract strengthening toward the full end-to-end
 security property. A pilot use case ("protected network gateway with MLS") is
 already described in `USE_CASE.md`.
 

@@ -92,9 +92,24 @@ Accounting: `swept` = all modules; `in_proof` = `swept` − `scaffold_excluded`;
 > **Vacuity witnesses.** The critical Posts have executable witnesses, not just
 > a discharged prover goal: the audit chain `Is_Chain_Valid` (two-level KAT in
 > `tools/sel4/tests/run_two_level_kat.sh`), the crypto KATs (AES-128 in
-> `run_aes_kat.sh`, SHA-256 compress, HMAC-SHA256). The tautology audit — no
+> `run_aes_kat.sh`, SHA-256 compress, HMAC-SHA256, ML-KEM-768 in
+> `run_mlkem_kat.sh` — plus the full 100-vector NIST KAT in
+> `tests/mlkem_kat/`). The tautology audit — no
 > `Post => A or not A` — is clean, and `Post => True` is a pre-commit gate
 > (`forbidden_check.sh`).
+
+> **ML-KEM trusted seams.** The post-quantum KEM splits the way AES does: the
+> provable arithmetic (`schild_mlkem_*_reduce`, `poly`, `ser`, `msg`,
+> `compress`, `pvc`, `rej`, `sym`, `noise`, `cbd`) is `SPARK_Mode => On`;
+> the proof-hostile bodies — the NTT loop (`schild_mlkem_ntt`), the XOF
+> rejection retry (`schild_mlkem_uni`, `schild_mlkem_pv`), the PKE
+> (`schild_mlkem_indcpa`) and the Fujisaki–Okamoto KEM (`schild_mlkem_kem`) —
+> are `SPARK_Mode => Off`. Their bodies carry no SPARK contracts, so the
+> numeric preconditions of the On subprograms they call (e.g. `Poly_Add`
+> inputs in −8192..8192) are *not* discharged by gnatprove at the call sites;
+> they are enforced only by the Ada runtime range checks (enabled in the
+> production build) and by the byte-for-byte NIST KAT, which is the effective
+> conformance witness for the whole seam.
 
 > **Note (approximate count).** The `130 proved / 56 skipped` split (2026-11-01)
 > is approximate: gnatprove's parallel prover (`-j8`) flips a few modules (e.g.

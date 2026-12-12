@@ -39,6 +39,10 @@ package body Schild_Mlkem_Uni is
             Ctr := Ctr + 1;
          end if;
       end loop;
+
+      if Ctr < 256 then
+         raise Program_Error;  --  fail-closed: XOF window exhausted
+      end if;
    end Poly_Uniform;
 
 end Schild_Mlkem_Uni;

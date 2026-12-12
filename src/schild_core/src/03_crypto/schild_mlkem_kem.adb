@@ -22,16 +22,16 @@ package body Schild_Mlkem_Kem is
       Sk (2368 .. 2399) := Coins (32 .. 63);  --  z
    end Kem_Keypair;
 
-   procedure Kem_Encaps (Ct : out Buf_1088; Ss : out Seed_32; Pk : Buf_1184; Coins : Seed_32) is
+   procedure Kem_Encaps (Ct : out Buf_1088; Ss : out Seed_32; Pk : Buf_1184; M : Seed_32) is
       Buf : Schild_Shake.Byte_Array (0 .. 63);
       Kr  : Schild_Shake.Digest_64;
-      M   : Schild_Mlkem_Msg.Msg_32;
+      Msg : Schild_Mlkem_Msg.Msg_32;
    begin
-      Buf (0 .. 31) := Coins;              --  m
+      Buf (0 .. 31) := M;                 --  m (the random message, FIPS 203 Alg. 17)
       Buf (32 .. 63) := SHA3_256 (Pk);     --  H(ek)
       Kr := SHA3_512 (Buf);                --  G(m || H(ek))
-      M := Buf (0 .. 31);
-      Indcpa_Enc (Ct, M, Pk, Kr (32 .. 63));  --  c = Enc(ek, m, r)
+      Msg := Buf (0 .. 31);
+      Indcpa_Enc (Ct, Msg, Pk, Kr (32 .. 63));  --  c = Enc(ek, m, r)
       Ss := Kr (0 .. 31);                  --  K
    end Kem_Encaps;
 

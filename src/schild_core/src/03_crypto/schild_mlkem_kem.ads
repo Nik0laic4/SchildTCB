@@ -20,7 +20,7 @@ is
    subtype Buf_64   is Byte_Array (0 .. 63);
 
    procedure Kem_Keypair (Pk : out Buf_1184; Sk : out Buf_2400; Coins : Buf_64);
-   procedure Kem_Encaps (Ct : out Buf_1088; Ss : out Seed_32; Pk : Buf_1184; Coins : Seed_32);
+   procedure Kem_Encaps (Ct : out Buf_1088; Ss : out Seed_32; Pk : Buf_1184; M : Seed_32);
    procedure Kem_Decaps (Ss : out Seed_32; Ct : Buf_1088; Sk : Buf_2400);
 
 end Schild_Mlkem_Kem;
