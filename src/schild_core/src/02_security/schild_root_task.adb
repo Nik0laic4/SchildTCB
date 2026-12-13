@@ -15,7 +15,7 @@ is
       return Cap /= Null_Cap;
    end Is_Valid_Cap;
 
-   procedure Allocate_Frame (Context : in out Root_Task_Context; Size : Interfaces.Unsigned_64) is
+   procedure Allocate_Frame (Context : Root_Task_Context; Size : Interfaces.Unsigned_64) is
       Frame_Cap : Cap_Id := Null_Cap;
    begin
       Schild_Log.Put_Line ("RootTask: allocating frame...");
@@ -26,7 +26,7 @@ is
          Out_Frame_Cap => Frame_Cap);
    end Allocate_Frame;
 
-   procedure Delegate_Cap (Context : in out Root_Task_Context; Cap : Cap_Id) is
+   procedure Delegate_Cap (Context : Root_Task_Context; Cap : Cap_Id) is
       Dest_Cap : Cap_Id := Null_Cap;  --  Minted copy returned by the CNode.
    begin
       Schild_Log.Put_Line ("RootTask: delegating capability...");

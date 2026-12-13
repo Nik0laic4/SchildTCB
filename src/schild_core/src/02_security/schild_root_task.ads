@@ -25,11 +25,16 @@ is
    end record;
 
    --  Validate capabilities and start the root task.
-   procedure Run_Root_Task (Context : in out Root_Task_Context);
+   procedure Run_Root_Task (Context : in out Root_Task_Context)
+     with Pre => Context.Task_Cap /= Null_Cap
+                 and Context.CNode_Cap /= Null_Cap
+                 and Context.Untyped_Memory /= Null_Cap;
 
    --  True when the capability is not the null capability.
    function  Is_Valid_Cap (Cap : Cap_Id) return Boolean;
-   procedure Allocate_Frame (Context : in out Root_Task_Context; Size : Unsigned_64)
-   with Pre => Size <= Unsigned_64 (Unsigned_32'Last);
-   procedure Delegate_Cap   (Context : in out Root_Task_Context; Cap : Cap_Id);
+   procedure Allocate_Frame (Context : in Root_Task_Context; Size : Unsigned_64)
+   with Pre => Size <= Unsigned_64 (Unsigned_32'Last)
+               and Context.Untyped_Memory /= Null_Cap;
+   procedure Delegate_Cap   (Context : in Root_Task_Context; Cap : Cap_Id)
+   with Pre => Context.CNode_Cap /= Null_Cap and Cap /= Null_Cap;
 end Schild_Root_Task;
