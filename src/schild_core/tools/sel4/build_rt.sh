@@ -110,7 +110,7 @@ if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -
     exit 1
 fi
 
-for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boot_manager schild_hm_model schild_launch_model schild_watchdog schild_root_task schild_sel4_syscall schild_sel4_bootinfo schild_net_server schild_elf_loader schild_bootstrap; do
+for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boot_manager schild_hm_model schild_launch_model schild_watchdog schild_badge_epoch schild_token_bucket schild_passive_dispatcher schild_root_task schild_sel4_syscall schild_sel4_bootinfo schild_net_server schild_elf_loader schild_bootstrap; do
     SF="src/${src}.adb"
     [ -f "$OVERLAY/${src}.adb" ] && SF="$OVERLAY/${src}.adb"
     if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
@@ -266,6 +266,9 @@ done
     "$OBJ/schild_launch_model.o" \
     "$OBJ/schild_watchdog.o" \
     "$OBJ/schild_health_monitor.o" \
+    "$OBJ/schild_badge_epoch.o" \
+    "$OBJ/schild_token_bucket.o" \
+    "$OBJ/schild_passive_dispatcher.o" \
     "$OBJ/schild_root_task.o" \
     "$OBJ/schild_sel4_syscall.o" \
     "$OBJ/schild_sel4_bootinfo.o" \

@@ -35,3 +35,20 @@ done
 [ -n "$EXTRA" ] && echo "WARN: link-only (spec-only Ada OK):$EXTRA"
 
 echo "PASS: compile/link lists consistent"
+
+# H68b: the passive-server units are copied into tools/sel4/src/ for the
+# runtime build (the runtime overlay cannot see src/02_security/ without the
+# schild_root_task.ads name clash).  Keep the copies byte-identical to the
+# canonical (SPARK-proved) sources so a re-proof is never stale in the image.
+CANON="$(cd "$(dirname "$0")/.." && pwd)/src/02_security"
+RUNTIME="$(cd "$(dirname "$0")/.." && pwd)/tools/sel4/src"
+for u in schild_passive_dispatcher schild_token_bucket schild_badge_epoch; do
+  for ext in ads adb; do
+    if ! diff -q "$CANON/$u.$ext" "$RUNTIME/$u.$ext" >/dev/null 2>&1; then
+      echo "FAIL: $u.$ext drifted between src/02_security/ and tools/sel4/src/"
+      echo "Fix: copy the canonical $u.$ext over tools/sel4/src/$u.$ext"
+      exit 1
+    fi
+  done
+done
+echo "PASS: runtime copies in sync"

@@ -11,6 +11,8 @@ with Schild_MLS_Policy;     use Schild_MLS_Policy;
 with Schild_Audit_Logger;  use Schild_Audit_Logger;
 with Schild_Watchdog;
 with Schild_Health_Monitor; use Schild_Health_Monitor;
+with Schild_Passive_Dispatcher; use Schild_Passive_Dispatcher;
+with Schild_Badge_Epoch; use Schild_Badge_Epoch;
 
 procedure Schild_Root_Task with SPARK_Mode => On is
    -- Read the seL4 BootInfo frame as a VALUE (via a C memcpy shim) instead of
@@ -56,6 +58,107 @@ procedure Schild_Root_Task with SPARK_Mode => On is
    function Schild_Selftest_Enabled return Word
      with Import, Convention => C, External_Name => "schild_selftest_enabled",
           Global => null;
+
+   --  Stage 8.5: passive-server (MCS).  The root task gives up its own SC and
+   --  serves client Calls on Service_EP via ReplyRecv, with the e1000e IRQ
+   --  (0xE1) delivered through a bound notification.  The proven decision
+   --  (token bucket first, then MLS) lives in Schild_Passive_Dispatcher; this
+   --  is only the thin seL4 loop + object init.
+   procedure Passive_Server is
+      Service_EP_Slot : Schild_Sel4_Syscall.Cap_Ref := BI.Empty_Start;
+      Reply_Obj_Slot  : Schild_Sel4_Syscall.Cap_Ref := BI.Empty_Start + 1;
+      IRQ_SC_Slot     : Schild_Sel4_Syscall.Cap_Ref := BI.Empty_Start + 2;
+      Untyped_Slot    : Schild_Sel4_Syscall.Cap_Ref := 0;
+      Badge           : Word := 0;
+      Info            : Word := 0;
+      Client_Bit      : constant Word := 16#8000_0000_0000_0000#;  -- bit 63 (client)
+      Action          : Dispatch_Action;
+      Buckets         : Bucket_Table := (others => (Tokens => 16, Capacity => 16));
+      R               : Word := 0;
+   begin
+      --  Fail-closed helper: any init error halts BEFORE we unbind the SC.
+      --  (The Cap_Space ghost model is proof-only and erased at runtime; the
+      --  runtime init therefore uses the raw shim Retype_Object directly.)
+      for I in reverse 1 .. N_UNTYPED loop
+         if BI.Untyped_List (I).Size_Bits >= 8
+           and then BI.Untyped_List (I).Is_Device = 0
+           and then BI.Untyped_List (I).PAddr >= 16#800000#
+         then
+            Untyped_Slot := BI.Untyped_Start + Word (I - 1);
+            exit;
+         end if;
+      end loop;
+      if Untyped_Slot = 0 then
+         Put_Str ("[PASSIVE] init fail: no untyped" & ASCII.CR & ASCII.LF);
+         loop null; end loop;
+      end if;
+
+      R := Schild_Sel4_Syscall.Retype_Object
+        (Untyped_Slot, Schild_Sel4_Syscall.Object_Endpoint, 4,
+         2, 0, Service_EP_Slot, 1);   -- seL4_CapInitThreadCNode = 2
+      if R /= 0 then Put_Str ("[PASSIVE] init fail: Service_EP" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+      R := Schild_Sel4_Syscall.Retype_Object
+        (Untyped_Slot, Schild_Sel4_Syscall.Object_Reply, 5,
+         2, 0, Reply_Obj_Slot, 1);
+      if R /= 0 then Put_Str ("[PASSIVE] init fail: Reply" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+      R := Schild_Sel4_Syscall.Retype_Object
+        (Untyped_Slot, Schild_Sel4_Syscall.Object_SchedContext, 8,
+         2, 0, IRQ_SC_Slot, 1);
+      if R /= 0 then Put_Str ("[PASSIVE] init fail: IRQ_SC" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+
+      if BI.SchedControl_Start = 0 then
+         Put_Str ("[PASSIVE] init fail: no SchedControl" & ASCII.CR & ASCII.LF);
+         loop null; end loop;
+      end if;
+      R := Schild_Sel4_Syscall.SchedControl_ConfigureFlags
+        (BI.SchedControl_Start, IRQ_SC_Slot, 500, 10_000, 0, 0, 0);
+      if R /= 0 then Put_Str ("[PASSIVE] init fail: cfgflags" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+      R := Schild_Sel4_Syscall.SchedContext_Bind (IRQ_SC_Slot, IRQ_Ntfn_Slot);
+      if R /= 0 then Put_Str ("[PASSIVE] init fail: SC bind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+      R := Schild_Sel4_Syscall.TCB_Bind_Notification (1, IRQ_Ntfn_Slot);
+      if R /= 0 then Put_Str ("[PASSIVE] init fail: TCB bind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+
+      --  Last active step: unbind the initial SC -> the thread is passive.
+      R := Schild_Sel4_Syscall.SchedContext_Unbind (14);
+      if R /= 0 then Put_Str ("[PASSIVE] init fail: SC unbind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+
+      Put_Str ("[PASSIVE] entering passive server loop" & ASCII.CR & ASCII.LF);
+
+      --  Single blocking point at the TOP of each iteration (no double Recv).
+      Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
+      loop
+         if (Badge and Client_Bit) = 0 then
+            --  IRQ-word (0xE1): handle e100e0 + maintenance, then Recv only.
+            if IRQ_Ntfn_Slot > 0 then
+               Put_Str ("[IRQ] e1000e interrupt" & ASCII.CR & ASCII.LF);
+               if Health_Ok (1) then
+                  declare
+                     RR : Word := Schild_Sel4_Syscall.Call_IPC
+                       (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 1, 0);
+                  begin null; end;
+               end if;
+               declare
+                  RR : Word := Schild_Sel4_Syscall.IRQ_Handler_Ack (IRQ_Handler_Slot);
+               begin null; end;
+            end if;
+            Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
+         else
+            --  Client Call (Epoch_Badge or bit 63): proven dispatch decision.
+            Schild_Passive_Dispatcher.Dispatch
+              (Buckets, Schild_Passive_Dispatcher.Badge_Index (Epoch_Badge (Badge)),
+               True, Action);
+            if Action = Drop then
+               --  Bucket empty: Recv overwrites the reply, the flooder stays
+               --  blocked in BlockedOnReply (never spends our budget).
+               Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
+            else
+               --  Legitimate client: reply + next receive in one syscall.
+               Badge := Schild_Sel4_Syscall.ReplyRecv
+                 (Service_EP_Slot, Info, Reply_Obj_Slot);
+            end if;
+         end if;
+      end loop;
+   end Passive_Server;
 begin
    Get_BootInfo_Copy (BI, Unsigned_64 (BootInfo'Size / System.Storage_Unit));
    Put_Str (ASCII.CR & ASCII.LF);
@@ -772,118 +875,5 @@ begin
 
    Put_Str ("==== Root Task ready ====" & ASCII.CR & ASCII.LF);
 
-   -- Idle loop: service the e1000e IRQ notification (badge 0xE1) and yield.
-   -- (Crash containment is handled above via the blocking Recv on the fault
-   -- endpoint — the NetServer only runs while the root task blocks, so a
-   -- non-blocking NBRecv poll here would starve it.)
-   loop
-      -- Stage 8.3: interrupt-driven e1000e RX. When the IRQ notification fires
-      -- (badge 0xE1), forward a poll_rx Call to the NetServer (which reads ICR
-      -- and dispatches), then ack the IRQ to re-enable it.
-      if IRQ_Ntfn_Slot > 0 then
-         declare
-            Badge : Word := Schild_Sel4_Syscall.NBWait (IRQ_Ntfn_Slot);
-         begin
-            if Badge > 0 then
-               Put_Str (ASCII.CR & ASCII.LF & "[IRQ] e1000e interrupt (badge=0x");
-               Put_Hex (Badge);
-               Put_Str (")" & ASCII.CR & ASCII.LF);
-               if Health_Ok (1) then
-                  -- C9: gate the blocking poll Call on NetServer alive, else a
-                  -- hung NetServer blocks the root task (and the heartbeat).
-                  declare
-                     R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 1, 0);
-                  begin
-                     -- op=1 = poll_rx; reply MR0 = status (1=packet, 0=idle).
-                     null;
-                  end;
-               end if;
-               declare
-                  R : Word := Schild_Sel4_Syscall.IRQ_Handler_Ack (IRQ_Handler_Slot);
-               begin
-                  null;
-               end;
-            end if;
-         end;
-      end if;
-
-      -- C9 heartbeat: poll each domain's ping notification (badge=1 => alive).
-      declare
-         N : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.Net_Ping_Ntfn_Slot);
-         M : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.MLS_Ping_Ntfn_Slot);
-         C : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.Config_Ping_Ntfn_Slot);
-         F : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.FS_Ping_Ntfn_Slot);
-      begin
-         if N > 0 then Record_Heartbeat (Last_Seen, 1, RDTSC); end if;
-         if M > 0 then Record_Heartbeat (Last_Seen, 2, RDTSC); end if;
-         if C > 0 then Record_Heartbeat (Last_Seen, 3, RDTSC); end if;
-         if F > 0 then Record_Heartbeat (Last_Seen, 4, RDTSC); end if;
-      end;
-
-      -- H90-A: poll the shared timeout-fault endpoint.  A daemon's sporadic
-      -- scheduling-context budget overrun delivers a seL4_Fault_Timeout here
-      -- (MR[0] = SC badge).  On a timeout, mark the domain unhealthy and
-      -- restart it (liveness-recover, closes the C9 detect-only gap).
-      declare
-         B : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.Timeout_EP_Slot);
-      begin
-         if B > 0 then
-            declare
-               Badge : Word := Schild_Sel4_Syscall.Read_Recv_MR0;
-            begin
-               Put_Str ("[H90-A] timeout fault, SC badge=");
-               Put_Dec (Badge);
-               Put_Str (ASCII.CR & ASCII.LF);
-               if Badge >= 1 and then Badge <= 4 then
-                  Mark_Unhealthy (Health_Ok, Natural (Badge));
-                  Schild_Sel4_Syscall.Health_Monitor
-                    (Schild_Sel4_Syscall.HM_Domain'Val (Natural (Badge) - 1));
-               end if;
-            end;
-         end if;
-      end;
-
-      -- C9 health check (throttled): a domain stale > 500 ms is unhealthy
-      -- (liveness-detect, not recover). Grace period skips the slow init.
-      declare
-         Threshold      : constant Word := 500_000 * Schild_Sel4_Syscall.Get_Cycles_Per_Us;   -- 500 ms
-         Check_Interval : constant Word := 100_000 * Schild_Sel4_Syscall.Get_Cycles_Per_Us;   -- 100 ms
-         Now            : Word := RDTSC;
-      begin
-         if Last_Check = 0 or else Now - Last_Check > Check_Interval then
-            Last_Check := Now;
-            Update_Health (Now, Threshold, Grace_Until, Last_Seen, Health_Ok);
-         end if;
-      end;
-
-      -- C9 MLS functional probe (gated + throttled): Call_IPC(MLS_EP, op=2,
-      -- target=4) must reply 1 (equal-clearance 4=4). Blocking, so it runs only
-      -- when the MLS heartbeat is alive and at most every 5 s (residual: full
-      -- mitigation needs H90 timeout-on-Call).
-      if Health_Ok (2) and then RDTSC > Grace_Until (2) then
-         declare
-            Probe_Interval : constant Word :=
-              5_000_000 * Schild_Sel4_Syscall.Get_Cycles_Per_Us;  -- 5 s
-            Now : Word := RDTSC;
-         begin
-            if Last_Mls_Probe = 0 or else Now - Last_Mls_Probe > Probe_Interval then
-               Last_Mls_Probe := Now;
-               declare
-                  R : Word := Schild_Sel4_Syscall.Call_IPC
-                    (Schild_Sel4_Syscall.Root_MLS_EP_Badged_Slot, 2, 4);
-               begin
-                  if Schild_Sel4_Syscall.Read_IPC_MR0 /= 1 then
-                     Mark_Unhealthy (Health_Ok, 2);
-                  end if;
-               end;
-            end if;
-         end;
-      end if;
-
-      -- Cooperatively yield the CPU so the other domains (NetServer, MLS
-      -- server, Config Daemon) get scheduled on the single core. The previous
-      -- spin (`pause`) starved them, so an injected NetServer fault never got
-      -- a chance to run — and therefore could never be contained.
-      Schild_Sel4_Syscall.Yield;
-   end loop;
+   Passive_Server;
 end Schild_Root_Task;
