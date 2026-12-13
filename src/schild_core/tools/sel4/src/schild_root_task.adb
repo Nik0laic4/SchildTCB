@@ -128,7 +128,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
       loop
          if (Badge and Client_Bit) = 0 then
-            --  IRQ-word (0xE1): handle e100e0 + maintenance, then Recv only.
+            --  IRQ-word (0xE1): e1000e IRQ + periodic maintenance, then Recv.
             if IRQ_Ntfn_Slot > 0 then
                Put_Str ("[IRQ] e1000e interrupt" & ASCII.CR & ASCII.LF);
                if Health_Ok (1) then
@@ -141,6 +141,49 @@ procedure Schild_Root_Task with SPARK_Mode => On is
                   RR : Word := Schild_Sel4_Syscall.IRQ_Handler_Ack (IRQ_Handler_Slot);
                begin null; end;
             end if;
+
+            --  Maintenance (heartbeat/timeout-fault/health) — runs on every
+            --  wake.  A hardware timer IRQ (periodic tick) will drive it every
+            --  ~10 ms once wired; until then it runs on e1000e IRQs.
+            declare
+               N : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.Net_Ping_Ntfn_Slot);
+               M : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.MLS_Ping_Ntfn_Slot);
+               C : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.Config_Ping_Ntfn_Slot);
+               F : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.FS_Ping_Ntfn_Slot);
+            begin
+               if N > 0 then Record_Heartbeat (Last_Seen, 1, RDTSC); end if;
+               if M > 0 then Record_Heartbeat (Last_Seen, 2, RDTSC); end if;
+               if C > 0 then Record_Heartbeat (Last_Seen, 3, RDTSC); end if;
+               if F > 0 then Record_Heartbeat (Last_Seen, 4, RDTSC); end if;
+            end;
+            declare
+               B : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.Timeout_EP_Slot);
+            begin
+               if B > 0 then
+                  declare
+                     BadgeT : Word := Schild_Sel4_Syscall.Read_Recv_MR0;
+                  begin
+                     Put_Str ("[H90-A] timeout fault, SC badge=");
+                     Put_Dec (BadgeT); Put_Str (ASCII.CR & ASCII.LF);
+                     if BadgeT >= 1 and then BadgeT <= 4 then
+                        Mark_Unhealthy (Health_Ok, Natural (BadgeT));
+                        Schild_Sel4_Syscall.Health_Monitor
+                          (Schild_Sel4_Syscall.HM_Domain'Val (Natural (BadgeT) - 1));
+                     end if;
+                  end;
+               end if;
+            end;
+            declare
+               Threshold      : constant Word := 500_000 * Schild_Sel4_Syscall.Get_Cycles_Per_Us;
+               Check_Interval : constant Word := 100_000 * Schild_Sel4_Syscall.Get_Cycles_Per_Us;
+               Now            : Word := RDTSC;
+            begin
+               if Last_Check = 0 or else Now - Last_Check > Check_Interval then
+                  Last_Check := Now;
+                  Update_Health (Now, Threshold, Grace_Until, Last_Seen, Health_Ok);
+               end if;
+            end;
+
             Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
          else
             --  Client Call (Epoch_Badge or bit 63): proven dispatch decision.
