@@ -45,7 +45,14 @@ forbid_vacuous_post() {
 }
 
 # 3. SPARK_Mode => Off in a Tier-A file (staged mode: only newly added lines).
-ALLOWLIST_RE='schild_sel4_syscall\.(ads|adb)|schild_root_task\.adb|schild_boot_manager\.(ads|adb)|schild_audit_logger\.(ads|adb)|schild_mls_policy\.(ads|adb)|schild_cap_space\.(ads|adb)|schild_process_manager\.(ads|adb)|schild_fs_server\.(ads|adb)'
+# Tier-A units are read from src/tier_manifest.toml (single source of truth).
+ALLOWLIST_RE=$(python3 - "$(cd "$(dirname "$0")/.." && pwd)/src/tier_manifest.toml" <<'PYEOF'
+import sys, tomllib, re
+m = tomllib.load(open(sys.argv[1], 'rb'))
+units = m['tier_a']['units'] + m['tier_a'].get('seams', {}).get('units', [])
+print('|'.join(re.escape(u) + r'\.(ads|adb)' for u in units))
+PYEOF
+)
 
 # ---------------------------------------------------------------------------
 # Mode dispatch.

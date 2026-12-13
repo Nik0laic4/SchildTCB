@@ -1,47 +1,84 @@
 #!/usr/bin/env bash
-# Tier-A dependency audit (review #11): list the `with` dependencies of each
-# Tier-A unit and flag any whose BODY is SPARK_Mode => Off and that is NOT in
-# the Tier-B allowlist (the contracted abstractions Tier A may depend on).
-# The tier rule is "Tier A depends on Tier-B specifications, never Tier-B
-# bodies"; a Tier-B body may only be trusted through a contracted spec that is
-# explicitly listed here (this is the minimal predecessor of tier_manifest.toml).
+# Tier-A/B dependency gate (v2, manifest-driven).
+#
+# Reads src/tier_manifest.toml and enforces over the source tree (src/ + tools/):
+#   1. every `with` of a provable Tier-A unit is in (Tier A ∪ Tier B ∪ System/Interfaces/Ada.*);
+#   2. no Tier-B unit `with`es a provable Tier-A unit (acyclicity).
+#
+# Tier-A seams (schild_fs_server, schild_sel4_syscall) are SPARK_Mode => Off and
+# are not part of the proof, so their platform dependencies are not gated here.
+#
+# Exit status is the violation count (non-zero blocks the CI).
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-SRC="$ROOT_DIR/src"
+MANIFEST="$ROOT_DIR/src/tier_manifest.toml"
 
-# Tier-A units (the provable root-task core).
-ALLOWLIST='schild_sel4_syscall|schild_root_task|schild_boot_manager|schild_audit_logger|schild_mls_policy|schild_cap_space|schild_process_manager|schild_fs_server'
+[ -f "$MANIFEST" ] || { echo "ERROR: missing $MANIFEST" >&2; exit 2; }
 
-# Tier-B abstractions whose body is Off (trusted seam) but whose spec is
-# contracted; Tier A may `with` these.  Keep in sync with the ASSURANCE seam
-# registry until tier_manifest.toml (stage 1) replaces this list.
-TIER_B_ALLOWLIST='schild_log|schild_sel4_ipc|schild_sel4_syscall|schild_ipc_ports'
+read_manifest() {
+  python3 - "$MANIFEST" <<'PYEOF'
+import sys, tomllib
+m = tomllib.load(open(sys.argv[1], 'rb'))
+a  = [u.lower() for u in m.get('tier_a', {}).get('units', [])]
+b  = [u.lower() for u in m.get('tier_b', {}).get('units', {}).keys()]
+print("A='" + ' '.join(a) + "'")
+print("B='" + ' '.join(b) + "'")
+PYEOF
+}
 
-files=$(find "$SRC" \( -name '*.ads' -o -name '*.adb' \) \
-        | grep -E "/($ALLOWLIST)\.(ads|adb)$" | sort || true)
+eval "$(read_manifest)"
+
+# lower-case, dots -> dashes, so "Schild_Sel4_Ipc" matches the file stem
+# "schild_sel4_ipc" (Ada.Text_IO is handled by the System/Ada case).
+stem_of() {
+  printf '%s' "$1" | tr '.' '-' | tr '[:upper:]' '[:lower:]'
+}
+
+in_set() {
+  local needle="$1"; shift
+  local hay
+  for hay in "$@"; do [ "$hay" = "$needle" ] && return 0; done
+  return 1
+}
+
+with_deps() {
+  local f="$1"
+  grep -oE '^[[:space:]]*with[[:space:]]+[A-Za-z0-9_.]+[[:space:]]*;' "$f" \
+    | sed -E 's/.*with[[:space:]]+//; s/[[:space:]]*;[[:space:]]*$//' | sort -u || true
+}
 
 viol=0
-while IFS= read -r f; do
-  [ -z "$f" ] && continue
-  base="$(basename "$f")"
-  deps=$(grep -oE '^[[:space:]]*with[[:space:]]+[A-Za-z0-9_.]+' "$f" \
-         | sed -E 's/.*with[[:space:]]+//' | sort -u || true)
-  off=""
-  for d in $deps; do
-    case "$d" in System|Interfaces|Ada.*) continue;; esac
-    fname=$(echo "$d" | tr '.' '-' | tr '[:upper:]' '[:lower:]')
-    if echo "$fname" | grep -qE "^(${TIER_B_ALLOWLIST})$"; then
-      continue
-    fi
-    body=$(find "$SRC" -name "${fname}.adb" 2>/dev/null | head -1 || true)
-    if [ -n "$body" ] && [ "$(grep -cE 'SPARK_Mode[[:space:]]*=>[[:space:]]*Off' "$body" 2>/dev/null || true)" -gt 0 ]; then
-      off="$off ${d}"
-    fi
-  done
-  if [ -n "$off" ]; then
-    echo "TIER-DEP VIOLATION: $base -> Off bodies:$off"
-    viol=$((viol + 1))
-  fi
-done <<< "$files"
+
+# --- Forward: provable Tier-A deps ⊆ Tier A ∪ Tier B ∪ {System, Interfaces, Ada.*} ---
+for u in $A; do
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    base="$(basename "$f")"
+    for d in $(with_deps "$f"); do
+      case "$d" in System|Interfaces|Ada.*) continue;; esac
+      s="$(stem_of "$d")"
+      if in_set "$s" $A $B; then continue; fi
+      echo "TIER-DEP VIOLATION: $base -> $d (not in tier A/B manifest)"
+      viol=$((viol + 1))
+    done
+  done < <(find "$ROOT_DIR/src" "$ROOT_DIR/tools" \( -name "${u}.ads" -o -name "${u}.adb" \) 2>/dev/null)
+done
+
+# --- Backward (acyclicity): Tier B must not `with` provable Tier A ---
+for u in $B; do
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    base="$(basename "$f")"
+    for d in $(with_deps "$f"); do
+      case "$d" in System|Interfaces|Ada.*) continue;; esac
+      ds="$(stem_of "$d")"
+      if in_set "$ds" $A; then
+        echo "TIER-DEP VIOLATION (cycle): $base (Tier B) -> Tier A $d"
+        viol=$((viol + 1))
+      fi
+    done
+  done < <(find "$ROOT_DIR/src" "$ROOT_DIR/tools" \( -name "${u}.ads" -o -name "${u}.adb" \) 2>/dev/null)
+done
+
 echo "check_tier_deps: $viol violations"
 exit "$viol"

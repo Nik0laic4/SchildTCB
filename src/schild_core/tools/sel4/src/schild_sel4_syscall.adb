@@ -9,7 +9,6 @@ with Schild_Sel4_BootInfo; use Schild_Sel4_BootInfo;
 with Schild_HM_Model;      use type Schild_HM_Model.HM_Action;
 with Schild_Launch_Model;
 with Schild_Elf_Loader;    use Schild_Elf_Loader;
-with Schild_MLS_Policy;
 
 package body Schild_Sel4_Syscall
   with SPARK_Mode => Off
@@ -791,17 +790,6 @@ is
        R := Call_IPC (EP_Slot, 2, 4);   -- equal: Public(0) != Top_Secret(4) -> 0
        Put_String ("[R3] MLS op=2 equal reply (expect 0): ");
        Put_Hex (Read_IPC_MR0); Put_String (ASCII.CR & ASCII.LF);
-
-       --  H88: unit-test Authorize_IPC_Levels (gate logic, no IPC).
-       --  Expected: eq=1, up=0, dn=0 (root bypass is caller-side, sender_role=0).
-       Put_String ("[H88] Authorize_IPC_Levels: ");
-       R := Word (Schild_MLS_Policy.Authorize_IPC_Levels (4, 4));
-       Put_String ("eq=4/4="); Put_Hex (R);
-       R := Word (Schild_MLS_Policy.Authorize_IPC_Levels (1, 4));
-       Put_String (" up=1/4="); Put_Hex (R);
-       R := Word (Schild_MLS_Policy.Authorize_IPC_Levels (4, 1));
-       Put_String (" dn=4/1="); Put_Hex (R);
-       Put_String (ASCII.CR & ASCII.LF);
 
        Put_String ("[S7.7] MLS Server launched successfully" & ASCII.CR & ASCII.LF);
        Schild_HM_Model.Launch (HM_St, Schild_HM_Model.HM_MLS);

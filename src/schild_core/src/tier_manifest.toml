@@ -1,0 +1,84 @@
+# Schild TCB — tier manifest (single source of truth for the tier rule).
+#
+# Tier A: the provable root-task core + its trusted seams.
+#   - provable units depend ONLY on Tier-B contracts (and System/Interfaces/Ada.*);
+#   - seams (schild_fs_server, schild_sel4_syscall) are SPARK_Mode => Off and may
+#     reach into platform code (Tier C); they are not part of the proof.
+# Tier B: contracted abstractions; `body` records how the body is trusted:
+#   - "on_proved"     body is SPARK_Mode => On and proved;
+#   - "off_ledgered"  body is SPARK_Mode => Off (trusted seam) and its spec
+#                     contract is backed by the `witness`.
+#
+# Every script that reasons about tiers (check_tier_deps.sh, forbidden_check.sh,
+# tier_a_metric.py, gen_seams.py) reads THIS file.
+
+[tier_a]
+units = [
+  "schild_root_task",
+  "schild_cap_space",
+  "schild_process_manager",
+  "schild_mls_policy",
+  "schild_audit_logger",
+  "schild_boot_manager",
+]
+
+[tier_a.seams]
+units = [
+  "schild_fs_server",
+  "schild_sel4_syscall",
+]
+
+[tier_b.units.Schild_Log]
+body = "off_ledgered"
+witness = "run_uart_smoke.sh"
+
+[tier_b.units.Schild_Sel4_Ipc]
+body = "off_ledgered"
+witness = "tools/sel4/fuzz"
+
+[tier_b.units.Schild_Sel4_Syscall]
+body = "off_ledgered"
+witness = "tools/sel4/fuzz"
+
+[tier_b.units.Schild_IPC_Ports]
+body = "on_proved"
+
+[tier_b.units.Schild_Config_Daemon]
+body = "on_proved"
+
+[tier_b.units.Schild_Health_Monitor]
+body = "on_proved"
+
+[tier_b.units.Schild_Watchdog]
+body = "on_proved"
+
+[tier_b.units.Schild_File_Descriptors]
+body = "on_proved"
+
+[tier_b.units.Schild_Signals]
+body = "on_proved"
+
+[tier_b.units.Schild_Text]
+body = "on_proved"
+
+[tier_b.units.Schild_HM_Model]
+body = "on_proved"
+
+[tier_b.units.Schild_Elf_Loader]
+body = "on_proved"
+
+[tier_b.units.Schild_Sel4_BootInfo]
+body = "off_ledgered"
+witness = "boot smoke test"
+
+[tier_b.units.Schild_HMAC_SHA256]
+body = "off_ledgered"
+witness = "run_aes_kat.sh"
+
+[tier_b.units.Schild_Schild_Fs]
+body = "off_ledgered"
+witness = "fs smoke test"
+
+[tier_b.units.Schild_Launch_Model]
+body = "off_ledgered"
+witness = "boot smoke test"

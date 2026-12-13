@@ -6,9 +6,11 @@ the gnatprove invocation emits text only, so this is a cheap approximation of
 the requested 'X subprograms On / Y total'."""
 import os, re, sys
 
-ALLOWLIST = ['schild_sel4_syscall', 'schild_root_task', 'schild_boot_manager',
-             'schild_audit_logger', 'schild_mls_policy', 'schild_cap_space',
-             'schild_process_manager', 'schild_fs_server']
+import tomllib
+_here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(_here, '..', 'src', 'tier_manifest.toml'), 'rb') as _f:
+    _m = tomllib.load(_f)
+ALLOWLIST = _m['tier_a']['units'] + _m['tier_a'].get('seams', {}).get('units', [])
 
 SUB_RE = re.compile(r'^\s*(procedure|function)\s+[A-Za-z0-9_]+', re.M)
 OFF_RE = re.compile(r'SPARK_Mode\s*(?:=>|:)\s*Off|SPARK_Mode\s*\(\s*Off\s*\)', re.I)
