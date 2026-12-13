@@ -77,6 +77,11 @@ jobs:
           cd src/schild_core
           bash scripts/forbidden_check.sh --full
 
+      - name: Seam registry freshness (gen_seams --check)
+        run: |
+          cd src/schild_core
+          python3 scripts/gen_seams.py --check
+
       - name: Build (bare-metal kernel + ISO)
         run: |
           cd src/schild_core
