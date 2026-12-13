@@ -126,6 +126,22 @@ is
           Global => null,
           Pre => Src > 0;
 
+   -- Blocking receive WITH a reply object (MCS SysRecv).  The kernel stores the
+   -- caller's reply capability into Reply.  Passive-server drop path: Recv
+   -- overwrites Reply with the next call, leaving the flooding client blocked.
+   function Recv (Src : Cap_Ref; Reply : Cap_Ref) return Word
+     with Import, Convention => C, External_Name => "schild_sel4_recv",
+          Global => null,
+          Pre => Src > 0 and Reply > 0;
+
+   -- Reply to the caller, then block on the next receive in one syscall (MCS
+   -- SysReplyRecv).  The reply MRs travel in schild_reply_mr; on the recv phase
+   -- the next sender's badge/info/MRs are captured like Recv.
+   function ReplyRecv (Src : Cap_Ref; Info : Word; Reply : Cap_Ref) return Word
+     with Import, Convention => C, External_Name => "schild_sel4_replyrecv",
+          Global => null,
+          Pre => Src > 0 and Reply > 0;
+
    -- Send a 0-length message (seL4_Signal) to a notification — the C9 heartbeat
    -- ping. Dest is the badged ping_ntfn cap in the daemon's CSpace.
    function Send (Dest : Cap_Ref) return Word
