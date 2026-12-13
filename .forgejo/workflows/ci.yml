@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  build-and-verify:
+    runs-on: docker
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies (grub-mkrescue)
+        run: |
+          apt-get update
+          apt-get install -y grub-pc-bin grub-common xorriso mtools
+
+      - name: Install Alire
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 5 --retry-delay 10 -o alr.zip https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-linux.zip
+          unzip -o alr.zip -d alr-dist
+          ALR_BIN="$(find alr-dist -name alr -type f | head -1)"
+          echo "alr at: $ALR_BIN"
+          cp "$ALR_BIN" "$HOME/.local/bin/alr"
+          chmod +x "$HOME/.local/bin/alr"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/alr" --version
+
+      - name: Install Ada/SPARK toolchain
+        run: |
+          set -e
+          for i in 1 2 3 4 5; do
+            if alr -n toolchain --select gnat_native=14.2.1; then break; fi
+            echo "gnat_native download failed (attempt $i), retrying in 10s ..."
+            sleep 10
+            if [ "$i" -eq 5 ]; then exit 1; fi
+          done
+          alr -n toolchain --select gprbuild=22.0.1
+          alr -n install gnatprove=16.2.0
+          echo "$HOME/.alire/bin" >> "$GITHUB_PATH"
+
+      - name: Check build_rt.sh compile/link lists (H68a, fail fast)
+        run: |
+          cd src/schild_core
+          bash scripts/check_build_lists.sh
+
+      - name: Build (bare-metal kernel + ISO)
+        run: |
+          cd src/schild_core
+          ./build.sh
+
+      - name: SPARK verify (root-task daemons, Level 4)
+        run: |
+          cd src/schild_core
+          bash scripts/verify.sh
+
+      # H89: prove the full (private) daemon bodies, not just the public stubs.
+      - name: SPARK verify private (full daemon bodies, Level 4)
+        run: |
+          cd src/schild_core
+          bash scripts/verify_private.sh
+
+  # Full ~190-module SPARK Level-4 proof (mirrors GitHub spark-badge.yml).  It
+  # runs on every push; prove_kernel.sh gates on not-proved = 0 and regenerates
+  # the canonical metrics.
+  prove:
+    runs-on: docker
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Alire
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 5 --retry-delay 10 -o alr.zip https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-linux.zip
+          unzip -o alr.zip -d alr-dist
+          ALR_BIN="$(find alr-dist -name alr -type f | head -1)"
+          cp "$ALR_BIN" "$HOME/.local/bin/alr"
+          chmod +x "$HOME/.local/bin/alr"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Ada/SPARK toolchain
+        run: |
+          set -e
+          for i in 1 2 3 4 5; do
+            if alr -n toolchain --select gnat_native=14.2.1; then break; fi
+            echo "gnat_native download failed (attempt $i), retrying in 10s ..."
+            sleep 10
+            if [ "$i" -eq 5 ]; then exit 1; fi
+          done
+          alr -n toolchain --select gprbuild=22.0.1
+          alr -n install gnatprove=16.2.0
+          echo "$HOME/.alire/bin" >> "$GITHUB_PATH"
+
+      - name: Prove kernel (full SPARK sweep, Level 4)
+        run: |
+          cd src/schild_core
+          bash scripts/prove_kernel.sh
+          NP=$(python3 -c "import json; print(json.load(open('obj/proof/metrics.json'))['not_proved'])")
+          echo "not_proved=$NP"
+
+      - name: Metrics consistency (README vs metrics.json)
+        run: |
+          cd src/schild_core
+          bash scripts/check_metrics_consistency.sh
