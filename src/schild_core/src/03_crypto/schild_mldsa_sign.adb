@@ -110,27 +110,28 @@ package body Schild_Mldsa_Sign is
    procedure Uniform_Gamma1_L (V : out Polyvecl; Seed : Seed_64; Nonce : Unsigned_16) is
    begin
       for I in 0 .. L - 1 loop
-         Schild_Mldsa_Sample.Poly_Uniform_Gamma1 (V (I), Seed, Nonce + Unsigned_16 (I));
+         Schild_Mldsa_Sample.Poly_Uniform_Gamma1
+           (V (I), Seed, Unsigned_16 (L) * Nonce + Unsigned_16 (I));
       end loop;
    end Uniform_Gamma1_L;
 
    procedure Pack_Pk (Pk : out Buf_Pk; Rho : Seed_32; T1 : Polyveck) is
       B : Buf_320;
    begin
-      Pk (0 .. 31) := Rho;
-      for I in 0 .. K - 1 loop
-         Schild_Mldsa_Pack.Polyt1_Pack (B, T1 (I));
-         Pk (32 + I * 320 .. 32 + I * 320 + 319) := B;
+      for I in 0 .. 31 loop Pk (I) := Rho (I); end loop;
+      for V in 0 .. K - 1 loop
+         Schild_Mldsa_Pack.Polyt1_Pack (B, T1 (V));
+         for I in 0 .. 319 loop Pk (32 + V * 320 + I) := B (I); end loop;
       end loop;
    end Pack_Pk;
 
    procedure Unpack_Pk (Rho : out Seed_32; T1 : out Polyveck; Pk : Buf_Pk) is
       B : Buf_320;
    begin
-      Rho := Pk (0 .. 31);
-      for I in 0 .. K - 1 loop
-         B := Pk (32 + I * 320 .. 32 + I * 320 + 319);
-         Schild_Mldsa_Pack.Polyt1_Unpack (T1 (I), B);
+      for I in 0 .. 31 loop Rho (I) := Pk (I); end loop;
+      for V in 0 .. K - 1 loop
+         for I in 0 .. 319 loop B (I) := Pk (32 + V * 320 + I); end loop;
+         Schild_Mldsa_Pack.Polyt1_Unpack (T1 (V), B);
       end loop;
    end Unpack_Pk;
 
@@ -138,25 +139,23 @@ package body Schild_Mldsa_Sign is
                       T0 : Polyveck; S1 : Polyvecl; S2 : Polyveck) is
       B : Buf_416;
       E : Buf_128;
-      Off : Integer;
    begin
-      Sk (0 .. 31) := Rho;
-      Sk (32 .. 63) := Key;
-      Sk (64 .. 127) := Tr;
-      Off := 128;
-      for I in 0 .. L - 1 loop
-         Schild_Mldsa_Pack.Polyeta_Pack (E, S1 (I));
-         Sk (Off + I * 128 .. Off + I * 128 + 127) := E;
+      for I in 0 .. 31 loop Sk (I) := Rho (I); end loop;
+      for I in 0 .. 31 loop Sk (32 + I) := Key (I); end loop;
+      for I in 0 .. 63 loop Sk (64 + I) := Tr (I); end loop;
+      for V in 0 .. L - 1 loop
+         Schild_Mldsa_Pack.Polyeta_Pack (E, S1 (V));
+         for I in 0 .. 127 loop Sk (128 + V * 128 + I) := E (I); end loop;
       end loop;
-      Off := Off + L * 128;
-      for I in 0 .. K - 1 loop
-         Schild_Mldsa_Pack.Polyeta_Pack (E, S2 (I));
-         Sk (Off + I * 128 .. Off + I * 128 + 127) := E;
+      for V in 0 .. K - 1 loop
+         Schild_Mldsa_Pack.Polyeta_Pack (E, S2 (V));
+         for I in 0 .. 127 loop Sk (128 + L * 128 + V * 128 + I) := E (I); end loop;
       end loop;
-      Off := Off + K * 128;
-      for I in 0 .. K - 1 loop
-         Schild_Mldsa_Pack.Polyt0_Pack (B, T0 (I));
-         Sk (Off + I * 416 .. Off + I * 416 + 415) := B;
+      for V in 0 .. K - 1 loop
+         Schild_Mldsa_Pack.Polyt0_Pack (B, T0 (V));
+         for I in 0 .. 415 loop
+            Sk (128 + L * 128 + K * 128 + V * 416 + I) := B (I);
+         end loop;
       end loop;
    end Pack_Sk;
 
@@ -165,25 +164,23 @@ package body Schild_Mldsa_Sign is
                         Sk : Buf_Sk) is
       B : Buf_416;
       E : Buf_128;
-      Off : Integer;
    begin
-      Rho := Sk (0 .. 31);
-      Key := Sk (32 .. 63);
-      Tr  := Sk (64 .. 127);
-      Off := 128;
-      for I in 0 .. L - 1 loop
-         E := Sk (Off + I * 128 .. Off + I * 128 + 127);
-         Schild_Mldsa_Pack.Polyeta_Unpack (S1 (I), E);
+      for I in 0 .. 31 loop Rho (I) := Sk (I); end loop;
+      for I in 0 .. 31 loop Key (I) := Sk (32 + I); end loop;
+      for I in 0 .. 63 loop Tr (I) := Sk (64 + I); end loop;
+      for V in 0 .. L - 1 loop
+         for I in 0 .. 127 loop E (I) := Sk (128 + V * 128 + I); end loop;
+         Schild_Mldsa_Pack.Polyeta_Unpack (S1 (V), E);
       end loop;
-      Off := Off + L * 128;
-      for I in 0 .. K - 1 loop
-         E := Sk (Off + I * 128 .. Off + I * 128 + 127);
-         Schild_Mldsa_Pack.Polyeta_Unpack (S2 (I), E);
+      for V in 0 .. K - 1 loop
+         for I in 0 .. 127 loop E (I) := Sk (128 + L * 128 + V * 128 + I); end loop;
+         Schild_Mldsa_Pack.Polyeta_Unpack (S2 (V), E);
       end loop;
-      Off := Off + K * 128;
-      for I in 0 .. K - 1 loop
-         B := Sk (Off + I * 416 .. Off + I * 416 + 415);
-         Schild_Mldsa_Pack.Polyt0_Unpack (T0 (I), B);
+      for V in 0 .. K - 1 loop
+         for I in 0 .. 415 loop
+            B (I) := Sk (128 + L * 128 + K * 128 + V * 416 + I);
+         end loop;
+         Schild_Mldsa_Pack.Polyt0_Unpack (T0 (V), B);
       end loop;
    end Unpack_Sk;
 
@@ -192,10 +189,10 @@ package body Schild_Mldsa_Sign is
       B : Buf_640;
       Kk : Integer := 0;
    begin
-      Sig (0 .. 47) := C;
-      for I in 0 .. L - 1 loop
-         Schild_Mldsa_Pack.Polyz_Pack (B, Z (I));
-         Sig (48 + I * 640 .. 48 + I * 640 + 639) := B;
+      for I in 0 .. 47 loop Sig (I) := C (I); end loop;
+      for V in 0 .. L - 1 loop
+         Schild_Mldsa_Pack.Polyz_Pack (B, Z (V));
+         for I in 0 .. 639 loop Sig (48 + V * 640 + I) := B (I); end loop;
       end loop;
       for I in 0 .. OMEGA + K - 1 loop
          Sig (48 + L * 640 + I) := 0;
@@ -218,10 +215,10 @@ package body Schild_Mldsa_Sign is
       Kk : Integer := 0;
       Jv : Natural;
    begin
-      C := Sig (0 .. 47);
-      for I in 0 .. L - 1 loop
-         B := Sig (48 + I * 640 .. 48 + I * 640 + 639);
-         Schild_Mldsa_Pack.Polyz_Unpack (Z (I), B);
+      for I in 0 .. 47 loop C (I) := Sig (I); end loop;
+      for V in 0 .. L - 1 loop
+         for I in 0 .. 639 loop B (I) := Sig (48 + V * 640 + I); end loop;
+         Schild_Mldsa_Pack.Polyz_Unpack (Z (V), B);
       end loop;
       for I in 0 .. K - 1 loop
          H (I) := (others => 0);
@@ -254,13 +251,13 @@ package body Schild_Mldsa_Sign is
       S1, S1hat : Polyvecl;
       S2, T1, T0 : Polyveck;
    begin
-      Inb (0 .. 31) := Seed;
+      for I in 0 .. 31 loop Inb (I) := Seed (I); end loop;
       Inb (32) := Unsigned_8 (K);
       Inb (33) := Unsigned_8 (L);
       Schild_Shake.SHAKE256 (Inb, Sbuf);
-      Rho := Sbuf (0 .. 31);
-      Rhoprime := Sbuf (32 .. 95);
-      Key := Sbuf (96 .. 127);
+      for I in 0 .. 31 loop Rho (I) := Sbuf (I); end loop;
+      for I in 0 .. 63 loop Rhoprime (I) := Sbuf (32 + I); end loop;
+      for I in 0 .. 31 loop Key (I) := Sbuf (96 + I); end loop;
 
       Matrix_Expand (Mat, Rho);
       Uniform_Eta_L (S1, Rhoprime, 0);
@@ -279,7 +276,7 @@ package body Schild_Mldsa_Sign is
       Pack_Sk (Sk, Rho, Key, Tr, T0, S1, S2);
    end Mldsa_Keypair;
 
-   procedure Mldsa_Sign (Sig : out Buf_Sig; M : Schild_Shake.Byte_Array; Sk : Buf_Sk) is
+   procedure Mldsa_Sign (Sig : out Buf_Sig; M : Msg_33; Sk : Buf_Sk) is
       Rho, Key : Seed_32;
       Tr, Rhoprime, Mu : Seed_64;
       T0, S2, W1, W0, H : Polyveck;
@@ -289,23 +286,23 @@ package body Schild_Mldsa_Sign is
       Cseed : Schild_Mldsa_Sample.Seed_48;
       W1p : Schild_Shake.Byte_Array (0 .. K * 128 - 1);
       Rnd : Seed_32 := (others => 0);
-      Muin : Schild_Shake.Byte_Array (0 .. 64 + 2 + M'Length - 1);
-      Rhoin : Schild_Shake.Byte_Array (0 .. 32 + 32 + 64 - 1);
+      Muin : Schild_Shake.Byte_Array (0 .. 98);
+      Rhoin : Schild_Shake.Byte_Array (0 .. 127);
       N : Integer_32;
       Nonce : Unsigned_16 := 0;
       Done : Boolean := False;
    begin
       Unpack_Sk (Rho, Key, Tr, T0, S1, S2, Sk);
 
-      Muin (0 .. 63) := Tr;
+      for I in 0 .. 63 loop Muin (I) := Tr (I); end loop;
       Muin (64) := 0;
       Muin (65) := 0;
-      Muin (66 .. 66 + M'Length - 1) := M;
+      for I in 0 .. 32 loop Muin (66 + I) := M (I); end loop;
       Schild_Shake.SHAKE256 (Muin, Mu);
 
-      Rhoin (0 .. 31) := Key;
-      Rhoin (32 .. 63) := Rnd;
-      Rhoin (64 .. 127) := Mu;
+      for I in 0 .. 31 loop Rhoin (I) := Key (I); end loop;
+      for I in 0 .. 31 loop Rhoin (32 + I) := Rnd (I); end loop;
+      for I in 0 .. 63 loop Rhoin (64 + I) := Mu (I); end loop;
       Schild_Shake.SHAKE256 (Rhoin, Rhoprime);
 
       Matrix_Expand (Mat, Rho);
@@ -315,7 +312,7 @@ package body Schild_Mldsa_Sign is
 
       while not Done loop
          Uniform_Gamma1_L (Y, Rhoprime, Nonce);
-         Nonce := Nonce + Unsigned_16 (L);
+         Nonce := Nonce + 1;   --  nonce++ (post-increment by 1)
 
          Z := Y;
          Polyvecl_Ntt (Z);
@@ -326,13 +323,18 @@ package body Schild_Mldsa_Sign is
          Schild_Mldsa_Polyvec.Polyveck_Caddq (W1);
          Schild_Mldsa_Polyvec.Polyveck_Decompose (W1, W0, W1);
          for I in 0 .. K - 1 loop
-            Schild_Mldsa_Pack.Polyw1_Pack (W1p (I * 128 .. I * 128 + 127), W1 (I));
+            declare
+               Bw : Schild_Mldsa_Pack.Buf_W1;
+            begin
+               Schild_Mldsa_Pack.Polyw1_Pack (Bw, W1 (I));
+               for J in 0 .. 127 loop W1p (I * 128 + J) := Bw (J); end loop;
+            end;
          end loop;
          declare
             Hin : Schild_Shake.Byte_Array (0 .. 64 + K * 128 - 1);
          begin
-            Hin (0 .. 63) := Mu;
-            Hin (64 .. 64 + K * 128 - 1) := W1p;
+            for I in 0 .. 63 loop Hin (I) := Mu (I); end loop;
+            for I in 0 .. K * 128 - 1 loop Hin (64 + I) := W1p (I); end loop;
             Schild_Shake.SHAKE256 (Hin, Cseed);
          end;
          Schild_Mldsa_Sample.Poly_Challenge (Cp, Cseed);
@@ -372,7 +374,7 @@ package body Schild_Mldsa_Sign is
       end loop;
    end Mldsa_Sign;
 
-   function Mldsa_Verify (Sig : Buf_Sig; M : Schild_Shake.Byte_Array; Pk : Buf_Pk) return Boolean is
+   function Mldsa_Verify (Sig : Buf_Sig; M : Msg_33; Pk : Buf_Pk) return Boolean is
       Rho : Seed_32;
       T1, W1, H : Polyveck;
       Z : Polyvecl;
@@ -381,7 +383,7 @@ package body Schild_Mldsa_Sign is
       C, C2 : Schild_Mldsa_Sample.Seed_48;
       Mu : Seed_64;
       W1p : Schild_Shake.Byte_Array (0 .. K * 128 - 1);
-      Muin : Schild_Shake.Byte_Array (0 .. 64 + 2 + M'Length - 1);
+      Muin : Schild_Shake.Byte_Array (0 .. 98);
       Cin : Schild_Shake.Byte_Array (0 .. 64 + K * 128 - 1);
       Ok : Boolean;
    begin
@@ -394,10 +396,10 @@ package body Schild_Mldsa_Sign is
       end if;
 
       Schild_Shake.SHAKE256 (Pk, Mu);  --  tr = H(pk)
-      Muin (0 .. 63) := Mu;
+      for I in 0 .. 63 loop Muin (I) := Mu (I); end loop;
       Muin (64) := 0;
       Muin (65) := 0;
-      Muin (66 .. 66 + M'Length - 1) := M;
+      for I in 0 .. 32 loop Muin (66 + I) := M (I); end loop;
       Schild_Shake.SHAKE256 (Muin, Mu);
 
       Schild_Mldsa_Sample.Poly_Challenge (Cp, C);
@@ -418,11 +420,16 @@ package body Schild_Mldsa_Sign is
       Schild_Mldsa_Polyvec.Polyveck_Caddq (W1);
       Schild_Mldsa_Polyvec.Polyveck_Use_Hint (W1, W1, H);
       for I in 0 .. K - 1 loop
-         Schild_Mldsa_Pack.Polyw1_Pack (W1p (I * 128 .. I * 128 + 127), W1 (I));
+         declare
+            Bw : Schild_Mldsa_Pack.Buf_W1;
+         begin
+            Schild_Mldsa_Pack.Polyw1_Pack (Bw, W1 (I));
+            for J in 0 .. 127 loop W1p (I * 128 + J) := Bw (J); end loop;
+         end;
       end loop;
 
-      Cin (0 .. 63) := Mu;
-      Cin (64 .. 64 + K * 128 - 1) := W1p;
+      for I in 0 .. 63 loop Cin (I) := Mu (I); end loop;
+      for I in 0 .. K * 128 - 1 loop Cin (64 + I) := W1p (I); end loop;
       Schild_Shake.SHAKE256 (Cin, C2);
 
       Ok := True;

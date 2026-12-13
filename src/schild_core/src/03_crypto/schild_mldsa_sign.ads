@@ -21,11 +21,12 @@ is
    subtype Buf_Pk  is Schild_Shake.Byte_Array (0 .. 1951);
    subtype Buf_Sk  is Schild_Shake.Byte_Array (0 .. 4031);
    subtype Buf_Sig is Schild_Shake.Byte_Array (0 .. 3308);
+   subtype Msg_33  is Schild_Shake.Byte_Array (0 .. 32);
 
    type Polyvecl_Matrix is array (0 .. K - 1) of Polyvecl;
 
    procedure Mldsa_Keypair (Pk : out Buf_Pk; Sk : out Buf_Sk; Seed : Seed_32);
-   procedure Mldsa_Sign (Sig : out Buf_Sig; M : Schild_Shake.Byte_Array; Sk : Buf_Sk);
-   function Mldsa_Verify (Sig : Buf_Sig; M : Schild_Shake.Byte_Array; Pk : Buf_Pk) return Boolean;
+   procedure Mldsa_Sign (Sig : out Buf_Sig; M : Msg_33; Sk : Buf_Sk);
+   function Mldsa_Verify (Sig : Buf_Sig; M : Msg_33; Pk : Buf_Pk) return Boolean;
 
 end Schild_Mldsa_Sign;
