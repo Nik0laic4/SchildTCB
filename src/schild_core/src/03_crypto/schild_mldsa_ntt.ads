@@ -15,4 +15,7 @@ is
    procedure Ntt (P : in out Poly);             --  trusted seam
    procedure Invntt_Tomont (P : in out Poly);   --  trusted seam
 
+   --  Pointwise Montgomery multiply (C = A .* B * 2^-32).  Trusted seam.
+   procedure Poly_Pointwise_Montgomery (C : out Poly; A, B : Poly);
+
 end Schild_Mldsa_Ntt;

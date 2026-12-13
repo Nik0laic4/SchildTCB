@@ -3,7 +3,7 @@
 
 pragma Spark_Mode (Off);  --  trusted seam: the NTT loop bodies (prover-hostile)
 
-with Schild_Mldsa_Reduce;
+with Schild_Mldsa_Mont;
 
 package body Schild_Mldsa_Ntt is
 
@@ -57,7 +57,7 @@ package body Schild_Mldsa_Ntt is
                   K := K + 1;
                   for J in Start .. Start + Len - 1 loop
                      declare
-                        T : constant Integer_32 := Schild_Mldsa_Reduce.Montgomery_Reduce
+                        T : constant Integer_32 := Schild_Mldsa_Mont.Montgomery_Reduce
                               (Integer_64 (Zeta) * Integer_64 (P (J + Len)));
                      begin
                         P (J + Len) := P (J) - T;
@@ -94,7 +94,7 @@ package body Schild_Mldsa_Ntt is
                         begin
                            P (J)       := T + P (J + Len);
                            P (J + Len) := T - P (J + Len);
-                           P (J + Len) := Schild_Mldsa_Reduce.Montgomery_Reduce
+                           P (J + Len) := Schild_Mldsa_Mont.Montgomery_Reduce
                                              (Integer_64 (Zeta) * Integer_64 (P (J + Len)));
                         end;
                      end loop;
@@ -106,8 +106,16 @@ package body Schild_Mldsa_Ntt is
       end loop;
 
       for J in 0 .. 255 loop
-         P (J) := Schild_Mldsa_Reduce.Montgomery_Reduce (Integer_64 (F) * Integer_64 (P (J)));
+         P (J) := Schild_Mldsa_Mont.Montgomery_Reduce (Integer_64 (F) * Integer_64 (P (J)));
       end loop;
    end Invntt_Tomont;
+
+   procedure Poly_Pointwise_Montgomery (C : out Poly; A, B : Poly) is
+   begin
+      for I in 0 .. 255 loop
+         C (I) := Schild_Mldsa_Mont.Montgomery_Reduce
+                    (Integer_64 (A (I)) * Integer_64 (B (I)));
+      end loop;
+   end Poly_Pointwise_Montgomery;
 
 end Schild_Mldsa_Ntt;
