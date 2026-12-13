@@ -43,6 +43,11 @@ static void uart_put_hex(u8 v) {
     uart_putc(h[v >> 4]);
     uart_putc(h[v & 15]);
 }
+static void uart_put_hex64(u64 v) {
+    int i;
+    for (i = 60; i >= 0; i -= 4)
+        uart_put_hex((u8)(v >> i));
+}
 
 static u64 rd64(u8 *p) {
     return (u64)p[0] | ((u64)p[1] << 8) | ((u64)p[2] << 16) | ((u64)p[3] << 24)
@@ -100,6 +105,45 @@ static int nt_zero_and_verify(u64 addr, u64 len) {
 
 static u64 max_u64(u64 a, u64 b) { return a > b ? a : b; }
 
+/* True iff [addr, addr+size) lies entirely inside an E820_RAM (type 1) region.
+ * Used to prove the fixed staging windows (0x500000/0x900000/0xa00000) are
+ * safe on real firmware (UEFI often reserves ACPI/SMM/PCI there). */
+static int in_e820_ram(u8 *mbi, u32 total_size, u64 addr, u64 size)
+{
+    u8 *tag = mbi + 8;
+    u8 *tag_end = mbi + total_size;
+    while (tag < tag_end) {
+        u32 type = *(u32 *)tag;
+        u32 tsize = *(u32 *)(tag + 4);
+        if (type == MB2_TAG_END) break;
+        if (type == MB2_TAG_MMAP) {
+            u32 entry_size = *(u32 *)(tag + 8);
+            u8  *entries   = tag + 16;
+            u32 n = (tsize - 16) / entry_size;
+            u32 i;
+            for (i = 0; i < n; i++) {
+                mmap_t *e = (mmap_t *)(entries + i * entry_size);
+                if (e->type != 1) continue;          /* E820_RAM only       */
+                if (addr >= e->base_addr && addr + size <= e->base_addr + e->length)
+                    return 1;
+            }
+        }
+        tag += (tsize + 7) & ~7U;
+    }
+    return 0;
+}
+
+static void halt_ram_conflict(u64 addr, u64 size)
+{
+    uart_puts("\r\n[CHAIN] STAGING-RAM CONFLICT at 0x");
+    uart_put_hex64(addr);
+    uart_puts(" size=0x");
+    uart_put_hex64(size);
+    uart_puts("\r\n[CHAIN] firmware-reserved region overlaps the staging "
+              "window — halting (would corrupt ACPI/SMM/PCI)\r\n");
+    for (;;) __asm__ volatile ("hlt");
+}
+
 u64 chainload(u32 mbi_addr, u32 magic)
 {
     (void)magic;
@@ -109,6 +153,12 @@ u64 chainload(u32 mbi_addr, u32 magic)
      *    MBI (GRUB places it around 0x100578).  The kernel must receive an
      *    intact copy, not the zeroed original. */
     u32 total_size = ((u32 *)(u64)mbi_addr)[0];
+
+    /* Prohibit the staging windows from landing in firmware-reserved RAM
+     * (ACPI/SMM/PCI) — real UEFI (T580) reserves parts of the low 16 MiB. */
+    if (!in_e820_ram((u8 *)(u64)mbi_addr, total_size, 0xa00000ULL, (u64)total_size))
+        halt_ram_conflict(0xa00000ULL, (u64)total_size);
+
     u8  *mbi       = (u8 *)(u64)0xa00000ULL;
     u32 k;
     for (k = 0; k < total_size; k++)
@@ -137,13 +187,17 @@ u64 chainload(u32 mbi_addr, u32 magic)
             if (!sel4_staged) {
                 /* the seL4 kernel: stage to 0x900000, ELF-load AFTER the loop */
                 u8 *tmp = (u8 *)(u64)0x900000ULL;
+                if (!in_e820_ram((u8 *)(u64)mbi_addr, total_size, 0x900000ULL, (u64)msz))
+                    halt_ram_conflict(0x900000ULL, (u64)msz);
                 for (k = 0; k < msz; k++)
                     tmp[k] = ((u8 *)(u64)m->mod_start)[k];
                 sel4_staged = 1;
                 *(u32 *)tag = MB2_TAG_HIDDEN;   /* root task becomes mod #0 */
             } else {
                 /* non-kernel module: relocate above the kernel + rewrite MBI */
-                u32 nstart = (next_mod + 0xFFF) & ~0xFFFU;
+                u32 nstart = (next_mod + 0xFFF) & ~0xFFFU;   /* 4 KiB-aligned */
+                if (!in_e820_ram((u8 *)(u64)mbi_addr, total_size, (u64)nstart, (u64)msz))
+                    halt_ram_conflict((u64)nstart, (u64)msz);
                 for (k = 0; k < msz; k++)
                     ((u8 *)(u64)nstart)[k] = ((u8 *)(u64)m->mod_start)[k];
                 m->mod_start = nstart;
