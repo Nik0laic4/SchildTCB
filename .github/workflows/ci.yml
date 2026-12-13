@@ -67,6 +67,16 @@ jobs:
           cd src/schild_core
           bash scripts/check_build_lists.sh
 
+      - name: Tier-A dependency gate (check_tier_deps)
+        run: |
+          cd src/schild_core
+          bash scripts/check_tier_deps.sh
+
+      - name: Forbidden-pattern scan (full tree)
+        run: |
+          cd src/schild_core
+          bash scripts/forbidden_check.sh --full
+
       - name: Build (bare-metal kernel + ISO)
         run: |
           cd src/schild_core

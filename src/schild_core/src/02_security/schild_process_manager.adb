@@ -250,6 +250,12 @@ is
          --  PID (no immediate reuse). Guarded at the subtype ceiling.
          if Table (Slot).Generation < Generation_Counter'Last then
             Table (Slot).Generation := Table (Slot).Generation + 1;
+         else
+            --  M1 ceiling reached: PID alias protection is exhausted.  Fail
+            --  loudly instead of silently freezing the generation (stage 2
+            --  replaces this counter with a monotonic badge epoch).
+            Schild_Log.Put_Line
+              ("Proc: GENERATION SATURATED - PID alias protection lost");
          end if;
          Schild_Log.Put_Line ("Proc: process reaped (zombie → dead, PID freed)");
          Status := Success;

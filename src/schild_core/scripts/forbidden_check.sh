@@ -1,34 +1,82 @@
 #!/usr/bin/env bash
-# Forbidden checks (AGENT_RULES v3.0 section 3).
+# Forbidden checks (AGENT_RULES v3.0 section 3) + full-tree scan (stage 0).
+#
+# Two modes:
+#   - staged (default, pre-commit hook): check the staged diff only.
+#   - --full (CI): scan every .ads/.adb under src/ for the forbidden patterns.
+#
 # Match real code, not comments (Ada -- / shell #).
 set -euo pipefail
 
+MODE="${1:-staged}"
+
+# ---------------------------------------------------------------------------
+# Rule helpers: grep a body of text for forbidden patterns, print + fail.
+# ---------------------------------------------------------------------------
+FAIL=0
+
+report() {
+  local label="$1"; shift
+  if [ "$#" -gt 0 ]; then
+    echo "FORBIDDEN: $label"
+    printf '%s\n' "$@" | head -5
+    FAIL=1
+  fi
+}
+
+# 1. pragma Assume (any form) and the GNATprove suppression aspect Annotate.
+forbid_axioms() {
+  local text="$1"
+  local h
+  h=$(printf '%s\n' "$text" | grep -E 'pragma[[:space:]]+Assume([[:space:]]|;|\()' || true)
+  report "pragma Assume" $h
+  h=$(printf '%s\n' "$text" | grep -E 'Annotate[[:space:]]*=>|Annotate[[:space:]]*\(' || true)
+  report "GNATprove Annotate suppression" $h
+}
+
+# 2. Vacuous / tautological Post.
+forbid_vacuous_post() {
+  local text="$1"
+  local h
+  h=$(printf '%s\n' "$text" | grep -E 'Post[[:space:]]*=>[[:space:]]*(\(?True\)?|False)' || true)
+  report "vacuous Post (literal True/False)" $h
+  h=$(printf '%s\n' "$text" | grep -E 'Post[[:space:]]*=>.*\bor[[:space:]]+else[[:space:]]+not\b' || true)
+  report "Post with 'or else not' (tautology)" $h
+}
+
+# 3. SPARK_Mode => Off in a Tier-A file (staged mode: only newly added lines).
+ALLOWLIST_RE='schild_sel4_syscall\.(ads|adb)|schild_root_task\.adb|schild_boot_manager\.(ads|adb)|schild_audit_logger\.(ads|adb)|schild_mls_policy\.(ads|adb)|schild_cap_space\.(ads|adb)|schild_process_manager\.(ads|adb)|schild_fs_server\.(ads|adb)'
+
+# ---------------------------------------------------------------------------
+# Mode dispatch.
+# ---------------------------------------------------------------------------
+if [ "$MODE" = "--full" ] || [ "$MODE" = "full" ]; then
+  SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)/src"
+  for f in $(find "$SRC_DIR" -name '*.ads' -o -name '*.adb' | sort); do
+    # strip Ada comments before matching so we never flag a comment.
+    body=$(sed -E 's/--.*$//' "$f" 2>/dev/null || true)
+    forbid_axioms "$body"
+    forbid_vacuous_post "$body"
+  done
+  [ "$FAIL" -eq 0 ] && echo "FORBIDDEN CHECK (full tree): PASS"
+  exit "$FAIL"
+fi
+
+# Staged mode (pre-commit hook).
 STAGED=$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null || true)
 [ -z "$STAGED" ] && exit 0
 
 DIFF=$(git diff --cached --no-color -U0 2>/dev/null || true)
 [ -z "$DIFF" ] && exit 0
 
-FAIL=0
+# Ada-pattern rules (pragma Assume, Post, Annotate) apply only to Ada sources.
+ADA_STAGED=$(echo "$STAGED" | grep -E '\.(ads|adb)$' || true)
+for f in $ADA_STAGED; do
+  ADDED=$(git diff --cached -- "$f" 2>/dev/null | grep -E '^\+' | sed -E 's/^\+//; s/--.*$//' || true)
+  forbid_axioms "$ADDED"
+  forbid_vacuous_post "$ADDED"
+done
 
-# 1. pragma Assume (code lines only, not comments)
-H1=$(echo "$DIFF" | grep -E '^\+[[:space:]]*pragma[[:space:]]+Assume' || true)
-if [ -n "$H1" ]; then
-  echo "FORBIDDEN: pragma Assume added"
-  echo "$H1" | head -3
-  FAIL=1
-fi
-
-# 2. Post => True (code lines only)
-H2=$(echo "$DIFF" | grep -E '^\+[[:space:]]*Post[[:space:]]*=>[[:space:]]*\(?True\)?' || true)
-if [ -n "$H2" ]; then
-  echo "FORBIDDEN: Post => True (vacuous contract)"
-  echo "$H2" | head -3
-  FAIL=1
-fi
-
-# 3. SPARK_Mode => Off in Tier A file (added lines)
-ALLOWLIST_RE='schild_sel4_syscall\.(ads|adb)|schild_root_task\.adb|schild_boot_manager\.(ads|adb)|schild_audit_logger\.(ads|adb)|schild_mls_policy\.(ads|adb)|schild_cap_space\.(ads|adb)|schild_process_manager\.(ads|adb)|schild_fs_server\.(ads|adb)'
 NEW_TIER_A=$(echo "$STAGED" | grep -E "$ALLOWLIST_RE" || true)
 for f in $NEW_TIER_A; do
   H3=$(git diff --cached -- "$f" 2>/dev/null | grep -E '^\+[[:space:]]*SPARK_Mode[[:space:]]*=>[[:space:]]*Off' || true)
