@@ -119,6 +119,7 @@ u64 chainload(u32 mbi_addr, u32 magic)
     u8  *tag_end  = mbi + total_size;
     u64 skip_end  = (u64)chainloader_end;          /* boot-reuse + chainloader */
     u32 entry     = 0;
+    u32 next_mod  = 0x500000;                      /* relocation target > kernel */
     int fail      = 0;
 
     /* Pass 1: find the seL4 module (first module), ELF-load it, hide it. */
@@ -139,6 +140,18 @@ u64 chainload(u32 mbi_addr, u32 magic)
                     tmp[k] = ((u8 *)(u64)m->mod_start)[k];
                 entry = elf_load(0x900000);
                 *(u32 *)tag = MB2_TAG_HIDDEN;       /* root task becomes mod #0 */
+            } else {
+                /* Relocate the non-kernel modules (root task, FS daemon) above
+                 * the kernel (0x421000) — GRUB placed them inside the kernel's
+                 * load window, so the ELF-load above would clobber them. */
+                u32 msz = m->mod_end - m->mod_start;
+                u32 nstart = (next_mod + 0xFFF) & ~0xFFFU;
+                u32 k;
+                for (k = 0; k < msz; k++)
+                    ((u8 *)(u64)nstart)[k] = ((u8 *)(u64)m->mod_start)[k];
+                m->mod_start = nstart;
+                m->mod_end   = nstart + msz;
+                next_mod     = nstart + msz;
             }
             skip_end = max_u64(skip_end, (u64)m->mod_end);
         }
