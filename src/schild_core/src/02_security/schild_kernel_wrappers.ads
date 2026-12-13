@@ -5,7 +5,7 @@
 --  pair each cap-management operation with the corresponding update of
 --  Schild_Kernel_Effect_Model.Cap_Space: the model update is proved, and only
 --  "the kernel actually executed the syscall" stays trusted (the shim body,
---  SPARK_Mode => Off).  The Tier-A proof then sees the cap-space effect.
+--  which is off-ledgered).  The Tier-A proof then sees the cap-space effect.
 
 with Interfaces;                use Interfaces;
 with Schild_Kernel_Effect_Model; use Schild_Kernel_Effect_Model;

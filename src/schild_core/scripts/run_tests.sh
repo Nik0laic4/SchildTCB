@@ -93,6 +93,7 @@ wait "$QPID" 2>/dev/null || true
 
 if [ "$SEL4_PRIMARY" = "1" ]; then
   MARKERS=(
+    "[SEL4] RAM-VERIFY OK"
     "[S7] T4 PASS"
     "[S7.2] T8 PASS"
     "[S7.2] T9 PASS"
