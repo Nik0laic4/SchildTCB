@@ -20,6 +20,7 @@ units = [
   "schild_mls_policy",
   "schild_audit_logger",
   "schild_boot_manager",
+  "schild_passive_dispatcher",
 ]
 
 [tier_a.seams]

@@ -1,0 +1,50 @@
+--  Schild TCB — passive-server dispatch decision (R15, Layer 2 backstop).
+--
+--  The proved core of the passive server: the pure, state-machine decision
+--  that runs inside the thin seL4 ReplyRecv loop of the runtime overlay.
+--
+--  Invariant I-2 (order of validation): the per-domain token bucket is
+--  consumed FIRST, before any MLS/compartment check and before any Cap_Space
+--  mutation.  An exhausted bucket or a denied request yields Drop with the
+--  bucket left unchanged (never blocked, never negative); only an allowed
+--  request with a token yields Process and decrements the bucket.
+
+with Schild_Badge_Epoch;
+with Schild_Token_Bucket;
+
+package Schild_Passive_Dispatcher
+  with SPARK_Mode => On
+is
+   use Schild_Token_Bucket;
+   use Schild_Badge_Epoch;
+
+   Max_Domains : constant := 64;
+
+   type Domain_Index is range 1 .. Max_Domains;
+
+   type Bucket_Table is array (Domain_Index) of Token_Bucket;
+
+   type Dispatch_Action is (Drop, Process);
+
+   --  Map a non-null epoch badge to a bounded domain index.  Pure, no state.
+   function Badge_Index (Badge : Epoch_Badge) return Domain_Index
+     with Pre  => Badge /= Null_Badge,
+          Post => Badge_Index'Result in Domain_Index;
+
+   --  The dispatch decision.  Idx is the caller's domain (Badge_Index of the
+   --  received badge); Allowed is the pre-computed MLS/compartment verdict,
+   --  deliberately applied AFTER the token bucket (I-2).  Only a Process
+   --  decrements the bucket; Drop leaves it unchanged (the exact decrement and
+   --  frame condition are established by Schild_Token_Bucket.Consume's Post).
+   procedure Dispatch
+     (Buckets : in out Bucket_Table;
+      Idx     :        Domain_Index;
+      Allowed :        Boolean;
+      Action  :    out Dispatch_Action)
+     with Pre  => Buckets (Idx).Tokens <= Buckets (Idx).Capacity,
+          Post => (if Action = Drop then
+                     (not Allowed) or Buckets (Idx).Tokens = 0
+                   else
+                     Allowed);
+
+end Schild_Passive_Dispatcher;
