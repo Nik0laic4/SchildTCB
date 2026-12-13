@@ -1,0 +1,29 @@
+# Woodpecker CI (Codeberg's primary CI at ci.codeberg.org).
+# Requires manual onboarding first: request access at
+#   https://codeberg.org/Codeberg-e.V./requests/issues/new?template=ISSUE_TEMPLATE%2fWoodpecker-CI.yaml
+# then enable the repo at https://ci.codeberg.org/repos/add.
+#
+# Mirrors the GitHub build-and-verify gate (bare-metal build + daemon proofs).
+# The full ~1h SPARK sweep stays on GitHub Actions (spark-badge) to respect
+# Woodpecker's shared-resource limits.
+
+steps:
+  build-verify:
+    image: ubuntu:24.04
+    commands:
+      - apt-get update
+      - DEBIAN_FRONTEND=noninteractive apt-get install -y grub-pc-bin grub-common xorriso mtools curl unzip
+      - mkdir -p "$HOME/.local/bin"
+      - curl -fsSL --retry 5 --retry-delay 10 -o alr.zip https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-linux.zip
+      - unzip -o alr.zip -d alr-dist
+      - cp "$(find alr-dist -name alr -type f | head -1)" "$HOME/.local/bin/alr"
+      - chmod +x "$HOME/.local/bin/alr"
+      - export PATH="$HOME/.local/bin:$HOME/.alire/bin:$PATH"
+      - alr -n toolchain --select gnat_native=14.2.1
+      - alr -n toolchain --select gprbuild=22.0.1
+      - alr -n install gnatprove=16.2.0
+      - cd src/schild_core
+      - bash scripts/check_build_lists.sh
+      - ./build.sh
+      - bash scripts/verify.sh
+      - bash scripts/verify_private.sh
