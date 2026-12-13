@@ -392,6 +392,21 @@ is
           Global => null,
           Pre => SchedContext > 0 and TCB_Cap > 0;
 
+   -- Unbind the scheduling context from whatever it is bound to (the last
+   -- active step before the root task goes passive).  No args.
+   function SchedContext_Unbind (SchedContext : Cap_Ref) return Word
+     with Import, Convention => C, External_Name => "schild_sel4_schedcontext_unbind",
+          Global => null,
+          Pre => SchedContext > 0;
+
+   -- Bind a notification to the TCB (bound notification): a signal on it wakes
+   -- the thread while it blocks on an endpoint (passive-server IRQ path).
+   function TCB_Bind_Notification (TCB_Cap : Cap_Ref; Notification : Cap_Ref)
+                                   return Word
+     with Import, Convention => C, External_Name => "schild_sel4_tcb_bind_notification",
+          Global => null,
+          Pre => TCB_Cap > 0 and Notification > 0;
+
    -- Set the endpoint that receives timeout faults when the thread's SC budget
    -- is exhausted (sporadic, budget < period).  MCS only.
    function TCB_Set_Timeout_Endpoint (TCB_Cap : Cap_Ref; Timeout_EP : Cap_Ref)

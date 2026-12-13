@@ -485,6 +485,23 @@ i64 schild_sel4_schedcontext_bind(u64 schedcontext, u64 tcb) {
     return raw_send(schedcontext, info);
 }
 
+/* SchedContext_Unbind (label=35, MCS): unbind the SC from whatever it is bound
+ * to (the initial thread SC — the last active step before going passive).  No
+ * MRs, no extra caps. */
+i64 schild_sel4_schedcontext_unbind(u64 schedcontext) {
+    u64 info = (35ULL<<12)|(0ULL<<7)|0ULL;  /* label=35, extraCaps=0, len=0 */
+    return raw_send(schedcontext, info);
+}
+
+/* TCB_BindNotification (label=14, MCS): bind a notification to the TCB so a
+ * signal on it wakes the thread while it blocks on an endpoint (bound
+ * notification — the passive-server IRQ path).  EC[0] = notification cap. */
+i64 schild_sel4_tcb_bind_notification(u64 tcb, u64 ntfn) {
+    u64 info = (14ULL<<12)|(1ULL<<7)|0ULL;  /* label=14, extraCaps=1, len=0 */
+    set_ec(0, ntfn);
+    return raw_send(tcb, info);
+}
+
 /* TCBSetTimeoutEndpoint (label=9, MCS): set the endpoint that receives timeout
  * faults when this thread's scheduling-context budget is exhausted (sporadic,
  * budget < period).  EC[0] = timeout fault endpoint.  No MRs. */
