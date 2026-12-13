@@ -120,33 +120,30 @@ u64 chainload(u32 mbi_addr, u32 magic)
     u64 skip_end  = (u64)chainloader_end;          /* boot-reuse + chainloader */
     u32 entry     = 0;
     u32 next_mod  = 0x500000;                      /* relocation target > kernel */
+    int sel4_staged = 0;
     int fail      = 0;
 
-    /* Pass 1: find the seL4 module (first module), ELF-load it, hide it. */
+    /* Pass 1: stage ALL modules to safe addresses.  The ELF-load below will
+     * overwrite low RAM (0x100000..0x421000), so the non-kernel modules (root
+     * task, FS daemon) must be copied out of that window FIRST, and the raw
+     * seL4 module must be staged to 0x900000 before it is ELF-loaded. */
     while (tag < tag_end) {
         u32 type = *(u32 *)tag;
         u32 size = *(u32 *)(tag + 4);
         if (type == MB2_TAG_END) break;
         if (type == MB2_TAG_MODULE) {
             mod_t *m = (mod_t *)(tag + 8);
-            if (entry == 0) {
-                /* ELF-load overlap: the raw seL4 module sits in low RAM and
-                 * its PT_LOAD targets (0x100000..) overwrite it as we copy.
-                 * Stage the module to a high temp buffer first, then load. */
-                u32 msz = m->mod_end - m->mod_start;
-                u8  *tmp = (u8 *)(u64)0x900000ULL;
-                u32 k;
+            u32 msz = m->mod_end - m->mod_start;
+            if (!sel4_staged) {
+                /* the seL4 kernel: stage to 0x900000, ELF-load AFTER the loop */
+                u8 *tmp = (u8 *)(u64)0x900000ULL;
                 for (k = 0; k < msz; k++)
                     tmp[k] = ((u8 *)(u64)m->mod_start)[k];
-                entry = elf_load(0x900000);
-                *(u32 *)tag = MB2_TAG_HIDDEN;       /* root task becomes mod #0 */
+                sel4_staged = 1;
+                *(u32 *)tag = MB2_TAG_HIDDEN;   /* root task becomes mod #0 */
             } else {
-                /* Relocate the non-kernel modules (root task, FS daemon) above
-                 * the kernel (0x421000) — GRUB placed them inside the kernel's
-                 * load window, so the ELF-load above would clobber them. */
-                u32 msz = m->mod_end - m->mod_start;
+                /* non-kernel module: relocate above the kernel + rewrite MBI */
                 u32 nstart = (next_mod + 0xFFF) & ~0xFFFU;
-                u32 k;
                 for (k = 0; k < msz; k++)
                     ((u8 *)(u64)nstart)[k] = ((u8 *)(u64)m->mod_start)[k];
                 m->mod_start = nstart;
@@ -157,6 +154,10 @@ u64 chainload(u32 mbi_addr, u32 magic)
         }
         tag += (size + 7) & ~7U;
     }
+
+    /* ELF-load the staged seL4 kernel now that every module is safely out of
+     * the low window. */
+    entry = elf_load(0x900000);
 
     skip_end = max_u64(skip_end, 0xa00000ULL + total_size);
 
