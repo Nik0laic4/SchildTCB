@@ -7,6 +7,11 @@ package body Schild_Passive_Dispatcher
 is
    use Interfaces;
 
+   function Is_Client_Call (Badge : Epoch_Badge) return Boolean is
+   begin
+      return (Badge and Client_Badge_Bit) /= 0;
+   end Is_Client_Call;
+
    function Badge_Index (Badge : Epoch_Badge) return Domain_Index is
       Raw : Unsigned_64 := Unsigned_64 (Badge);
       R   : Unsigned_64 := Raw mod Unsigned_64 (Max_Domains);

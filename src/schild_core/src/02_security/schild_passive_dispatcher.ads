@@ -26,9 +26,18 @@ is
 
    type Dispatch_Action is (Drop, Process);
 
-   --  Map a non-null epoch badge to a bounded domain index.  Pure, no state.
+   --  Bit 63 is reserved for synchronous client calls on the Service_EP.  The
+   --  per-domain endpoint caps are minted with (Epoch_Badge or Client_Badge_Bit);
+   --  async notification words (IRQ 0xE1 and friends) never set bit 63, so the
+   --  runtime loop can branch on it with zero overlap.
+   Client_Badge_Bit : constant Epoch_Badge := 16#8000_0000_0000_0000#;
+
+   function Is_Client_Call (Badge : Epoch_Badge) return Boolean
+     with Post => Is_Client_Call'Result = ((Badge and Client_Badge_Bit) /= 0);
+
+   --  Map a non-null client badge (bit 63 set) to a bounded domain index.
    function Badge_Index (Badge : Epoch_Badge) return Domain_Index
-     with Pre  => Badge /= Null_Badge,
+     with Pre  => Badge /= Null_Badge and then Is_Client_Call (Badge),
           Post => Badge_Index'Result in Domain_Index;
 
    --  The dispatch decision.  Idx is the caller's domain (Badge_Index of the
