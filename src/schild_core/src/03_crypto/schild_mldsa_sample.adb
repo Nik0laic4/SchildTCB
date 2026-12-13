@@ -76,7 +76,7 @@ package body Schild_Mldsa_Sample is
       Schild_Mldsa_Pack.Polyz_Unpack (A, Buf (0 .. 639));
    end Poly_Uniform_Gamma1;
 
-   procedure Poly_Challenge (C : out Poly; Seed : Seed_32) is
+   procedure Poly_Challenge (C : out Poly; Seed : Seed_48) is
       Buf : Schild_Shake.Byte_Array (0 .. 1359);  --  10 SHAKE256 blocks (worst case)
       Signs : Unsigned_64 := 0;
       Pos : Natural := 8;

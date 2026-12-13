@@ -16,6 +16,7 @@ is
    use Schild_Mldsa_Ntt;
 
    subtype Seed_32 is Schild_Shake.Byte_Array (0 .. 31);
+   subtype Seed_48 is Schild_Shake.Byte_Array (0 .. 47);   --  CTILDEBYTES
    subtype Seed_64 is Schild_Shake.Byte_Array (0 .. 63);
 
    TAU    : constant := 49;
@@ -24,6 +25,6 @@ is
    procedure Poly_Uniform (A : out Poly; Seed : Seed_32; Nonce : Unsigned_16);
    procedure Poly_Uniform_Eta (A : out Poly; Seed : Seed_64; Nonce : Unsigned_16);
    procedure Poly_Uniform_Gamma1 (A : out Poly; Seed : Seed_64; Nonce : Unsigned_16);
-   procedure Poly_Challenge (C : out Poly; Seed : Seed_32);
+   procedure Poly_Challenge (C : out Poly; Seed : Seed_48);
 
 end Schild_Mldsa_Sample;
