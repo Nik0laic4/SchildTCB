@@ -51,9 +51,12 @@ is
       Allowed :        Boolean;
       Action  :    out Dispatch_Action)
      with Pre  => Buckets (Idx).Tokens <= Buckets (Idx).Capacity,
-          Post => (if Action = Drop then
-                     (not Allowed) or Buckets (Idx).Tokens = 0
-                   else
-                     Allowed);
+          Post => Buckets (Idx).Tokens <= Buckets (Idx).Capacity
+                  and (for all J in Domain_Index =>
+                         (if J /= Idx then Buckets (J) = Buckets'Old (J)))
+                  and (if Action = Drop then
+                         (not Allowed) or Buckets (Idx).Tokens = 0
+                       else
+                         Allowed);
 
 end Schild_Passive_Dispatcher;

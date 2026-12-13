@@ -67,6 +67,13 @@ is
    IRQ_Handler_Slot    : constant Cap_Ref := Slot_Base + 21;  -- 4117
    IRQ_Ntfn_Badged_Slot : constant Cap_Ref := Slot_Base + 22; -- 4118
 
+   -- Passive server (Stage 8.5): Service_EP + Reply + IRQ scheduling context,
+   -- retyped from the tail non-device untyped at the start of the passive loop.
+   -- Static slots (not BI.Empty_Start-derived) so their >0 Pre is provable.
+   Service_EP_Slot : constant Cap_Ref := Slot_Base + 94;  -- 4190
+   Reply_Obj_Slot  : constant Cap_Ref := Slot_Base + 95;  -- 4191
+   IRQ_SC_Slot     : constant Cap_Ref := Slot_Base + 96;  -- 4192
+
    -- Config Daemon (R3)
    Config_EP_Slot      : constant Cap_Ref := Slot_Base + 23;  -- 4119
    Config_Fault_Slot   : constant Cap_Ref := Slot_Base + 24;  -- 4120

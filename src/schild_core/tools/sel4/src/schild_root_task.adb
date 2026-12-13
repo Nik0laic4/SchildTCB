@@ -13,6 +13,7 @@ with Schild_Watchdog;
 with Schild_Health_Monitor; use Schild_Health_Monitor;
 with Schild_Passive_Dispatcher; use Schild_Passive_Dispatcher;
 with Schild_Badge_Epoch; use Schild_Badge_Epoch;
+with Schild_Token_Bucket; use Schild_Token_Bucket;
 
 procedure Schild_Root_Task with SPARK_Mode => On is
    -- Read the seL4 BootInfo frame as a VALUE (via a C memcpy shim) instead of
@@ -65,9 +66,9 @@ procedure Schild_Root_Task with SPARK_Mode => On is
    --  (token bucket first, then MLS) lives in Schild_Passive_Dispatcher; this
    --  is only the thin seL4 loop + object init.
    procedure Passive_Server is
-      Service_EP_Slot : Schild_Sel4_Syscall.Cap_Ref := BI.Empty_Start;
-      Reply_Obj_Slot  : Schild_Sel4_Syscall.Cap_Ref := BI.Empty_Start + 1;
-      IRQ_SC_Slot     : Schild_Sel4_Syscall.Cap_Ref := BI.Empty_Start + 2;
+      Service_EP_Slot : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Service_EP_Slot;
+      Reply_Obj_Slot  : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Reply_Obj_Slot;
+      IRQ_SC_Slot     : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.IRQ_SC_Slot;
       Untyped_Slot    : Schild_Sel4_Syscall.Cap_Ref := 0;
       Badge           : Word := 0;
       Info            : Word := 0;
@@ -127,6 +128,8 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       --  Single blocking point at the TOP of each iteration (no double Recv).
       Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
       loop
+         pragma Loop_Invariant ((for all I in Domain_Index =>
+                                   Buckets (I).Tokens <= Buckets (I).Capacity));
          if (Badge and Client_Bit) = 0 then
             --  IRQ-word (0xE1): e1000e IRQ + periodic maintenance, then Recv.
             if IRQ_Ntfn_Slot > 0 then
@@ -538,6 +541,20 @@ begin
          Put_Dec (R);
          Put_Str (")" & ASCII.CR & ASCII.LF);
       end if;
+   end;
+
+   --  H88: unit-test Authorize_IPC_Levels (gate logic, no IPC).  Lives here in
+   --  the Tier-A root task (not the Tier-B shim) to avoid the layering cycle
+   --  that d78dc6e removed.  Expected: eq=4/4=1, up=1/4=0, dn=4/1=0 (strict BL).
+   declare
+      R : Word := Word (Schild_MLS_Policy.Authorize_IPC_Levels (4, 4));
+   begin
+      Put_Str ("[H88] Authorize_IPC_Levels: eq=4/4="); Put_Hex (R);
+      R := Word (Schild_MLS_Policy.Authorize_IPC_Levels (1, 4));
+      Put_Str (" up=1/4="); Put_Hex (R);
+      R := Word (Schild_MLS_Policy.Authorize_IPC_Levels (4, 1));
+      Put_Str (" dn=4/1="); Put_Hex (R);
+      Put_Str (ASCII.CR & ASCII.LF);
    end;
 
    -- Stage 8.1B: map e1000e BAR0 MMIO into VSpace for NetServer (0x600000)

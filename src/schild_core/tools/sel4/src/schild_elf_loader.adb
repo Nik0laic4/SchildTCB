@@ -25,8 +25,8 @@ package body Schild_Elf_Loader with SPARK_Mode => Off is
    --  used to copy each freshly-retyped frame before it is mapped into the
    --  daemon VSpace. Must not collide with the image/IPC/shared/MMIO mappings.
    --  0x580000 is inside the image PT (0x400000..0x600000) and free (image ends
-   --  0x468000; IPC=0x500000; shared DMA=0x520000).
-   Scratch_VA : constant Word := 16#480000#;
+   --  0x4C0000; BootInfo=0x4C0000; IPC=0x500000; shared=0x520000..0x560000).
+   Scratch_VA : constant Word := 16#580000#;
    --  Per-page mint destination = Frame_Slot + 64 (frames are retyped at
    --  Frame_Slot..Frame_Slot+N; +64 keeps the copy clear of the next frames and
    --  below MMIO_Frame_Base).  A frame cap is single-mapped, so the
