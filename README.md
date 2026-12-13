@@ -149,6 +149,10 @@ Contributions and feedback are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.
 - [`docs/SCHILD_TCB_AUDIT_REPORT.md`](docs/SCHILD_TCB_AUDIT_REPORT.md) — internal technical review (author's self-assessment).
 - [`docs/technical/AI_BLIND_AUDIT_2026-11.md`](docs/technical/AI_BLIND_AUDIT_2026-11.md) — independent static audit (report and [author's response](docs/technical/AI_BLIND_AUDIT_RESPONSE.md)).
 
+## Acknowledgments
+
+The architecture of this project builds upon decades of research in microkernels, formal verification, and information-flow security. For a full list of the researchers whose work inspired this project, see [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
+
 ## License
 
 The project's own code is licensed under **GPL-2.0-only** (see [`LICENSE`](LICENSE)). Third-party components are under their own licenses — see [`NOTICE.md`](NOTICE.md):

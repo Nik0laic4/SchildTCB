@@ -148,6 +148,10 @@ SKIP_BUILD=1 SEL4_PRIMARY=0 bash scripts/run_tests.sh
 - [`docs/SCHILD_TCB_AUDIT_REPORT.md`](docs/SCHILD_TCB_AUDIT_REPORT.md) — внутренний технический обзор (самооценка автора).
 - [`docs/technical/AI_BLIND_AUDIT_2026-11.md`](docs/technical/AI_BLIND_AUDIT_2026-11.md) — независимый статический аудит (отчёт и [ответ автора](docs/technical/AI_BLIND_AUDIT_RESPONSE.md)).
 
+## Благодарности
+
+Архитектура проекта опирается на десятилетия исследований в области микроядер, формальной верификации и безопасности информационных потоков. Полный список исследователей, чьи работы вдохновили этот проект, — в [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
+
 ## Лицензия
 
 Собственный код проекта распространяется под **GPL-2.0-only** (см. [`LICENSE`](LICENSE)). Сторонние компоненты — под своими лицензиями, см. [`NOTICE.md`](NOTICE.md):
