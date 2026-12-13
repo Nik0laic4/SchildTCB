@@ -65,6 +65,10 @@ if [ "$MODE" = "--full" ] || [ "$MODE" = "full" ]; then
     forbid_axioms "$body"
     forbid_vacuous_post "$body"
   done
+  # On/Off direction rule (Off->On with non-vacuous Pre is a hole).
+  if ! python3 "$(dirname "$0")/check_direction.py"; then
+    FAIL=1
+  fi
   [ "$FAIL" -eq 0 ] && echo "FORBIDDEN CHECK (full tree): PASS"
   exit "$FAIL"
 fi
