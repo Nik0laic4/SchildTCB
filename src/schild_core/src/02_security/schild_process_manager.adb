@@ -30,7 +30,7 @@ is
    -----------------
    -- Find_Process --
    -----------------
-   function Find_Process (Table : Process_Table; Pid : Process_Id) return Slot_Index is
+   function Find_Process (Table : Process_Table; Pid : Epoch_Badge) return Slot_Index is
    begin
       for I in Table'Range loop
          pragma Loop_Invariant
@@ -67,9 +67,9 @@ is
       for I in Table'Range loop
          pragma Loop_Invariant
            (for all J in Table'First .. I - 1 =>
-              Table (J).State = Dead and Table (J).Pid = Null_PID);
+              Table (J).State = Dead and Table (J).Pid = Null_Badge);
          Table (I).State := Dead;
-         Table (I).Pid   := Null_PID;   --  Dead slots carry the null PID.
+         Table (I).Pid   := Null_Badge;   --  Dead slots carry the null PID.
       end loop;
       Schild_Log.Put_Line ("Init: process table initialized (64 slots)");
    end Init_Process_Table;
@@ -79,17 +79,17 @@ is
    ---------------------
    procedure Create_Process
      (Table       : in out Process_Table;
-      Parent_Pid  : in     Process_Id;
+      Parent_Pid  : in     Epoch_Badge;
       Thread_Cap  : in     Cap_Id;
       VSpace_Cap  : in     Cap_Id;
       CNode_Cap   : in     Cap_Id;
       Level       : in     Mls_Level_Type;
-      New_Pid     :    out Process_Id;
+      New_Pid     :    out Epoch_Badge;
       Status      :    out Proc_Status)
    is
       Slot : constant Slot_Index := Find_Free_Slot (Table);
    begin
-      New_Pid := Null_PID;
+      New_Pid := Null_Badge;
       Status  := Table_Full;
 
       if Slot = 0 then
@@ -106,7 +106,7 @@ is
 
       --  Only the root task (empty table) may create a process with no parent.
       --  Enforce the "parent == 0 only for Root Task" restriction.
-      if Parent_Pid = Null_PID then
+      if Parent_Pid = Null_Badge then
          --  Reject if any live process already exists (root must be first).
          if Has_Active_Process (Table) then
             Status := Access_Denied;
@@ -135,10 +135,9 @@ is
       end if;
 
       --  Populate the new slot and mark the process Ready.
-      --  M1: monotonic PID = Slot + Generation * Max_Processes. A reaped slot
-      --  advances its generation, so a stale PID can never alias a successor.
-      New_Pid := Process_Id (Slot) +
-                 Process_Id (Table (Slot).Generation) * Process_Id (Max_Processes);
+      --  M8: single monotonic badge identity (no per-slot generation, so no
+      --  silent saturation — the badge epoch advances without bound).
+      Schild_Badge_Epoch.Allocate_Badge (New_Pid);
       Table (Slot).Pid        := New_Pid;
       Table (Slot).Parent_Pid := Parent_Pid;
       Table (Slot).Thread_Cap := Thread_Cap;
@@ -167,7 +166,7 @@ is
    --------------------
    procedure Terminate_Process
      (Table        : in out Process_Table;
-      Pid          : in     Process_Id;
+      Pid          : in     Epoch_Badge;
       Caller_Level : in     Mls_Level_Type;
       Force        : in     Boolean;
       Status       :    out Proc_Status)
@@ -231,7 +230,7 @@ is
    -----------------
    procedure Wait_Process
      (Table   : in out Process_Table;
-      Pid     : in     Process_Id;
+      Pid     : in     Epoch_Badge;
       Status  :    out Proc_Status)
    is
       Slot : constant Slot_Index := Find_Process (Table, Pid);
@@ -245,18 +244,12 @@ is
 
       if Table (Slot).State = Zombie then
          Table (Slot).State := Dead;
-         Table (Slot).Pid   := Null_PID;   --  Free the PID on reap.
+         Table (Slot).Pid   := Null_Badge;   --  Free the PID on reap.
          --  M1: advance the generation so the slot's next tenant gets a fresh
          --  PID (no immediate reuse). Guarded at the subtype ceiling.
-         if Table (Slot).Generation < Generation_Counter'Last then
-            Table (Slot).Generation := Table (Slot).Generation + 1;
-         else
-            --  M1 ceiling reached: PID alias protection is exhausted.  Fail
-            --  loudly instead of silently freezing the generation (stage 2
-            --  replaces this counter with a monotonic badge epoch).
-            Schild_Log.Put_Line
-              ("Proc: GENERATION SATURATED - PID alias protection lost");
-         end if;
+         --  M8: the badge is the single identity; a reaped slot's old badge
+         --  is simply never re-issued (the epoch is monotonic).  Nothing to
+         --  saturate here.
          Schild_Log.Put_Line ("Proc: process reaped (zombie → dead, PID freed)");
          Status := Success;
       elsif Table (Slot).State = Dead then
@@ -273,7 +266,7 @@ is
    -----------------------
    function Get_Process_Context
      (Table : Process_Table;
-      Pid   : Process_Id) return Process_Context
+      Pid   : Epoch_Badge) return Process_Context
    is
       Slot : constant Slot_Index := Find_Process (Table, Pid);
    begin

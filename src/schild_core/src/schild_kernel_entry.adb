@@ -8,6 +8,7 @@ with System.Machine_Code;
 with Interfaces;
 with Schild_Kernel_State;
 with Schild_Process_Manager;
+with Schild_Badge_Epoch;
 with Schild_Framebuffer;
 with Schild_Server_Init;      --  Server policy self-test.
 with Schild_Server_Security_Policy; --  MLS Bell-LaPadula policy.
@@ -29,6 +30,7 @@ procedure Schild_Kernel_Entry
    Fb_Bpp         : Interfaces.Unsigned_32)
 is
    use Schild_Process_Manager;
+   use Schild_Badge_Epoch;
    -- [SEL4 Stage 3] kernel_end address via safe C helper
    function Get_Kernel_End return Interfaces.Unsigned_64;
    pragma Import (C, Get_Kernel_End, "schild_get_kernel_end");
@@ -60,7 +62,7 @@ is
    Sel4_Result : Integer;
 
 
-   Root_Pid   : Process_Id;
+   Root_Pid   : Epoch_Badge;
    Status     : Proc_Status;
 
    Msg_Boot      : constant String := "[BOOT] Schild TCB MLS audit";
@@ -254,7 +256,7 @@ begin
    end if;
 
    declare
-      Child : Process_Id;
+      Child : Epoch_Badge;
    begin
       Create_Process
         (Table => Schild_Kernel_State.Proc_Table, Parent_Pid => Root_Pid,
@@ -267,7 +269,7 @@ begin
       end if;
 
       declare
-         Bad_Pid : Process_Id; Bad_Status : Proc_Status;
+         Bad_Pid : Epoch_Badge; Bad_Status : Proc_Status;
       begin
          Create_Process
            (Table => Schild_Kernel_State.Proc_Table, Parent_Pid => Child,
@@ -387,7 +389,7 @@ begin
    declare
       use Interfaces;
       P_Table  : Schild_Process_Manager.Process_Table;
-      P1, P2   : Schild_Process_Manager.Process_Id;
+      P1, P2   : Epoch_Badge;
       St       : Schild_Process_Manager.Proc_Status;
       Msg_P1   : constant String := "[PROC] Process 1 running (round ";
       Msg_P2   : constant String := "[PROC] Process 2 running (round ";

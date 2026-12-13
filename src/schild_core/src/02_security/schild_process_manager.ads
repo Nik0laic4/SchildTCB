@@ -3,6 +3,7 @@
 --  enforces Bell-LaPadula on creation, termination and signalling.
 
 with Interfaces;
+with Schild_Badge_Epoch;
 with Schild_Sel4_Ipc;
 with Schild_File_Descriptors;
 with Schild_Signals;
@@ -12,19 +13,11 @@ package Schild_Process_Manager with
 is
    pragma Elaborate_Body;
 
+   use Schild_Badge_Epoch;
    use Schild_Sel4_Ipc;
    use Schild_File_Descriptors;
    use Schild_Signals;
    use type Interfaces.Unsigned_32;
-
-   --  Opaque process identifier (0 is the null PID).
-   type Process_Id is mod 2**32;
-   Null_PID : constant Process_Id := 0;
-
-   --  M1: monotonic PID generation counter. Bounded so that
-   --  PID = Slot + Generation * Max_Processes never reaches Null_PID
-   --  (hard ceiling: 2**26 - 2 reaps per slot).
-   subtype Generation_Counter is Interfaces.Unsigned_32 range 0 .. 2**26 - 2;
 
    --  Lifecycle states of a process.
    type Process_State is (Unborn, Ready, Running, Sleeping, Zombie, Dead);
@@ -38,9 +31,8 @@ is
 
    --  Per-process state: capabilities, descriptors, signals and MLS level.
    type Process_Context is record
-      Pid          : Process_Id := Null_PID;
-      Generation   : Generation_Counter := 0;  -- M1: monotonic PID
-      Parent_Pid   : Process_Id := Null_PID;
+      Pid          : Epoch_Badge := Null_Badge;
+      Parent_Pid   : Epoch_Badge := Null_Badge;
       Thread_Cap   : Cap_Id := Null_Cap;       -- seL4 TCB capability
       VSpace_Cap   : Cap_Id := Null_Cap;       -- Address space
       CNode_Cap    : Cap_Id := Null_Cap;       -- Capability space
@@ -65,21 +57,23 @@ is
    --  Reset the process table to a clean (all-Dead) state.
    procedure Init_Process_Table (Table : out Process_Table)
    with Post => (for all I in Table'Range =>
-                   Table (I).State = Dead and Table (I).Pid = Null_PID);
+                   Table (I).State = Dead and Table (I).Pid = Null_Badge);
 
    --  Create a process owned by Parent_Pid with the given capabilities.
    procedure Create_Process
      (Table       : in out Process_Table;
-      Parent_Pid  : in     Process_Id;
+      Parent_Pid  : in     Epoch_Badge;
       Thread_Cap  : in     Cap_Id;
       VSpace_Cap  : in     Cap_Id;
       CNode_Cap   : in     Cap_Id;
       Level       : in     Mls_Level_Type;
-      New_Pid     :    out Process_Id;
+      New_Pid     :    out Epoch_Badge;
       Status      :    out Proc_Status)
    with
+     Global => (In_Out => Schild_Badge_Epoch.Next_Epoch),
+     Pre    => Schild_Badge_Epoch.Next_Epoch < Epoch_Badge'Last,
      Post => (if Status = Success then
-                New_Pid /= Null_PID
+                New_Pid /= Null_Badge
                   and (for some I in Table'Range =>
                          Table (I).Pid = New_Pid
                            and Table (I).Parent_Pid = Parent_Pid
@@ -92,12 +86,12 @@ is
    --  Terminate a process; fails with Mls_Violation if the caller is below it.
    procedure Terminate_Process
      (Table        : in out Process_Table;
-      Pid          : in     Process_Id;
+      Pid          : in     Epoch_Badge;
       Caller_Level : in     Mls_Level_Type;
       Force        : in     Boolean;
       Status       :    out Proc_Status)
    with
-     Pre  => Pid /= Null_PID,
+     Pre  => Pid /= Null_Badge,
      Post => (if Status = Mls_Violation then
                 Table = Table'Old  -- no control-up: the target is untouched
               else
@@ -106,19 +100,19 @@ is
    --  Wait for a child process to exit.
    procedure Wait_Process
      (Table   : in out Process_Table;
-      Pid     : in     Process_Id;
+      Pid     : in     Epoch_Badge;
       Status  :    out Proc_Status)
    with Post => (if Status = Success then
                    (for some I in Table'Range =>
                       Table'Old (I).Pid = Pid
                         and Table'Old (I).State = Zombie
                         and Table (I).State = Dead
-                        and Table (I).Pid = Null_PID));
+                        and Table (I).Pid = Null_Badge));
 
    --  Return the stored context of a process.
    function Get_Process_Context
      (Table : Process_Table;
-      Pid   : Process_Id) return Process_Context
+      Pid   : Epoch_Badge) return Process_Context
    with Post => (if (for some I in Table'Range =>
                        Table (I).Pid = Pid and Table (I).State /= Dead)
                  then Get_Process_Context'Result.Pid = Pid
@@ -155,7 +149,7 @@ private
                    (for all I in Table'Range => Table (I).State /= Dead)
                  else
                    Table (Find_Free_Slot'Result).State = Dead);
-   function Find_Process (Table : Process_Table; Pid : Process_Id) return Slot_Index
+   function Find_Process (Table : Process_Table; Pid : Epoch_Badge) return Slot_Index
    with Post => (if Find_Process'Result = 0 then
                    (for all I in Table'Range =>
                       not (Table (I).Pid = Pid and Table (I).State /= Dead))
