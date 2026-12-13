@@ -82,3 +82,15 @@ witness = "fs smoke test"
 [tier_b.units.Schild_Launch_Model]
 body = "off_ledgered"
 witness = "boot smoke test"
+
+[tier_b.units.Schild_Badge_Epoch]
+body = "on_proved"
+
+[tier_b.units.Schild_Token_Bucket]
+body = "on_proved"
+
+[tier_b.units.Schild_Kernel_Effect_Model]
+body = "on_proved"
+
+[tier_b.units.Schild_Kernel_Wrappers]
+body = "on_proved"
