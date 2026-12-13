@@ -37,6 +37,7 @@ typedef struct {
 
 /* External functions from loader.c */
 extern int  schild_sel4_init(unsigned long long, unsigned long long, Schild_Platform_BootInfo *);
+extern int  schild_sel4_zero_ram(unsigned long long, unsigned long long);
 extern void schild_sel4_dump_bootinfo(const Schild_Platform_BootInfo *);
 extern void schild_sel4_launch(void);
 
@@ -53,6 +54,9 @@ int schild_sel4_launch_init(unsigned long long multiboot_info_addr,
     int rc = schild_sel4_init(multiboot_info_addr, kernel_end_addr,
                             &g_sel4_platform);
     if (rc == 0) {
+        /* AS9: zero + verify the RAM below the kernel before handing off. */
+        if (schild_sel4_zero_ram(multiboot_info_addr, kernel_end_addr) != 0)
+            return 3;   /* RAM-VERIFY FAIL */
         schild_sel4_dump_bootinfo(&g_sel4_platform);
         schild_sel4_launch();
     }

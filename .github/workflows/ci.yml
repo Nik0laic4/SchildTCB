@@ -82,6 +82,10 @@ jobs:
           cd src/schild_core
           python3 scripts/gen_seams.py --check
 
+      - name: Patch surface gate (check_patch_surface)
+        run: |
+          bash scripts/check_patch_surface.sh
+
       - name: Build (bare-metal kernel + ISO)
         run: |
           cd src/schild_core

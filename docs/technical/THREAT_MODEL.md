@@ -217,7 +217,8 @@ The following are **trusted, not re-proven**, and must be listed explicitly:
   functional-correctness proof (strongest for the verified ARM configuration;
   x86_64 MCS is weaker — upstream). We accept this as the root of trust.
 - **Local patches.** `patches/` contains kernel modifications (`seL4-smap.patch`,
-  `seL4-object-zeroing.patch`, `seL4-framebuffer*.patch` (×3),
+  `seL4-object-zeroing.patch`, `seL4-framebuffer.patch`,
+  `seL4-framebuffer-console.patch`, `seL4-framebuffer-wc.patch`,
   `seL4-max-num-drhu.patch`, `seL4-bootinfo-8k-untyped.patch`, and
   `seL4-load-image-above-kernel.patch`).
   These alter the verified kernel; they are **reviewed but not re-proven**, so
@@ -407,10 +408,18 @@ Expand to include:
 
 - **Upstream seL4** — as before.
 - **Local patches** — `patches/seL4-smap.patch`,
-  `seL4-object-zeroing.patch`, `seL4-framebuffer*.patch` (x3),
-  `seL4-max-num-drhu.patch`, `seL4-bootinfo-8k-untyped.patch`.
+  `seL4-framebuffer.patch`, `seL4-framebuffer-console.patch`,
+  `seL4-framebuffer-wc.patch`, `seL4-max-num-drhu.patch`,
+  `seL4-bootinfo-8k-untyped.patch`.
   Each modifies verified kernel; reviewed but not re-proven. **AS8**: if any
   patch introduces a defect, the transferred guarantee is void.
+- **Loader zeroing** — `schild_sel4_zero_ram()` in the ring-0 loader
+  (`schild_sel4_loader.c`): non-temporal zero of every E820_RAM region above
+  the kernel+root-task image, then a read-back verification (`RAM-VERIFY FAIL`
+  → stop). **AS9**: the boot assumption "the kernel receives zeroed RAM" is
+  discharged by own tested code below the kernel, not by the verified kernel.
+  The `seL4-object-zeroing.patch` is therefore off by default
+  (`SCHILD_HARDEN_ZEROING=1` re-enables it as defense-in-depth).
 - **Syscall seam** — `Schild_Sel4_Syscall` body (1767 lines Off), C shims.
   AS6 above.
 - **Spec Tier B** — contracts of Tier B services called from Tier A. AS7 above.

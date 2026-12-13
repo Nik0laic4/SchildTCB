@@ -55,6 +55,10 @@ for p in "$PATCH_DIR"/*.patch; do
     echo "Skipping $(basename "$p") (SKIP_SMAP_PATCH=1) ..."
     continue
   fi
+  if [ "${SCHILD_HARDEN_ZEROING:-0}" != "1" ] && [[ "$p" == *"object-zeroing"* ]]; then
+    echo "Skipping $(basename "$p") (AS9: loader zeroes RAM below the kernel; SCHILD_HARDEN_ZEROING=1 to re-enable) ..."
+    continue
+  fi
   echo "Applying $(basename "$p") ..."
   patch -p1 < "$p"
 done

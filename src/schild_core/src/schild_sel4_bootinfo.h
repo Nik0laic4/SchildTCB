@@ -74,6 +74,8 @@ extern "C" {
 int  schild_sel4_init(unsigned long long multiboot_info_addr,
                     unsigned long long kernel_end_addr,
                     Schild_Platform_BootInfo *platform_boot);
+int  schild_sel4_zero_ram(unsigned long long multiboot_info_addr,
+                          unsigned long long kernel_end_addr);
 void schild_sel4_dump_bootinfo(const Schild_Platform_BootInfo *pb);
 void schild_sel4_launch(void) __attribute__((noreturn));
 

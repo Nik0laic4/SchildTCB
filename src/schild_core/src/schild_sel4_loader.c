@@ -580,3 +580,83 @@ void schild_sel4_launch(void)
     );
     __asm__ volatile("hlt"); for(;;){__asm__ volatile("hlt");}
 }
+
+/* ============================================================
+ * AS9: zero E820_RAM below the kernel + read-back verification
+ * ============================================================ */
+
+static void nt_zero(u64 addr, u64 len)
+{
+    /* Non-temporal (streaming) 8-byte stores avoid polluting the cache and
+     * are the fast path for bulk RAM zeroing; sfence makes them visible
+     * before the read-back. */
+    volatile u64 *p = (volatile u64 *)(unsigned long)addr;
+    u64 n = len >> 3;
+    u64 i;
+    for (i = 0; i < n; i++)
+        __asm__ volatile ("movnti %0, (%1)" :: "r"(0ULL), "r"(&p[i]) : "memory");
+    __asm__ volatile ("sfence" ::: "memory");
+}
+
+/* Zero every E820_RAM region above the kernel+root-task image, then read the
+ * whole zeroed span back and OR every 8-byte word: any set bit means the
+ * store did not stick, so the boot assumption is not discharged.  Returns 0
+ * on verified-zero, 1 on RAM-VERIFY FAIL. */
+int schild_sel4_zero_ram(unsigned long long multiboot_info_addr,
+                         unsigned long long kernel_end_addr)
+{
+    u32 *mbi = (u32 *)(unsigned long)multiboot_info_addr;
+    u32 total_size = mbi[0];
+    u8  *tag_ptr   = (u8 *)(mbi + 2);
+    u8  *tag_end   = (u8 *)mbi + total_size;
+    u64 acc = 0;
+
+    while (tag_ptr < tag_end) {
+        u32 tag_type = *(u32 *)tag_ptr;
+        u32 tag_size = *(u32 *)(tag_ptr + 4);
+
+        if (tag_type == MB2_TAG_END) break;
+
+        if (tag_type == MB2_TAG_MMAP) {
+            u32 entry_size   = *(u32 *)(tag_ptr + 8);
+            u8  *entries     = tag_ptr + 16;
+            u32 num_entries  = (tag_size - 16) / entry_size;
+            u32 ei;
+
+            for (ei = 0; ei < num_entries; ei++) {
+                mb2_mmap_entry_t *ent =
+                    (mb2_mmap_entry_t *)(entries + ei * entry_size);
+
+                if (ent->type != 1)   /* E820_RAM only */
+                    continue;
+
+                u64 base  = ent->base_addr;
+                u64 end   = base + ent->length;
+                u64 start = base;
+                if (start < kernel_end_addr)
+                    start = kernel_end_addr;   /* keep kernel/root/boot image */
+                if (start >= end)
+                    continue;
+
+                nt_zero(start, end - start);
+
+                {
+                    volatile u64 *rp = (volatile u64 *)(unsigned long)start;
+                    u64 n = (end - start) >> 3;
+                    u64 i;
+                    for (i = 0; i < n; i++)
+                        acc |= rp[i];
+                }
+            }
+        }
+
+        tag_ptr += (tag_size + 7) & ~7U;
+    }
+
+    if (acc != 0) {
+        uart_puts("\r\n[SEL4] RAM-VERIFY FAIL\r\n");
+        return 1;
+    }
+    uart_puts("\r\n[SEL4] RAM-VERIFY OK\r\n");
+    return 0;
+}
