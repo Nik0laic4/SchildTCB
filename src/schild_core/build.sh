@@ -108,6 +108,13 @@ echo "=== Link ==="
 "$TOOL/gcc" -nostdlib -T linker.ld -z noexecstack -z now -o schild_os.elf "$O"/*.o 2>&1
 echo "  -> $(wc -c < schild_os.elf) bytes"
 
+# === Stage-0 chainloader (AS9: zero RAM below the kernel + honest handoff) ===
+echo "=== Chainloader ==="
+"$TOOL/gcc" "${CFLAGS[@]}" -c -o "$O/chainloader_c.o" src/chainloader.c -Wno-unused-parameter
+"$TOOL/as" --64 -o "$O/chainloader.o" src/chainloader.S
+"$TOOL/gcc" -nostdlib -N -T chainloader.ld -z noexecstack -o chainloader.elf "$O/chainloader.o" "$O/chainloader_c.o" 2>&1
+echo "  -> $(wc -c < chainloader.elf) bytes"
+
 # === ISO image with optional seL4 module ===
 mkdir -p build/iso/boot/grub
 cp schild_os.elf build/iso/boot/
@@ -176,6 +183,7 @@ if [ "${SEL4_PRIMARY:-0}" = "1" ]; then
 
    rm -rf build/sel4_iso/boot/grub
    mkdir -p build/sel4_iso/boot/grub
+   cp chainloader.elf build/sel4_iso/boot/chainloader.elf
    cp "$SEL4_KERNEL" build/sel4_iso/boot/sel4_kernel.elf
    cp "$BOOT_ELF" build/sel4_iso/boot/bootstrap.elf
    FS_ELF="tools/sel4/obj/root_task/fs_daemon.elf"
@@ -187,7 +195,8 @@ insmod efi_gop
 set gfxmode=auto
 set timeout=0
 menuentry "seL4 + Ada Root Task" {
-    multiboot2 /boot/sel4_kernel.elf
+    multiboot2 /boot/chainloader.elf
+    module2 /boot/sel4_kernel.elf
     module2 /boot/bootstrap.elf
     module2 /boot/fs_daemon.elf
     boot;
