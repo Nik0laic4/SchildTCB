@@ -12,6 +12,37 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.80 (2026-12-13) — passive-server regressions fixed: verify VCs + NetServer scratch + H88
+
+**The passive-server runtime inlay (`4decb74`/`f3ff509`) shipped with two defects
+that the gates caught — 7 unproved VCs in the Tier-A root task, and a NetServer
+init hang — plus a stale `[H88]` marker left by `d78dc6e`.**
+
+- **`verify.sh` 7 → 0 unproved VCs.** The `Passive_Server` inlay created its
+  objects in runtime-derived cap slots (`BI.Empty_Start`, `+1`, `+2`); the
+  `Pre => Src > 0` / `SchedContext > 0` of `Recv`/`ReplyRecv`/`SchedContext_*`
+  is unprovable from a C-shim value. The dispatch loop over `Buckets` had no
+  invariant and `Dispatch`'s `Post` never stated the frame. Fixed: static slots
+  `Service_EP_Slot`/`Reply_Obj_Slot`/`IRQ_SC_Slot` = `Slot_Base+94..96`
+  (4190–4192), `pragma Loop_Invariant` over `Buckets`, and a strengthened
+  `Dispatch` `Post` (`Buckets (Idx).Tokens <= Capacity` + the frame
+  `Buckets'Old (J)`, never `Buckets (J)'Old`).
+- **`run_tests.sh` NetServer init hang.** Bisected to `4decb74`: linking the
+  passive units grew `root_task.elf` so the ELF-loader `Scratch_VA` 0x480000
+  fell inside the image (the RW segment now ends at 0x4BF858); the scratch
+  mapping corrupted the embedded `netserver.elf` blob, so the NetServer faulted
+  on its stack before `netserver_main`. Fixed: `Scratch_VA := 0x580000`
+  (above the shared frames, below the MMIO window). A stack-less `'A'` marker in
+  `netserver.S` discriminated "never scheduled" vs "faults on entry" — it was
+  the latter.
+- **H88 self-test restored** in the Tier-A `schild_root_task.adb` (after the MLS
+  launch). `d78dc6e` dropped it from the Tier-B shim as a layering cycle and
+  left the `run_tests.sh` marker stale; the test now lives where
+  `Schild_MLS_Policy` is already a Tier-A dependency.
+
+**gates:** `verify.sh` proved · `verify_private.sh` proved · `run_tests.sh`
+27/27 · `check_build_lists.sh` PASS (runtime copies in sync).
+
 ## v0.79 (2026-12-11) — PQC step 2: ML-KEM NTT (mod 3329)
 
 **ML-KEM number-theoretic transform over Z_q[X]/(X^256+1), q = 3329 (FIPS 203 / Kyber).**
