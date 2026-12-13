@@ -17,6 +17,15 @@ BUILD_ROOT="$(cd ../../../.. && pwd)"
 PREFIX_MAP_ADA=(-fdebug-prefix-map="${BUILD_ROOT}=.")
 PREFIX_MAP_C=(-fdebug-prefix-map="${BUILD_ROOT}=." -fmacro-prefix-map="${BUILD_ROOT}=.")
 
+# Hardened profile (test-only, "leg 3" witness): HARDENED_ASSERT=1 adds
+# -gnata (Assertion_Policy => Check) so the runtime mirror of pragma Assert /
+# Pre / Post is enforced during the boot smoke test.  Off by default.
+HARDENED_ASSERT="${HARDENED_ASSERT:-0}"
+HARDENED_FLAGS=()
+if [ "$HARDENED_ASSERT" = "1" ]; then
+  HARDENED_FLAGS=(-gnata)
+fi
+
 # IOMMU (VT-d): -DSCHILD_IOMMU shifts the X86 arch invocation labels in the C
 # shim (CONFIG_IOMMU inserts 3 extra labels).  Set SCHILD_IOMMU=1 when the
 # kernel was built with KERNEL_IOMMU=ON.
@@ -77,7 +86,7 @@ echo "  [RT] Building Ada root task..."
 
 # Ada compilation
 # SHA-256 compression core (proved) — dependency of HMAC-SHA256; compile first.
-if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${PREFIX_MAP_ADA[@]}" \
+if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
     -I"$OBJ" -Isrc -I../../src -I../../src/03_crypto \
     -o "$OBJ/schild_sha256_compress.o" ../../src/03_crypto/schild_sha256_compress.adb 2>&1; then
     echo "  [RT] ERROR: schild_sha256_compress.adb"
@@ -86,7 +95,7 @@ fi
 
 # HMAC-SHA256 lives in ../../src/03_crypto (single source of truth); compile it
 # first so its dependents (Boot Manager) can resolve the spec/ALI.
-if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${PREFIX_MAP_ADA[@]}" \
+if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
     -I"$OBJ" -Isrc -I../../src -I../../src/03_crypto \
     -o "$OBJ/schild_hmac_sha256.o" ../../src/03_crypto/schild_hmac_sha256.adb 2>&1; then
     echo "  [RT] ERROR: schild_hmac_sha256.adb"
@@ -94,7 +103,7 @@ if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -
 fi
 
 # C9 health monitor (proved) — dependency of the root task; compile first.
-if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${PREFIX_MAP_ADA[@]}" \
+if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
     -I"$OBJ" -Isrc -I../../src -I../../src/03_crypto \
     -o "$OBJ/schild_health_monitor.o" src/schild_health_monitor.adb 2>&1; then
     echo "  [RT] ERROR: schild_health_monitor.adb"
@@ -104,7 +113,7 @@ fi
 for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boot_manager schild_hm_model schild_launch_model schild_watchdog schild_root_task schild_sel4_syscall schild_sel4_bootinfo schild_net_server schild_elf_loader schild_bootstrap; do
     SF="src/${src}.adb"
     [ -f "$OVERLAY/${src}.adb" ] && SF="$OVERLAY/${src}.adb"
-    if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${PREFIX_MAP_ADA[@]}" \
+    if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
         -I"$OBJ" -Isrc -I../../src -I../../src/03_crypto -I../../src/01_hardware -I../../src/04_userland \
         -o "$OBJ/${src}.o" "$SF" 2>&1; then
         echo "  [RT] ERROR: ${src}.adb"
@@ -132,7 +141,7 @@ for spec in \
      ../../src/04_userland/schild_net_stack \
      src/schild_fs_server; do
     b="$(basename "$spec")"
-    if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${PREFIX_MAP_ADA[@]}" \
+    if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
         $DRV_INC -o "$OBJ/${b}.o" "${spec}.adb" 2>&1; then
         echo "  [RT] ERROR: ${b}.adb"
         exit 1

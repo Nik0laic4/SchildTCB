@@ -16,6 +16,17 @@ PREFIX_MAP_C=(-fdebug-prefix-map="${BUILD_ROOT}=." -fmacro-prefix-map="${BUILD_R
 SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || echo 0)}"
 export SOURCE_DATE_EPOCH
 
+# Hardened profile (test-only, "leg 3" of the three-legged witness):
+# HARDENED_ASSERT=1 compiles with Assertion_Policy => Check (-gnata), so the
+# runtime mirror of every pragma Assert / Pre / Post is enforced during the
+# boot smoke test.  Off by default (proof-time contracts are zero-cost).
+HARDENED_ASSERT="${HARDENED_ASSERT:-0}"
+HARDENED_FLAGS=()
+if [ "$HARDENED_ASSERT" = "1" ]; then
+   HARDENED_FLAGS=(-gnata)
+   echo "  (hardened profile: Assertion_Policy => Check enabled)"
+fi
+
 TOOL="${TOOL:-$HOME/.local/share/alire/toolchains/gnat_native_14.2.1_06bb3def/bin}"
 # Fall back to any installed gnat_native toolchain if the pinned version is
 # absent (e.g. on CI where `alr toolchain --select gnat_native` may install a
@@ -71,7 +82,7 @@ for d in $ADA_DIRS; do
          schild_sgx_manager|schild_tme_manager|schild_mmap_parser|schild_net_queue) continue ;;
        esac
     fi
-    "$TOOL/gcc" -c --RTS="$RTS" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${PREFIX_MAP_ADA[@]}" \
+    "$TOOL/gcc" -c --RTS="$RTS" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
       $GEN_INC -I"$O" -Isrc -Isrc/01_hardware -Isrc/02_security -Isrc/03_crypto -Isrc/04_userland \
       -o "$O/${base}.o" "$f" >"$O/${base}.log" 2>&1
     if [ $? -ne 0 ]; then
