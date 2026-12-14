@@ -69,10 +69,10 @@ void schild_dump_raw_bootinfo(u64 bi_frame) {
 #  define LBL_X86IRQMSI          58
 #endif
 
-static void set_mr(int n, u64 v) { volatile u64 *b=(volatile u64*)schild_ipc_buf_addr; b[MR_BASE+n]=v; }
-static void set_ec(int n, u64 v) { volatile u64 *b=(volatile u64*)schild_ipc_buf_addr; b[EXTRA_BASE+n]=v; }
+void set_mr(int n, u64 v) { volatile u64 *b=(volatile u64*)schild_ipc_buf_addr; b[MR_BASE+n]=v; }
+void set_ec(int n, u64 v) { volatile u64 *b=(volatile u64*)schild_ipc_buf_addr; b[EXTRA_BASE+n]=v; }
 
-static i64 raw_send(u64 dest, u64 info) {
+i64 raw_send(u64 dest, u64 info) {
     i64 r;
     /* MR[0..3] must be in R10, R8, R9, R15 (hardware msg registers).
      * MR[4+] go via IPC buffer. */

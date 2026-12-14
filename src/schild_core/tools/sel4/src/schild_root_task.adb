@@ -119,6 +119,22 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       R := Schild_Sel4_Syscall.TCB_Bind_Notification (1, IRQ_Ntfn_Slot);
       if R /= 0 then Put_Str ("[PASSIVE] init fail: TCB bind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
 
+      --  R15 Step 1: program the PIT (~100 Hz / 10 ms) before the thread goes
+      --  passive.  Active syscalls must complete before SchedContext_Unbind.
+      declare
+         R : Word := Schild_Sel4_Syscall.Program_PIT
+           (7,  -- seL4_CapIOPortControl (root CNode slot 7)
+            Schild_Sel4_Syscall.PIT_IOPort_Slot,  -- 4193
+            2);  -- seL4_CapInitThreadCNode
+      begin
+         if R = 0 then
+            Put_Str ("[PIT] programmed ok" & ASCII.CR & ASCII.LF);
+         else
+            Put_Str ("[PIT] program FAIL "); Put_Hex (R); Put_Str (ASCII.CR & ASCII.LF);
+            loop null; end loop;
+         end if;
+      end;
+
       --  Last active step: unbind the initial SC -> the thread is passive.
       R := Schild_Sel4_Syscall.SchedContext_Unbind (14);
       if R /= 0 then Put_Str ("[PASSIVE] init fail: SC unbind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;

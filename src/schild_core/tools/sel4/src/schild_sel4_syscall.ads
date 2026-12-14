@@ -73,6 +73,8 @@ is
    Service_EP_Slot : constant Cap_Ref := Slot_Base + 94;  -- 4190
    Reply_Obj_Slot  : constant Cap_Ref := Slot_Base + 95;  -- 4191
    IRQ_SC_Slot     : constant Cap_Ref := Slot_Base + 96;  -- 4192
+   -- R15 Step 1: slot where the PIT IOPort cap (0x40..0x43) is issued.
+   PIT_IOPort_Slot : constant Cap_Ref := Slot_Base + 97;  -- 4193
 
    -- Config Daemon (R3)
    Config_EP_Slot      : constant Cap_Ref := Slot_Base + 23;  -- 4119
@@ -250,6 +252,42 @@ is
      with Import, Convention => C, External_Name => "schild_sel4_cnode_mint",
           Global => null,
           Pre => Dest_CNode > 0 and Src_CNode > 0;
+
+   -- R15 Step 1: IOPort for the PIT (bus-level I/O port control, no direct outb).
+   function IOPort_Control_Issue
+     (IOPort_Control : Cap_Ref;
+      First_Port     : Word;
+      Last_Port      : Word;
+      Root_CNode     : Cap_Ref;
+      Index          : Word;
+      Depth          : Word) return Word
+     with Import, Convention => C, External_Name => "schild_sel4_ioport_control_issue",
+          Global => null,
+          Pre => IOPort_Control > 0 and Root_CNode > 0;
+
+   function IOPort_Out8
+     (IOPort_Cap : Cap_Ref;
+      Port       : Word;
+      Data       : Word) return Word
+     with Import, Convention => C, External_Name => "schild_sel4_ioport_out8",
+          Global => null,
+          Pre => IOPort_Cap > 0;
+
+   function CNode_Delete
+     (CNode : Cap_Ref;
+      Index : Word;
+      Depth : Word) return Word
+     with Import, Convention => C, External_Name => "schild_sel4_cnode_delete",
+          Global => null,
+          Pre => CNode > 0;
+
+   function Program_PIT
+     (IOPort_Control : Cap_Ref;
+      IOPort_Slot    : Cap_Ref;
+      CNode          : Cap_Ref) return Word
+     with Import, Convention => C, External_Name => "schild_sel4_program_pit",
+          Global => null,
+          Pre => IOPort_Control > 0 and IOPort_Slot > 0 and CNode > 0;
 
    function TCB_Resume (TCB_Cap : Cap_Ref) return Word
      with Import, Convention => C, External_Name => "schild_sel4_tcb_resume",
