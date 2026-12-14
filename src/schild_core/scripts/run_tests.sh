@@ -64,7 +64,7 @@ if [ "$SEL4_PRIMARY" = "0" ]; then
   python3 mkschildfs.py /tmp/schildfs_gap.img >/dev/null 2>&1
   dd if=/dev/zero of="$NVME_IMG" bs=512 count=4096 status=none
   dd if=/tmp/schildfs_gap.img of="$NVME_IMG" bs=512 seek=2016 conv=notrunc status=none
-  EXTRA_FLAGS="-smp 8 -drive file=$NVME_IMG,if=none,id=nvme0 -device nvme,serial=SCHILD0001,drive=nvme0"
+  EXTRA_FLAGS="-smp 8 -drive file=$NVME_IMG,format=raw,if=none,id=nvme0 -device nvme,serial=SCHILD0001,drive=nvme0"
 fi
 # seL4 (W7): NVMe controller + GPT-gap drive image carrying the SchildFS
 # structures at LBA 2016..2047 (see mkschildfs.py).
@@ -73,7 +73,7 @@ if [ "$SEL4_PRIMARY" = "1" ]; then
   python3 mkschildfs.py /tmp/schildfs_gap.img >/dev/null 2>&1
   dd if=/dev/zero of="$NVME_IMG" bs=512 count=4096 status=none
   dd if=/tmp/schildfs_gap.img of="$NVME_IMG" bs=512 seek=2016 conv=notrunc status=none
-  EXTRA_FLAGS="-drive file=$NVME_IMG,if=none,id=nvme0 -device nvme,serial=SCHILD0001,drive=nvme0"
+  EXTRA_FLAGS="-drive file=$NVME_IMG,format=raw,if=none,id=nvme0 -device nvme,serial=SCHILD0001,drive=nvme0"
 fi
 
 echo "Booting $ISO in QEMU (timeout ${QEMU_TIMEOUT}s) ..."
