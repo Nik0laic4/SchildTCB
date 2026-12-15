@@ -1695,9 +1695,10 @@ is
           Put_String (ASCII.CR & ASCII.LF); return 2;
        end if;
 
-       -- 3. Badged copy @ 4118 (badge 0xE1) so NBRecv can detect the signal.
+       -- 3. Badged copy @ 4118 (badge 0x0001, bit 0 = e1000e) so the passive
+       -- loop can tell the e1000e IRQ apart from the PIT timer (bit 1, 0x0002).
        R := CNode_Mint (CNode_Slot, IRQ_Ntfn_Badged_Slot, Root_Depth,
-                        CNode_Slot, IRQ_Ntfn_Slot, Root_Depth, 16#F#, 16#E1#);
+                        CNode_Slot, IRQ_Ntfn_Slot, Root_Depth, 16#F#, 16#0001#);
        if R /= 0 then
           Put_String ("[S8.3] Mint badge FAIL"); Put_Hex (R);
           Put_String (ASCII.CR & ASCII.LF); return 3;
@@ -1740,7 +1741,7 @@ is
           Put_String (ASCII.CR & ASCII.LF); return 5;
        end if;
 
-       Put_String ("[S8.3] e1000e IRQ wired: ntfn@4118 (badge 0xE1), handler@4117, GSI=");
+       Put_String ("[S8.3] e1000e IRQ wired: ntfn@4118 (badge 0x0001), handler@4117, GSI=");
        Put_Dec (Net_GSI);
        Put_String (ASCII.CR & ASCII.LF);
        return 0;

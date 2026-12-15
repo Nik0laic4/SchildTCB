@@ -147,8 +147,8 @@ procedure Schild_Root_Task with SPARK_Mode => On is
          pragma Loop_Invariant ((for all I in Domain_Index =>
                                    Buckets (I).Tokens <= Buckets (I).Capacity));
          if (Badge and Client_Bit) = 0 then
-            --  IRQ-word (0xE1): e1000e IRQ + periodic maintenance, then Recv.
-            if IRQ_Ntfn_Slot > 0 then
+            --  IRQ-word (badge 0x0001): e1000e IRQ + periodic maintenance, then Recv.
+            if (Badge and 1) /= 0 then
                Put_Str ("[IRQ] e1000e interrupt" & ASCII.CR & ASCII.LF);
                if Health_Ok (1) then
                   declare
