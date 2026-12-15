@@ -123,3 +123,43 @@ long long schild_sel4_program_pit(u64 ioport_control, u64 ioport_slot, u64 cnode
     if (r != 0) return r;
     return schild_sel4_cnode_delete(cnode, ioport_slot, 64ULL);
 }
+
+/* ─── R15 Step 4: flooder test client (a second TCB in the root VSpace) ────
+ * Runs as a separate thread (launched by Launch_Flooder), sharing the root
+ * VSpace.  It blocks on Recv(EP=1<<60, reply=3<<60); on op=97 it replies to the
+ * trigger and then floods the passive server's Service_EP (slot 4) with 1000
+ * Calls.  The token bucket serves 16 and drops the 17th. */
+void flooder_main(void) {
+    extern long long schild_sel4_recv(u64 src, u64 reply);
+    extern long long schild_sel4_reply_only(u64 reply, u64 info);
+    extern long long schild_sel4_replyrecv(u64 src, u64 info, u64 reply);
+    extern long long schild_sel4_call(u64 dest, u64 mr0, u64 mr1);
+    extern volatile u64 schild_recv_mr[4];
+    extern volatile u64 schild_reply_mr[4];
+
+    u64 ep    = (1ULL << 60);  /* own-CSpace slot 1 = EP */
+    u64 reply = (3ULL << 60);  /* own-CSpace slot 3 = reply */
+    u64 badge = schild_sel4_recv(ep, reply);
+
+    for (;;) {
+        u64 op = schild_recv_mr[0];
+        if (op == 97) {
+            schild_reply_mr[0] = 0; schild_reply_mr[1] = 0;
+            schild_reply_mr[2] = 0; schild_reply_mr[3] = 0;
+            schild_sel4_reply_only(reply, 1ULL);
+            {
+                int i;
+                for (i = 0; i < 1000; i++) {
+                    (void)schild_sel4_call((4ULL << 60), 0, 0);
+                }
+            }
+            badge = schild_sel4_recv(ep, reply);
+            continue;
+        }
+        schild_reply_mr[0] = 0;
+        badge = schild_sel4_replyrecv(ep, 1ULL, reply);
+    }
+}
+
+u64 schild_flooder_entry_addr(void) { return (u64)(void*)flooder_main; }
+u64 schild_flooder_stack_addr(void) { return 0x592000ULL; }  /* stack frame @0x591000 */

@@ -75,6 +75,14 @@ is
    IRQ_SC_Slot     : constant Cap_Ref := Slot_Base + 96;  -- 4192
    -- R15 Step 1: slot where the PIT IOPort cap (0x40..0x43) is issued.
    PIT_IOPort_Slot : constant Cap_Ref := Slot_Base + 97;  -- 4193
+   -- R15 Step 4: flooder test client (second TCB in the root VSpace).
+   Flooder_EP_Slot       : constant Cap_Ref := Slot_Base + 98;  -- 4194
+   Flooder_TCB_Slot      : constant Cap_Ref := Slot_Base + 99;  -- 4195
+   Flooder_IPC_Frame_Slot : constant Cap_Ref := Slot_Base + 100; -- 4196
+   Flooder_Reply_Slot    : constant Cap_Ref := Slot_Base + 101; -- 4197
+   Flooder_CSpace_Slot   : constant Cap_Ref := Slot_Base + 102; -- 4198
+   Flooder_Stack_Frame_Slot : constant Cap_Ref := Slot_Base + 103; -- 4199
+   Flooder_SC_Slot       : constant Cap_Ref := Slot_Base + 104; -- 4200
 
    -- Config Daemon (R3)
    Config_EP_Slot      : constant Cap_Ref := Slot_Base + 23;  -- 4119
@@ -695,6 +703,11 @@ is
    Bootstrap_Mint_Offset    : constant Cap_Ref := 1200;
 
    function Launch_FS_Daemon return Word
+     with Global => null;
+
+   -- R15 Step 4: launch the flooder test client (minimal TCB + own CSpace,
+   -- sharing the root VSpace).  Returns 0 on success.
+   function Launch_Flooder return Word
      with Global => null;
 
 end Schild_Sel4_Syscall;

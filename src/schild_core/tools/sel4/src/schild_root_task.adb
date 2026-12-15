@@ -88,6 +88,8 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       Do_Mint (Schild_Sel4_Syscall.Config_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
       Allocate_Badge (Epoch);
       Do_Mint (Schild_Sel4_Syscall.FS_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
+      Allocate_Badge (Epoch);
+      Do_Mint (Schild_Sel4_Syscall.Flooder_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
    end Mint_Service_EP_To_Domains;
 
    --  Stage 8.5: passive-server (MCS).  The root task gives up its own SC and
@@ -106,6 +108,8 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       Action          : Dispatch_Action;
       Buckets         : Bucket_Table := (others => (Tokens => 16, Capacity => 16));
       R               : Word := 0;
+      Drop_Seen       : Word := 0;
+      Sla_Seen        : Word := 0;
    begin
       --  Fail-closed helper: any init error halts BEFORE we unbind the SC.
       --  (The Cap_Space ghost model is proof-only and erased at runtime; the
@@ -143,6 +147,13 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       --  TCB_Resume: the daemons resume during Stages 7.7-8.2 and do not use
       --  the Service_EP until the R15 SLA test.
       Mint_Service_EP_To_Domains (Service_EP_Slot);
+
+      --  R15 Step 4: trigger the flooder (op=97).  It replies, then floods the
+      --  Service_EP; the queued Calls are served once the loop starts below.
+      declare
+         RR : Word := Schild_Sel4_Syscall.Call_IPC
+           (Schild_Sel4_Syscall.Flooder_EP_Slot, 97, 0);
+      begin null; end;
 
       if BI.SchedControl_Start = 0 then
          Put_Str ("[PASSIVE] init fail: no SchedControl" & ASCII.CR & ASCII.LF);
@@ -183,6 +194,8 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       loop
          pragma Loop_Invariant ((for all I in Domain_Index =>
                                    Buckets (I).Tokens <= Buckets (I).Capacity));
+         pragma Loop_Invariant (Drop_Seen <= 1);
+         pragma Loop_Invariant (Sla_Seen <= 1);
          if (Badge and Client_Bit) = 0 then
             --  IRQ-word (badge 0x0001): e1000e IRQ + periodic maintenance, then Recv.
             if (Badge and 1) /= 0 then
@@ -243,18 +256,26 @@ procedure Schild_Root_Task with SPARK_Mode => On is
             Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
          else
             --  Client Call (Epoch_Badge or bit 63): proven dispatch decision.
-            Schild_Passive_Dispatcher.Dispatch
-              (Buckets, Schild_Passive_Dispatcher.Badge_Index (Epoch_Badge (Badge)),
-               True, Action);
-            if Action = Drop then
-               --  Bucket empty: Recv overwrites the reply, the flooder stays
-               --  blocked in BlockedOnReply (never spends our budget).
-               Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
-            else
-               --  Legitimate client: reply + next receive in one syscall.
-               Badge := Schild_Sel4_Syscall.ReplyRecv
-                 (Service_EP_Slot, Info, Reply_Obj_Slot);
-            end if;
+             Schild_Passive_Dispatcher.Dispatch
+               (Buckets, Schild_Passive_Dispatcher.Badge_Index (Epoch_Badge (Badge)),
+                True, Action);
+             if Action = Drop then
+                --  Bucket empty: Recv overwrites the reply, the flooder stays
+                --  blocked in BlockedOnReply (never spends our budget).
+                if Drop_Seen = 0 then
+                   Drop_Seen := 1;
+                   Put_Str ("[FLOOD-R15] drop ok" & ASCII.CR & ASCII.LF);
+                end if;
+                Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
+             else
+                --  Client within budget: reply + next receive in one syscall.
+                if Sla_Seen = 0 then
+                   Sla_Seen := 1;
+                   Put_Str ("[FLOOD-R15] sla ok" & ASCII.CR & ASCII.LF);
+                end if;
+                Badge := Schild_Sel4_Syscall.ReplyRecv
+                  (Service_EP_Slot, Info, Reply_Obj_Slot);
+             end if;
          end if;
       end loop;
    end Passive_Server;
@@ -730,6 +751,19 @@ begin
       else
          Put_Str ("[FS] daemon: FAILED (code=");
          Put_Dec (FS_R);
+         Put_Str (")" & ASCII.CR & ASCII.LF);
+      end if;
+   end;
+
+   -- R15 Step 4: launch the flooder test client (second TCB, root VSpace).
+   declare
+      FL_R : Word := Schild_Sel4_Syscall.Launch_Flooder;
+   begin
+      if FL_R = 0 then
+         Put_Str ("[FLOODER] launched ok" & ASCII.CR & ASCII.LF);
+      else
+         Put_Str ("[FLOODER] launch FAILED (code=");
+         Put_Dec (FL_R);
          Put_Str (")" & ASCII.CR & ASCII.LF);
       end if;
    end;

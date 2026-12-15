@@ -121,6 +121,8 @@ if [ "$SEL4_PRIMARY" = "1" ]; then
     "[NVME] Init OK — queues ready"
     "[NVFS] Read-back VERIFY OK"
     "[FLOOD] core answers within budget"
+    "[FLOOD-R15] drop ok"
+    "[FLOOD-R15] sla ok"
     "==== Root Task ready ===="
   )
 else

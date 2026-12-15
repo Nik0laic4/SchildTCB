@@ -124,9 +124,9 @@ begin
    R := CNode_Mint (CNode_Slot, Bootstrap_BootInfo_Copy2_Slot, 64,
                     CNode_Slot, Bootstrap_BootInfo_Frame2_Slot, 64, 16#F#, 0);
    if R /= 0 then return; end if;
-   R := Page_Map (Bootstrap_BootInfo_Copy_Slot, Bootstrap_PML4_Slot, 16#4C0000#);
+   R := Page_Map (Bootstrap_BootInfo_Copy_Slot, Bootstrap_PML4_Slot, 16#4D0000#);
    if R /= 0 then return; end if;
-   R := Page_Map (Bootstrap_BootInfo_Copy2_Slot, Bootstrap_PML4_Slot, 16#4C1000#);
+   R := Page_Map (Bootstrap_BootInfo_Copy2_Slot, Bootstrap_PML4_Slot, 16#4D1000#);
    if R /= 0 then return; end if;
    Debug_Put (66);  -- 'B': BootInfo copied + mapped
 

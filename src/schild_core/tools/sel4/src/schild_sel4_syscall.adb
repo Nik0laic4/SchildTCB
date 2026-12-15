@@ -2304,4 +2304,81 @@ is
       end if;
    end Launch_FS_Daemon;
 
+   -- ==========================================================================
+   -- R15 Step 4: flooder test client.  A minimal second TCB sharing the root
+   -- VSpace (no own VSpace, no fault EP of its own, no SC) — it only blocks on
+   -- Recv and, on op=97, floods the passive server's Service_EP.
+   -- ==========================================================================
+   function Launch_Flooder return Word is
+      BI : constant BI_Access := Get_BootInfo;
+      UT : Cap_Ref := 0;
+      R  : Word;
+      function Flooder_Entry return Word
+        with Import, Convention => C, External_Name => "schild_flooder_entry_addr", Global => null;
+      function Flooder_Stack return Word
+        with Import, Convention => C, External_Name => "schild_flooder_stack_addr", Global => null;
+   begin
+      for I in 1 .. N_UNTYPED loop
+         if BI.all.Untyped_List (I).Size_Bits >= 20
+           and then BI.all.Untyped_List (I).Is_Device = 0
+           and then BI.all.Untyped_List (I).PAddr >= 16#800000#
+           and then BI.all.Untyped_List (I).PAddr <  16#20000000#
+         then
+            UT := BI.all.Untyped_Start + Word (I - 1);
+            exit;
+         end if;
+      end loop;
+      if UT = 0 then
+         Put_String ("[FLOODER] no RAM untyped" & ASCII.CR & ASCII.LF);
+         return 1;
+      end if;
+
+      R := Retype_Object (UT, Object_Endpoint, 0, CNode_Slot, 0, Flooder_EP_Slot, 1);
+      if R /= 0 then Put_String ("[FLOODER] ep FAIL" & ASCII.CR & ASCII.LF); return 2; end if;
+      R := Retype_Object (UT, Object_Reply, 5, CNode_Slot, 0, Flooder_Reply_Slot, 1);
+      if R /= 0 then Put_String ("[FLOODER] reply FAIL" & ASCII.CR & ASCII.LF); return 2; end if;
+      R := Retype_Object (UT, Object_TCB, 0, CNode_Slot, 0, Flooder_TCB_Slot, 1);
+      if R /= 0 then Put_String ("[FLOODER] tcb FAIL" & ASCII.CR & ASCII.LF); return 2; end if;
+      R := Retype_Object (UT, Object_Frame, 0, CNode_Slot, 0, Flooder_IPC_Frame_Slot, 1);
+      if R /= 0 then Put_String ("[FLOODER] ipc FAIL" & ASCII.CR & ASCII.LF); return 2; end if;
+      R := Retype_Object (UT, Object_Frame, 0, CNode_Slot, 0, Flooder_Stack_Frame_Slot, 1);
+      if R /= 0 then Put_String ("[FLOODER] stack FAIL" & ASCII.CR & ASCII.LF); return 2; end if;
+      R := Retype_Object (UT, Object_CNode, 4, CNode_Slot, 0, Flooder_CSpace_Slot, 1);
+      if R /= 0 then Put_String ("[FLOODER] cnode FAIL" & ASCII.CR & ASCII.LF); return 2; end if;
+
+      --  Own CSpace: slot 1 = EP, slot 3 = reply (slot 4 = Service_EP, minted
+      --  later by the passive server's Mint_Service_EP_To_Domains).
+      R := CNode_Mint (Flooder_CSpace_Slot, 1, 4, CNode_Slot, Flooder_EP_Slot, 64, 16#F#, 0);
+      if R /= 0 then Put_String ("[FLOODER] mint ep FAIL" & ASCII.CR & ASCII.LF); return 3; end if;
+      R := CNode_Mint (Flooder_CSpace_Slot, 3, 4, CNode_Slot, Flooder_Reply_Slot, 64, 16#F#, 0);
+      if R /= 0 then Put_String ("[FLOODER] mint reply FAIL" & ASCII.CR & ASCII.LF); return 3; end if;
+
+      --  MCS scheduling context: without it the flooder TCB is never scheduled.
+      R := Retype_Object (UT, Object_SchedContext, 7, CNode_Slot, 0, Flooder_SC_Slot, 1);
+      if R /= 0 then Put_String ("[FLOODER] sc FAIL" & ASCII.CR & ASCII.LF); return 3; end if;
+      R := SchedControl_ConfigureFlags (BI.all.SchedControl_Start, Flooder_SC_Slot,
+                                        500, 10_000, 0, 0, 0);
+      if R /= 0 then Put_String ("[FLOODER] cfgflags FAIL" & ASCII.CR & ASCII.LF); return 3; end if;
+      R := SchedContext_Bind (Flooder_SC_Slot, Flooder_TCB_Slot);
+      if R /= 0 then Put_String ("[FLOODER] scbind FAIL" & ASCII.CR & ASCII.LF); return 3; end if;
+
+      R := Page_Map (Flooder_IPC_Frame_Slot, Get_Root_VSpace, 16#590000#);
+      if R /= 0 then Put_String ("[FLOODER] map ipc FAIL" & ASCII.CR & ASCII.LF); return 4; end if;
+      R := Page_Map (Flooder_Stack_Frame_Slot, Get_Root_VSpace, 16#591000#);
+      if R /= 0 then Put_String ("[FLOODER] map stack FAIL" & ASCII.CR & ASCII.LF); return 4; end if;
+
+      R := TCB_Set_Fault_Handler (Flooder_TCB_Slot, Root_Fault_EP_Slot,
+                                   Flooder_CSpace_Slot, 0, Get_Root_VSpace, 0);
+      if R /= 0 then Put_String ("[FLOODER] setspace FAIL" & ASCII.CR & ASCII.LF); return 5; end if;
+      R := TCB_Set_IPC_Buffer (Flooder_TCB_Slot, Flooder_IPC_Frame_Slot, 16#590000#);
+      if R /= 0 then Put_String ("[FLOODER] setipc FAIL" & ASCII.CR & ASCII.LF); return 6; end if;
+      R := TCB_Write_Registers (Flooder_TCB_Slot, Flooder_Entry, Flooder_Stack);
+      if R /= 0 then Put_String ("[FLOODER] writeregs FAIL" & ASCII.CR & ASCII.LF); return 7; end if;
+      R := TCB_Resume (Flooder_TCB_Slot);
+      if R /= 0 then Put_String ("[FLOODER] resume FAIL" & ASCII.CR & ASCII.LF); return 8; end if;
+      Yield;
+      Put_String ("[FLOODER] launched" & ASCII.CR & ASCII.LF);
+      return 0;
+   end Launch_Flooder;
+
 end Schild_Sel4_Syscall;
