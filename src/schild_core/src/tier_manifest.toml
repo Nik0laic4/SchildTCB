@@ -87,6 +87,9 @@ witness = "boot smoke test"
 [tier_b.units.Schild_Badge_Epoch]
 body = "on_proved"
 
+[tier_b.units.Schild_CSpace_Layout]
+body = "on_proved"
+
 [tier_b.units.Schild_Token_Bucket]
 body = "on_proved"
 
