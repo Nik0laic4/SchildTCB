@@ -14,6 +14,7 @@ with Schild_Health_Monitor; use Schild_Health_Monitor;
 with Schild_Passive_Dispatcher; use Schild_Passive_Dispatcher;
 with Schild_Badge_Epoch; use Schild_Badge_Epoch;
 with Schild_Token_Bucket; use Schild_Token_Bucket;
+with Schild_CSpace_Layout;  use Schild_CSpace_Layout;
 
 procedure Schild_Root_Task with SPARK_Mode => On is
    -- Read the seL4 BootInfo frame as a VALUE (via a C memcpy shim) instead of
@@ -58,7 +59,36 @@ procedure Schild_Root_Task with SPARK_Mode => On is
           Global => null;
    function Schild_Selftest_Enabled return Word
      with Import, Convention => C, External_Name => "schild_selftest_enabled",
-          Global => null;
+           Global => null;
+
+   --  R15 Step 3: mint the Service_EP into each daemon's own CSpace (slot 4,
+   --  badge = epoch | bit 63).  Off (trusted seam): the Allocate_Badge /
+   --  CNode_Mint sequence is mechanism, not a proof target.
+   procedure Mint_Service_EP_To_Domains (Service_EP : Schild_Sel4_Syscall.Cap_Ref)
+     with Global => null, Pre => Service_EP > 0;
+   procedure Mint_Service_EP_To_Domains (Service_EP : Schild_Sel4_Syscall.Cap_Ref) is
+      pragma SPARK_Mode (Off);
+      Epoch : Epoch_Badge;
+      procedure Do_Mint (Cspace : Schild_Sel4_Syscall.Cap_Ref; Badge : Word) is
+         RR : Word := Schild_Sel4_Syscall.CNode_Mint
+           (Cspace, Service_EP_Cn, CSpace_Bits, 2, Service_EP, 64, 16#F#, Badge);
+      begin
+         if RR /= 0 then
+            Put_Str ("[R15] Service_EP mint FAIL "); Put_Hex (RR);
+            Put_Str (ASCII.CR & ASCII.LF);
+            loop null; end loop;
+         end if;
+      end Do_Mint;
+   begin
+      Allocate_Badge (Epoch);
+      Do_Mint (Schild_Sel4_Syscall.Net_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
+      Allocate_Badge (Epoch);
+      Do_Mint (Schild_Sel4_Syscall.MLS_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
+      Allocate_Badge (Epoch);
+      Do_Mint (Schild_Sel4_Syscall.Config_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
+      Allocate_Badge (Epoch);
+      Do_Mint (Schild_Sel4_Syscall.FS_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
+   end Mint_Service_EP_To_Domains;
 
    --  Stage 8.5: passive-server (MCS).  The root task gives up its own SC and
    --  serves client Calls on Service_EP via ReplyRecv, with the e1000e IRQ
@@ -106,6 +136,13 @@ procedure Schild_Root_Task with SPARK_Mode => On is
         (Untyped_Slot, Schild_Sel4_Syscall.Object_SchedContext, 8,
          2, 0, IRQ_SC_Slot, 1);
       if R /= 0 then Put_Str ("[PASSIVE] init fail: IRQ_SC" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+
+      --  R15 Step 3: mint the Service_EP into each daemon's own CSpace
+      --  (slot 4, badge = epoch | bit 63) so the daemons can Call the passive
+      --  server.  Minted here (after the Service_EP exists) rather than before
+      --  TCB_Resume: the daemons resume during Stages 7.7-8.2 and do not use
+      --  the Service_EP until the R15 SLA test.
+      Mint_Service_EP_To_Domains (Service_EP_Slot);
 
       if BI.SchedControl_Start = 0 then
          Put_Str ("[PASSIVE] init fail: no SchedControl" & ASCII.CR & ASCII.LF);
