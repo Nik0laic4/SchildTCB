@@ -12,6 +12,34 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.81 (2026-12-17) — GENET SPARK crate complete (P1–P6) + MR window + loader math + boundary contracts
+
+**The ARM64 network-proof crate reached full scope — checksums, frame
+classification, CRLF scan, packet builders, the proved IPC MR-window and loader
+arithmetic — `prove_net.gpr` 152 → 387 checks proved — plus x86 hygiene and an
+honest C-boundary length contract.**
+
+- **Checksums** — `Schild_Net_Checksum` (Phase 2 + P1): `Raw_Sum_Spec`/`Inet_Sum_Spec`
+  ghost sums, `Fold`, `Checksum`/`Ipv4_Header_Checksum`/`Checksum_Inet` (RFC 1071, odd
+  trailing byte), `Checksum_Pseudo` (TCP/UDP pseudo-header, RFC 768). KAT: a known
+  IPv4 header folds to 0, plus odd-tail and end-around-carry edge cases.
+- **Frame + CRLF** — `Schild_Net_Frame`: `Is_Broadcast`/`Is_Multicast`/`Ether_Type`
+  (P3); `Find_Http_Body_End` CRLFCRLF scan (P4).
+- **Builders** — `Schild_Net_Build`: ARP/ARP-reply/IPv4/UDP/DHCP/DNS/TCP-frame with
+  round-trip `Build_X; Parse_X` KATs (P2).
+- **MR window** — `Schild_IPC_MR`: `MR_Window` + `Set_MR`/`Set_Extra` with a frame
+  Post; `MR_BASE=1`/`EXTRA_BASE=122` as the single proved IPC-window layout (P5).
+- **Loader math** — `Schild_Boot_Math`: `Align_Up`/`Size_To_Bits`/`Pow2` (P6, BOOT-HLR-7).
+- **Hygiene** — `Persist_Audit_Log`'s `Logger` mode `in` (the `in out` was a wrong
+  contract, including the private overlay); `Always_Terminates` on the three Import
+  shims (liveness).
+- **Boundary contract** — `Schild_Net_Core_C` takes the frame length
+  (`Pre => Len >= Ip_Min_Len`), threaded from `genet_recv` through the `parse_*` sites.
+
+**gates:** `prove_net.gpr` 387 checks proved · `verify.sh` proved · `verify_private.sh`
+proved · `check_build_lists.sh` PASS · `gen_seams --check` PASS ·
+`check_metrics_consistency.sh` OK.
+
 ## v0.80 (2026-12-13) — passive-server regressions fixed: verify VCs + NetServer scratch + H88
 
 **The passive-server runtime inlay (`4decb74`/`f3ff509`) shipped with two defects
