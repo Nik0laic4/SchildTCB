@@ -8,6 +8,7 @@ with Schild_Net_Bytes; use Schild_Net_Bytes;
 with Schild_Net_Core;  use Schild_Net_Core;
 with Interfaces;       use Interfaces;
 with Schild_Net_Checksum; use Schild_Net_Checksum;
+with Schild_Net_Frame;    use Schild_Net_Frame;
 
 procedure Schild_Net_Proof_Main with SPARK_Mode => On is
    B : Byte_Array := (others => 0);
@@ -52,5 +53,30 @@ begin
       pragma Assert (Inet_Sum_Spec (H, 2, 18)  = 16#BAFF#);
       pragma Assert (Inet_Sum_Spec (H, 0, 20)  = 16#FFFF#);
       pragma Assert (Checksum_Inet (H, 0, 19) = 0);
+   end;
+   declare
+      --  GENET-LLR-10.2 KAT: broadcast / multicast / unicast classification.
+      Bc : Mac_Address := (others => 16#FF#);                       -- FF:FF:FF:FF:FF:FF
+      Mc : Mac_Address := (0 => 16#01#, others => 16#00#);          -- 01:00:00:00:00:00
+      Uc : Mac_Address := (0 => 16#52#, 1 => 16#54#, 2 => 16#00#,
+                           3 => 16#12#, 4 => 16#34#, 5 => 16#56#);  -- 52:54:00:12:34:56
+   begin
+      pragma Assert (Is_Broadcast (Bc));
+      pragma Assert (not Is_Broadcast (Uc));
+      pragma Assert (Is_Multicast (Mc));
+      pragma Assert (not Is_Multicast (Bc));   -- broadcast is not multicast
+      pragma Assert (not Is_Multicast (Uc));   -- unicast: group bit clear
+      B (12) := 16#08#; B (13) := 16#00#;
+      pragma Assert (Ether_Type (B) = 16#0800#);
+   end;
+   declare
+      --  GENET-LLR-10.3 KAT: "A\r\n\r\nB" -> CRLFCRLF at 1..4, body at 5.
+      H : Byte_Array := (others => 0);
+   begin
+      H (0) := 16#41#; H (1) := 16#0D#; H (2) := 16#0A#;
+      H (3) := 16#0D#; H (4) := 16#0A#; H (5) := 16#42#;
+      pragma Assert (Find_Http_Body_End (H, 0, 6) = 5);
+      --  Scanning only bytes 2..6 skips the CRLFCRLF -> not found.
+      pragma Assert (Find_Http_Body_End (H, 2, 6) = 0);
    end;
 end Schild_Net_Proof_Main;
