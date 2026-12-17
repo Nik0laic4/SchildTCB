@@ -112,6 +112,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-HLR-11` | Обмен папкой (folder exchange), Phase 1: клиент качает tar с HTTP-сервера по мульти-сегментному TCP (ACK на каждый payload-сегмент, стоп на FIN) | Closed |
 | `GENET-HLR-12` | Обмен папкой (folder exchange), Phase 2: Pi отдаёт скачанный tar назад по пассивному HTTP/1.0 (порт 8080): ARP who-has reply, SYN/SYN-ACK, парсинг GET, поштучная отдача тела (1400-байтные сегменты + FIN, close-delimited). Буфер 22 МиБ в VSpace child (11×2 МиБ large pages) | Closed |
 | `GENET-HLR-13` | Обмен папкой (folder exchange), Phase 3: SHA-256 отданного tar через `Schild_HMAC_SHA256.SHA256` (KAT-валидирован), печать дайджеста для сверки с host `sha256sum` | Closed |
+| `GENET-HLR-14` | SPARK-верификация контрольных сумм: RFC 1071 internet checksum (IPv4 header + общий с нечётным хвостом) и byte-примитивы U16/U32 — one's-complement сумма + fold + KAT-оракул (Phase 1–2 + P1) | Closed |
 
 ### 6.3 Low-level требования
 
@@ -126,6 +127,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-LLR-8.1` | DMA-фрейм маппится Normal cacheable (`ARMPageMap` attr `seL4_ARM_PageCacheable`); `page_clean`/`page_invalidate` = `dc civac` + `dsb sy` по абсолютному VA; handoff-слово (PA) чистится в root до `ARMPageUnmap` и инвалидируется в child до чтения | Closed |
 | `GENET-LLR-9.1` | Под SMP ядро вставляет `TCBSetAffinity` в enum invocation-меток → все метки >14 сдвигаются на +1; `SCHILD_LABEL_SHIFT` (1 под SMP) применяется ко всем таким меткам | Closed |
 | `GENET-LLR-10.1` | `schild_net_core` (SPARK On): `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp`; `Pre` на длину кадра + точные `Post` (`U16_At`/`U32_At` через `Shift_Left`); flow-проверка `not-proved: 0` + host-KAT | Closed |
+| `GENET-LLR-14.1` | `schild_net_checksum` (SPARK On): ghost-суммы `Raw_Sum_Spec`/`Inet_Sum_Spec` (expression-function + `Subprogram_Variant`), `Fold` (двойная свёртка), `Checksum`/`Ipv4_Header_Checksum`/`Checksum_Inet`; KAT-assert'ы в `schild_net_proof_main.adb` (`Checksum_Inet(H,0,19)==0`) | Closed |
 
 ### 6.4 Матрица трассировки
 
@@ -148,6 +150,8 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-LLR-9.1` | `sel4_mmio.c` | `SCHILD_LABEL_SHIFT` (метки >14: ARMPageMap, IRQ*, CNodeMint, LBL_*) | (покрывается `HLR-9`) |
 | `GENET-HLR-10` | `schild_net_core.ads/.adb` | `Parse_*` (6 парсеров), `U16_At`/`U32_At` | `--mode=flow` 8/8 checks proved + `schild_net_core_kat` `ALL KAT PASS` |
 | `GENET-LLR-10.1` | `schild_net_core.ads` | `Pre`/`Post` контракты, `Shift_Left` (без `* 256`), без `pragma Assume` | (покрывается `HLR-10`) |
+| `GENET-HLR-14` | `schild_net_checksum.ads/.adb` | `Checksum_Inet`/`Checksum`/`Ipv4_Header_Checksum` + ghost-суммы + `Fold` | `prove_net.gpr` 198 checks + proof-KAT `Checksum_Inet(H,0,19)==0` |
+| `GENET-LLR-14.1` | `schild_net_checksum.ads` | expression-function ghost + `Subprogram_Variant`, `Fold` (без overflow `2*N`), без `pragma Assume` | (покрывается `HLR-14`) |
 | `GENET-HLR-12` | `sel4_mmio.c`, `genet.c` | `map_tar_buffer` (11×2 МиБ large pages @0x2000000 в VSpace child), `genet_serve_tar` (пассивный HTTP/1.0 на 8080: ARP reply + SYN/SYN-ACK + GET + поштучная отдача + FIN) | `net: served 22020096 bytes in 15729 segs` + host `curl`/`cmp` — байт-в-байт |
 | `GENET-HLR-13` | `schild_sha256_c.ads/.adb`, `build_root.sh`, `genet.c` | `Schild_HMAC_SHA256.SHA256` (KAT 9/9) + C-обёртка `schild_sha256` + печать `put_hex64` | `net: sha256 a46e52a4…ce6d5` == host `sha256sum` |
 

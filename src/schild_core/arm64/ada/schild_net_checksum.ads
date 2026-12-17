@@ -1,8 +1,9 @@
 -- Copyright (C) 2026 Aleksandr Irganov
 -- SPDX-License-Identifier: GPL-2.0-only
 
--- GENET proof extension, Phase 2: one's-complement checksums.  The IPv4 header
--- checksum is the complement of the folded big-endian 16-bit word sum.
+-- GENET proof extension, Phase 2 + P1 (GENET-HLR-14): one's-complement
+-- checksums.  The IPv4 header / RFC 1071 internet checksum is the complement
+-- of the folded big-endian 16-bit word sum.
 with Schild_Net_Bytes; use Schild_Net_Bytes;
 with Schild_Net_Core;  use Schild_Net_Core;
 with Interfaces;       use Interfaces;
@@ -29,8 +30,14 @@ package Schild_Net_Checksum with SPARK_Mode => On is
         Subprogram_Variant => (Decreases => N);
 
    --  One's-complement fold (double fold, correct for any 32-bit sum).
-   function Fold (S : Unsigned_32) return Unsigned_16
-     with Post => Unsigned_32 (Fold'Result) <= 16#FFFF#;
+   --  Expression function so clients (and the KAT) can unfold it; the second
+   --  fold clears the carry the first fold can leave above bit 15.
+   function Fold (S : Unsigned_32) return Unsigned_16 is
+     (Unsigned_16
+       ((((S and 16#FFFF#) + Shift_Right (S, 16)) and 16#FFFF#)
+        + Shift_Right ((S and 16#FFFF#) + Shift_Right (S, 16), 16)
+        and 16#FFFF#))
+   with Post => Unsigned_32 (Fold'Result) <= 16#FFFF#;
 
    --  Checksum: complement of the folded sum over N words (2*N bytes).
    function Checksum (B : Byte_Array; Off : Byte_Index; N : Word_Count)
@@ -42,5 +49,40 @@ package Schild_Net_Checksum with SPARK_Mode => On is
    function Ipv4_Header_Checksum (B : Byte_Array) return Unsigned_16
      with Pre  => B'Last >= 19,
           Post => Ipv4_Header_Checksum'Result = Checksum (B, 0, 10);
+
+   ---------------------------------------------------------------------------
+   --  P1: RFC 1071 internet checksum (one's complement of the folded 16-bit
+   --  big-endian word sum, with an odd trailing byte shifted into the high
+   --  half).  Mirrors genet.c:internet_checksum / net_test.c:csum16.
+   ---------------------------------------------------------------------------
+
+   --  Byte length of a (possibly empty) slice of Byte_Array.  Bounding Len
+   --  keeps Off + Len inside the 32-bit machine integer.
+   subtype Inet_Len is Natural range 0 .. 2048;
+
+   --  Ghost: one's-complement sum over B (Off .. Off + Len - 1).  Words are
+   --  big-endian pairs taken from the front; a single odd trailing byte is
+   --  shifted into the high half (low half zero).  Expression function, so
+   --  the recursive definition is transparent to the provers; the explicit
+   --  Len = 2 base case avoids Off + 2 overflowing one past the last byte.
+   function Inet_Sum_Spec (B : Byte_Array; Off : Byte_Index; Len : Inet_Len)
+     return Unsigned_32
+   is
+     (if Len = 0 then 0
+      elsif Len = 1 then Shift_Left (Unsigned_32 (B (Off)), 8)
+      elsif Len = 2 then Unsigned_32 (U16_Of (B, Off))
+      else Unsigned_32 (U16_Of (B, Off)) + Inet_Sum_Spec (B, Off + 2, Len - 2))
+   with Ghost,
+        Pre => Off + Len <= B'Last + 1,
+        Subprogram_Variant => (Decreases => Len);
+
+   --  RFC 1071 internet checksum over B (First .. Last).  Empty (First > Last)
+   --  is the one's complement of zero.
+   function Checksum_Inet (B : Byte_Array; First, Last : Byte_Index)
+     return Unsigned_16
+   with Post => (if First <= Last
+                 then Checksum_Inet'Result =
+                        not Fold (Inet_Sum_Spec (B, First, Last - First + 1))
+                 else Checksum_Inet'Result = not Fold (0));
 
 end Schild_Net_Checksum;
