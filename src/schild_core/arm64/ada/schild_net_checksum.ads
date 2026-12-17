@@ -85,4 +85,41 @@ package Schild_Net_Checksum with SPARK_Mode => On is
                         not Fold (Inet_Sum_Spec (B, First, Last - First + 1))
                  else Checksum_Inet'Result = not Fold (0));
 
+   ---------------------------------------------------------------------------
+   --  TCP/UDP pseudo-header checksum (RFC 768/1071): the 12-byte pseudo-header
+   --  (src IP + dst IP + zero + proto + length) summed with the transport
+   --  segment (whose checksum field is zeroed by the caller).
+   ---------------------------------------------------------------------------
+
+   --  Ghost: 32-bit sum of pseudo-header + transport segment Payload.
+   function Pseudo_Sum_Spec
+     (Src_Ip, Dst_Ip : IPv4_Address;
+      Proto : Unsigned_8;
+      Payload : Byte_Array;
+      First, Last : Byte_Index) return Unsigned_32
+   is
+     (Unsigned_32 (Shift_Left (Unsigned_16 (Src_Ip (0)), 8)
+                   or Unsigned_16 (Src_Ip (1)))
+      + Unsigned_32 (Shift_Left (Unsigned_16 (Src_Ip (2)), 8)
+                     or Unsigned_16 (Src_Ip (3)))
+      + Unsigned_32 (Shift_Left (Unsigned_16 (Dst_Ip (0)), 8)
+                     or Unsigned_16 (Dst_Ip (1)))
+      + Unsigned_32 (Shift_Left (Unsigned_16 (Dst_Ip (2)), 8)
+                     or Unsigned_16 (Dst_Ip (3)))
+      + Unsigned_32 (Proto)
+      + Unsigned_32 (Last - First + 1)
+      + Inet_Sum_Spec (Payload, First, Last - First + 1))
+   with Ghost, Pre => First <= Last + 1;
+
+   --  RFC 768/1071 checksum over the pseudo-header + transport segment.
+   function Checksum_Pseudo
+     (Src_Ip, Dst_Ip : IPv4_Address;
+      Proto : Unsigned_8;
+      Payload : Byte_Array;
+      First, Last : Byte_Index) return Unsigned_16
+   with Pre  => First <= Last + 1,
+        Post => Checksum_Pseudo'Result =
+                  not Fold (Pseudo_Sum_Spec
+                              (Src_Ip, Dst_Ip, Proto, Payload, First, Last));
+
 end Schild_Net_Checksum;

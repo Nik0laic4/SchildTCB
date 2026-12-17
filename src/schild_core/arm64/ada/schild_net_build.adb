@@ -62,8 +62,7 @@ package body Schild_Net_Build with SPARK_Mode => On is
                          Dst_Ip : IPv4_Address) is
    begin
       B (14) := 16#45#; B (15) := 16#00#;        -- version 4, IHL 5, TOS 0
-      B (16) := Unsigned_8 (Shift_Right (Total_Len, 8) and 16#FF#);
-      B (17) := Unsigned_8 (Total_Len and 16#FF#);
+      Put_U16 (B, 16, Total_Len);
       B (18) := 16#00#; B (19) := 16#01#;        -- identification
       B (20) := 16#00#; B (21) := 16#00#;        -- flags + fragment offset
       B (22) := 16#40#; B (23) := Proto;         -- TTL 64, protocol
@@ -79,12 +78,9 @@ package body Schild_Net_Build with SPARK_Mode => On is
                         Dport : Unsigned_16;
                         Len : Unsigned_16) is
    begin
-      B (34) := Unsigned_8 (Shift_Right (Sport, 8) and 16#FF#);
-      B (35) := Unsigned_8 (Sport and 16#FF#);
-      B (36) := Unsigned_8 (Shift_Right (Dport, 8) and 16#FF#);
-      B (37) := Unsigned_8 (Dport and 16#FF#);
-      B (38) := Unsigned_8 (Shift_Right (Len, 8) and 16#FF#);
-      B (39) := Unsigned_8 (Len and 16#FF#);
+      Put_U16 (B, 34, Sport);
+      Put_U16 (B, 36, Dport);
+      Put_U16 (B, 38, Len);
       B (40) := 16#00#; B (41) := 16#00#;        -- checksum 0 (out of scope)
    end Build_Udp;
 
@@ -147,18 +143,10 @@ package body Schild_Net_Build with SPARK_Mode => On is
       B (30) := Dst_Ip (0); B (31) := Dst_Ip (1);
       B (32) := Dst_Ip (2); B (33) := Dst_Ip (3);
       --  TCP header at 34.
-      B (34) := Unsigned_8 (Shift_Right (Sport, 8) and 16#FF#);
-      B (35) := Unsigned_8 (Sport and 16#FF#);
-      B (36) := Unsigned_8 (Shift_Right (Dport, 8) and 16#FF#);
-      B (37) := Unsigned_8 (Dport and 16#FF#);
-      B (38) := Unsigned_8 (Shift_Right (Seq, 24) and 16#FF#);
-      B (39) := Unsigned_8 (Shift_Right (Seq, 16) and 16#FF#);
-      B (40) := Unsigned_8 (Shift_Right (Seq, 8) and 16#FF#);
-      B (41) := Unsigned_8 (Seq and 16#FF#);
-      B (42) := Unsigned_8 (Shift_Right (Ack, 24) and 16#FF#);
-      B (43) := Unsigned_8 (Shift_Right (Ack, 16) and 16#FF#);
-      B (44) := Unsigned_8 (Shift_Right (Ack, 8) and 16#FF#);
-      B (45) := Unsigned_8 (Ack and 16#FF#);
+      Put_U16 (B, 34, Sport);
+      Put_U16 (B, 36, Dport);
+      Put_U32 (B, 38, Seq);
+      Put_U32 (B, 42, Ack);
       B (46) := 16#50#; B (47) := Flags;         -- data offset 5, flags
       B (48) := 16#20#; B (49) := 16#00#;        -- window 8192
       B (50) := 16#00#; B (51) := 16#00#;        -- checksum 0

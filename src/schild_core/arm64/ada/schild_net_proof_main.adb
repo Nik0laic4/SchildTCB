@@ -10,6 +10,7 @@ with Interfaces;       use Interfaces;
 with Schild_Net_Checksum; use Schild_Net_Checksum;
 with Schild_Net_Frame;    use Schild_Net_Frame;
 with Schild_Net_Build;    use Schild_Net_Build;
+with Schild_IPC_MR;      use Schild_IPC_MR;
 
 procedure Schild_Net_Proof_Main with SPARK_Mode => On is
    B : Byte_Array := (others => 0);
@@ -171,5 +172,50 @@ begin
       pragma Assert (B (36) = 16#00# and B (37) = 16#50#);   -- dport
       pragma Assert (B (38) = 16#12# and B (39) = 16#34#);   -- seq
       pragma Assert (B (46) = 16#50# and B (47) = 16#10#);   -- doff + ACK
+   end;
+   declare
+      --  GENET-HLR-14 KAT: UDP pseudo-header checksum (src 192.168.4.2,
+      --  dst 192.168.4.1, proto 17, 8-byte UDP header sport 0x1234 dport 0x0050
+      --  len 8, checksum 0) -> 0x6406.
+      Src_Ip : IPv4_Address := (16#C0#, 16#A8#, 16#04#, 16#02#);
+      Dst_Ip : IPv4_Address := (16#C0#, 16#A8#, 16#04#, 16#01#);
+      P : Byte_Array := (others => 0);
+   begin
+      P (0) := 16#12#; P (1) := 16#34#; P (2) := 16#00#; P (3) := 16#50#;
+      P (4) := 16#00#; P (5) := 16#08#; P (6) := 16#00#; P (7) := 16#00#;
+      pragma Assert (Inet_Sum_Spec (P, 6, 2) = 16#0000#);
+      pragma Assert (Inet_Sum_Spec (P, 4, 4) = 16#0008#);
+      pragma Assert (Inet_Sum_Spec (P, 2, 6) = 16#0058#);
+      pragma Assert (Inet_Sum_Spec (P, 0, 8) = 16#128C#);
+      pragma Assert (Checksum_Pseudo (Src_Ip, Dst_Ip, 16#11#, P, 0, 7) = 16#6406#);
+   end;
+   declare
+      --  GENET-LLR-10.5 KAT: message-register window.  Set_MR writes word N and
+      --  leaves every other word untouched (frame), checked against the all-zero
+      --  window; mirrors schild_sel4_ipc.c set_mr / sel4_mmio.c set_mr.
+      W : MR_Window := (others => 0);
+   begin
+      Set_MR (W, 0, 16#0102_0304_0506_0708#);
+      pragma Assert (W (0) = 16#0102_0304_0506_0708#);
+      pragma Assert ((for all I in MR_Index => (if I /= 0 then W (I) = 0)));
+
+      Set_MR (W, 31, 16#0F0E_0D0C_0B0A_0908#);
+      pragma Assert (W (31) = 16#0F0E_0D0C_0B0A_0908#);
+      pragma Assert (W (0) = 16#0102_0304_0506_0708#);
+      pragma Assert (W (1) = 0);
+   end;
+   declare
+      --  GENET-LLR-10.5 KAT: extra-capability window.  Set_Extra writes word N
+      --  and leaves the rest intact; mirrors set_ec / set_cap (offset 122+N).
+      W : MR_Window := (others => 0);
+   begin
+      Set_Extra (W, 7, 16#DEAD_BEEF_CAFE_F00D#);
+      pragma Assert (W (7) = 16#DEAD_BEEF_CAFE_F00D#);
+      pragma Assert ((for all I in MR_Index => (if I /= 7 then W (I) = 0)));
+
+      Set_Extra (W, 31, 16#FFFF_FFFF_FFFF_FFFF#);
+      pragma Assert (W (31) = 16#FFFF_FFFF_FFFF_FFFF#);
+      pragma Assert (W (7) = 16#DEAD_BEEF_CAFE_F00D#);
+      pragma Assert (W (6) = 0 and W (8) = 0);
    end;
 end Schild_Net_Proof_Main;
