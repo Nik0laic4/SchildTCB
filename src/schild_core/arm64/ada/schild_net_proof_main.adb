@@ -9,6 +9,7 @@ with Schild_Net_Core;  use Schild_Net_Core;
 with Interfaces;       use Interfaces;
 with Schild_Net_Checksum; use Schild_Net_Checksum;
 with Schild_Net_Frame;    use Schild_Net_Frame;
+with Schild_Net_Build;    use Schild_Net_Build;
 
 procedure Schild_Net_Proof_Main with SPARK_Mode => On is
    B : Byte_Array := (others => 0);
@@ -78,5 +79,49 @@ begin
       pragma Assert (Find_Http_Body_End (H, 0, 6) = 5);
       --  Scanning only bytes 2..6 skips the CRLFCRLF -> not found.
       pragma Assert (Find_Http_Body_End (H, 2, 6) = 0);
+   end;
+   declare
+      --  GENET-LLR-10.4 round-trip: ARP who-has then ARP reply.
+      Mac    : Mac_Address := (0 => 16#52#, 1 => 16#54#, 2 => 16#00#,
+                               3 => 16#12#, 4 => 16#34#, 5 => 16#56#);
+      Req_Ip : IPv4_Address := (16#C0#, 16#A8#, 16#04#, 16#02#);   -- 192.168.4.2
+      Resp_Ip : IPv4_Address := (16#C0#, 16#A8#, 16#04#, 16#01#);  -- 192.168.4.1
+      A : Arp_Frame;
+   begin
+      Build_Arp (B, Mac, Req_Ip, Resp_Ip);      -- who-has Req_Ip -> Resp_Ip
+      A := Parse_Arp (B);
+      pragma Assert (A.Opcode = (16#00#, 16#01#));
+      pragma Assert (A.Sender_Mac = Mac);
+      pragma Assert (A.Sender_Ip = Req_Ip);
+      pragma Assert (A.Target_Ip = Resp_Ip);
+      Build_Arp_Reply (B, Mac, Resp_Ip);        -- reply: target = requester
+      A := Parse_Arp (B);
+      pragma Assert (A.Opcode = (16#00#, 16#02#));
+      pragma Assert (A.Sender_Mac = Mac);
+      pragma Assert (A.Sender_Ip = Resp_Ip);
+      pragma Assert (A.Target_Ip = Req_Ip);
+   end;
+   declare
+      --  GENET-LLR-10.4 round-trip: IPv4 header.
+      Src_Ip : IPv4_Address := (16#C0#, 16#A8#, 16#04#, 16#02#);
+      Dst_Ip : IPv4_Address := (16#C0#, 16#A8#, 16#04#, 16#01#);
+      I : IPv4_Header;
+   begin
+      Build_Ipv4 (B, 16#0014#, 16#01#, Src_Ip, Dst_Ip);
+      I := Parse_Ipv4 (B);
+      pragma Assert (I.Proto = 16#01#);
+      pragma Assert (I.Total_Len = (16#00#, 16#14#));
+      pragma Assert (I.Src = Src_Ip);
+      pragma Assert (I.Dst = Dst_Ip);
+   end;
+   declare
+      --  GENET-LLR-10.4 round-trip: UDP header.
+      U : Udp_Header;
+   begin
+      Build_Udp (B, 16#0044#, 16#0043#, 16#0108#);
+      U := Parse_Udp (B);
+      pragma Assert (U.Sport = (16#00#, 16#44#));
+      pragma Assert (U.Dport = (16#00#, 16#43#));
+      pragma Assert (U.Len = (16#01#, 16#08#));
    end;
 end Schild_Net_Proof_Main;

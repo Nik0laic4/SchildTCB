@@ -129,6 +129,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-LLR-10.1` | `schild_net_core` (SPARK On): `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp`; `Pre` на длину кадра + точные `Post` (`U16_At`/`U32_At` через `Shift_Left`); flow-проверка `not-proved: 0` + host-KAT | Closed |
 | `GENET-LLR-10.2` | `schild_net_frame` (SPARK On): `Is_Broadcast`/`Is_Multicast`/`Ether_Type` — классификация MAC/кадра (EtherType big-endian через `U16_Of`), iff-Post | Closed |
 | `GENET-LLR-10.3` | `schild_net_frame` (SPARK On): `CRLF_At`/`Find_Http_Body_End` — первый CRLFCRLF = конец HTTP-заголовков, sentinel `Not_Found=0`; Post «результат = первый match либо 0» | Closed |
+| `GENET-LLR-10.4` | `schild_net_build` (SPARK On): `Build_Arp`/`Build_Arp_Reply`/`Build_Ipv4`/`Build_Udp` — Post зеркалит `Parse_*` (round-trip), поля пишутся напрямую (big-endian) | Closed |
 | `GENET-LLR-14.1` | `schild_net_checksum` (SPARK On): ghost-суммы `Raw_Sum_Spec`/`Inet_Sum_Spec` (expression-function + `Subprogram_Variant`), `Fold` (двойная свёртка), `Checksum`/`Ipv4_Header_Checksum`/`Checksum_Inet`; KAT-assert'ы в `schild_net_proof_main.adb` (`Checksum_Inet(H,0,19)==0`) | Closed |
 
 ### 6.4 Матрица трассировки
@@ -154,6 +155,7 @@ Common Criteria (см. `DEVELOPMENT_VECTORS.md`).
 | `GENET-LLR-10.1` | `schild_net_core.ads` | `Pre`/`Post` контракты, `Shift_Left` (без `* 256`), без `pragma Assume` | (покрывается `HLR-10`) |
 | `GENET-LLR-10.2` | `schild_net_frame.ads` | `Is_Broadcast`/`Is_Multicast`/`Ether_Type` (expression-функции + iff-Post) | proof-KAT `Is_Broadcast(Bc)`/`not Is_Multicast(Uc)`/`Ether_Type=0x0800` |
 | `GENET-LLR-10.3` | `schild_net_frame.ads/.adb` | `CRLF_At`/`Find_Http_Body_End` (while-скан + инвариант «нет match до I») | proof-KAT `Find_Http_Body_End("A\r\n\r\nB",0,6)=5` + `(…,2,6)=0` |
+| `GENET-LLR-10.4` | `schild_net_build.ads/.adb` | `Build_Arp`/`Build_Arp_Reply`/`Build_Ipv4`/`Build_Udp` (Post ↔ `Parse_*`) | proof-KAT round-trip `Build_X→Parse_X = вход` (15 asserts) |
 | `GENET-HLR-14` | `schild_net_checksum.ads/.adb` | `Checksum_Inet`/`Checksum`/`Ipv4_Header_Checksum` + ghost-суммы + `Fold` | `prove_net.gpr` 198 checks + proof-KAT `Checksum_Inet(H,0,19)==0` |
 | `GENET-LLR-14.1` | `schild_net_checksum.ads` | expression-function ghost + `Subprogram_Variant`, `Fold` (без overflow `2*N`), без `pragma Assume` | (покрывается `HLR-14`) |
 | `GENET-HLR-12` | `sel4_mmio.c`, `genet.c` | `map_tar_buffer` (11×2 МиБ large pages @0x2000000 в VSpace child), `genet_serve_tar` (пассивный HTTP/1.0 на 8080: ARP reply + SYN/SYN-ACK + GET + поштучная отдача + FIN) | `net: served 22020096 bytes in 15729 segs` + host `curl`/`cmp` — байт-в-байт |
