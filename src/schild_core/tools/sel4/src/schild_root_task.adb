@@ -21,7 +21,8 @@ procedure Schild_Root_Task with SPARK_Mode => On is
    -- dereferencing an opaque C pointer — SPARK can reason about the value.
    procedure Get_BootInfo_Copy (BI : out BootInfo; Nbytes : Unsigned_64)
      with Import, Convention => C, External_Name => "schild_get_bootinfo_copy",
-          Global => null;
+          Global => null,
+          Always_Terminates;
    BI : BootInfo;
 
    Count        : Natural := 0;

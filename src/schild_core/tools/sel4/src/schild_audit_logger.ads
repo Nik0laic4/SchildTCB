@@ -72,7 +72,7 @@ is
    -- FS_EP is the root task's capability to the FS daemon endpoint.  I/O side
    -- effect; non-destructive (does not consume the ring).  Declared
    -- Global => null so it is callable from SPARK_Mode => On orchestration.
-   procedure Persist_Audit_Log (Logger : in out Audit_Logger;
+   procedure Persist_Audit_Log (Logger : in Audit_Logger;
                                 FS_EP  : Unsigned_64;
                                 Persisted : out Boolean)
    with Global => null;
