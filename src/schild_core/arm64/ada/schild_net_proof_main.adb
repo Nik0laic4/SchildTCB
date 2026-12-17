@@ -124,4 +124,52 @@ begin
       pragma Assert (U.Dport = (16#00#, 16#43#));
       pragma Assert (U.Len = (16#01#, 16#08#));
    end;
+   declare
+      --  GENET-LLR-10.4 KAT: DHCP DISCOVER fields (no DISCOVER parser).
+      Mac : Mac_Address := (0 => 16#52#, 1 => 16#54#, 2 => 16#00#,
+                            3 => 16#12#, 4 => 16#34#, 5 => 16#56#);
+   begin
+      Build_Dhcp_Discover (B, Mac);
+      pragma Assert (B (42) = 16#01#);                       -- op BOOTREQUEST
+      pragma Assert (B (46) = 16#12# and B (47) = 16#34#);
+      pragma Assert (B (48) = 16#56# and B (49) = 16#78#);   -- xid
+      pragma Assert (B (52) = 16#80#);                       -- flags broadcast
+      pragma Assert (B (70) = Mac (0) and B (71) = Mac (1));
+      pragma Assert (B (74) = Mac (4) and B (75) = Mac (5)); -- chaddr
+      pragma Assert (B (278) = 16#63# and B (281) = 16#63#); -- cookie
+      pragma Assert (B (282) = 16#35# and B (284) = 16#01#); -- option 53 DISCOVER
+      pragma Assert (B (285) = 16#FF#);                      -- end
+   end;
+   declare
+      --  GENET-LLR-10.4 KAT: DNS query fixed template (no QUERY parser).
+   begin
+      Build_Dns_Query (B);
+      pragma Assert (B (42) = 16#12# and B (43) = 16#34#);   -- ID
+      pragma Assert (B (44) = 16#01# and B (45) = 16#00#);   -- flags RD
+      pragma Assert (B (47) = 16#01#);                       -- QDCOUNT = 1
+      pragma Assert (B (54) = 16#07#);                       -- QNAME len "example"
+      pragma Assert (B (55) = 16#65# and B (61) = 16#65#);   -- "e...e"
+      pragma Assert (B (62) = 16#03# and B (66) = 16#00#);   -- "com" + terminator
+      pragma Assert (B (67) = 16#00# and B (68) = 16#01#);   -- QTYPE A
+      pragma Assert (B (69) = 16#00# and B (70) = 16#01#);   -- QCLASS IN
+   end;
+   declare
+      --  GENET-LLR-10.4 round-trip: Ethernet + IPv4 + TCP frame.
+      Dst_Mac : Mac_Address := (others => 16#FF#);
+      Src_Mac : Mac_Address := (0 => 16#52#, 1 => 16#54#, 2 => 16#00#,
+                                3 => 16#12#, 4 => 16#34#, 5 => 16#56#);
+      Src_Ip : IPv4_Address := (16#C0#, 16#A8#, 16#04#, 16#02#);
+      Dst_Ip : IPv4_Address := (16#C0#, 16#A8#, 16#04#, 16#01#);
+      T : Tcp_Segment;
+   begin
+      Build_Tcp_Frame (B, Dst_Mac, Src_Mac, Src_Ip, Dst_Ip,
+                       16#1234#, 16#0050#, 16#12345678#, 16#9ABCDEF0#, 16#10#);
+      T := Parse_Tcp (B);
+      pragma Assert (T.Valid);
+      pragma Assert (T.Payload_Off in 14 .. 134);
+      pragma Assert (B (34) = 16#12# and B (35) = 16#34#);   -- sport
+      pragma Assert (B (36) = 16#00# and B (37) = 16#50#);   -- dport
+      pragma Assert (B (38) = 16#12# and B (39) = 16#34#);   -- seq
+      pragma Assert (B (46) = 16#50# and B (47) = 16#10#);   -- doff + ACK
+   end;
 end Schild_Net_Proof_Main;

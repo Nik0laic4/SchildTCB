@@ -73,4 +73,70 @@ package Schild_Net_Build with SPARK_Mode => On is
      and B (38) = Unsigned_8 (Shift_Right (Len, 8) and 16#FF#)
      and B (39) = Unsigned_8 (Len and 16#FF#);
 
+   --  DHCP DISCOVER payload at offset 42 (BOOTP header + DHCP options, fixed
+   --  template as in build_dhcp_discover_genet).  There is no DISCOVER parser
+   --  (Parse_Dhcp_Offer parses the OFFER, the opposite direction), so the Post
+   --  specifies the fields the builder writes.
+   procedure Build_Dhcp_Discover (B : in out Byte_Array; Mac : Mac_Address)
+   with Post =>
+     B (42) = 16#01# and B (43) = 16#01# and B (44) = 16#06#
+     and B (46) = 16#12# and B (47) = 16#34#
+     and B (48) = 16#56# and B (49) = 16#78#
+     and B (52) = 16#80#
+     and B (70) = Mac (0) and B (71) = Mac (1) and B (72) = Mac (2)
+     and B (73) = Mac (3) and B (74) = Mac (4) and B (75) = Mac (5)
+     and B (278) = 16#63# and B (279) = 16#82#
+     and B (280) = 16#53# and B (281) = 16#63#
+     and B (282) = 16#35# and B (283) = 16#01# and B (284) = 16#01#
+     and B (285) = 16#FF#;
+
+   --  DNS A query (fixed template "example.com" -> A IN) at offset 42, as in
+   --  build_dns_query_genet.  Parse_Dns_Header parses the REPLY (opposite
+   --  direction), so the Post specifies the query fields, including the fixed
+   --  QNAME length/labels.
+   procedure Build_Dns_Query (B : in out Byte_Array)
+   with Post =>
+     B (42) = 16#12# and B (43) = 16#34#
+     and B (44) = 16#01# and B (45) = 16#00#
+     and B (46) = 16#00# and B (47) = 16#01#
+     and B (54) = 16#07#
+     and B (55) = 16#65# and B (56) = 16#78# and B (57) = 16#61#
+     and B (58) = 16#6D# and B (59) = 16#70# and B (60) = 16#6C#
+     and B (61) = 16#65#
+     and B (62) = 16#03#
+     and B (63) = 16#63# and B (64) = 16#6F# and B (65) = 16#6D#
+     and B (66) = 16#00#
+     and B (67) = 16#00# and B (68) = 16#01#
+     and B (69) = 16#00# and B (70) = 16#01#;
+
+   --  Ethernet + IPv4 + TCP frame (no payload): Ethernet header at 0, IPv4 at
+   --  14 (proto 6, IHL 5), TCP at 34 (data offset 5, window 8192, checksum 0).
+   --  Mirrors Parse_Tcp (Valid: EtherType 0x0800 + proto 6; Payload_Off).
+   procedure Build_Tcp_Frame (B : in out Byte_Array;
+                              Dst_Mac : Mac_Address;
+                              Src_Mac : Mac_Address;
+                              Src_Ip : IPv4_Address;
+                              Dst_Ip : IPv4_Address;
+                              Sport : Unsigned_16;
+                              Dport : Unsigned_16;
+                              Seq : Unsigned_32;
+                              Ack : Unsigned_32;
+                              Flags : Unsigned_8)
+   with Post =>
+     B (12) = 16#08# and B (13) = 16#00#
+     and B (14) = 16#45# and B (23) = 16#06#
+     and B (34) = Unsigned_8 (Shift_Right (Sport, 8) and 16#FF#)
+     and B (35) = Unsigned_8 (Sport and 16#FF#)
+     and B (36) = Unsigned_8 (Shift_Right (Dport, 8) and 16#FF#)
+     and B (37) = Unsigned_8 (Dport and 16#FF#)
+     and B (38) = Unsigned_8 (Shift_Right (Seq, 24) and 16#FF#)
+     and B (39) = Unsigned_8 (Shift_Right (Seq, 16) and 16#FF#)
+     and B (40) = Unsigned_8 (Shift_Right (Seq, 8) and 16#FF#)
+     and B (41) = Unsigned_8 (Seq and 16#FF#)
+     and B (42) = Unsigned_8 (Shift_Right (Ack, 24) and 16#FF#)
+     and B (43) = Unsigned_8 (Shift_Right (Ack, 16) and 16#FF#)
+     and B (44) = Unsigned_8 (Shift_Right (Ack, 8) and 16#FF#)
+     and B (45) = Unsigned_8 (Ack and 16#FF#)
+     and B (46) = 16#50# and B (47) = Flags;
+
 end Schild_Net_Build;
