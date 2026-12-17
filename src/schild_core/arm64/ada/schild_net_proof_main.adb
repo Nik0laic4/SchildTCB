@@ -11,6 +11,7 @@ with Schild_Net_Checksum; use Schild_Net_Checksum;
 with Schild_Net_Frame;    use Schild_Net_Frame;
 with Schild_Net_Build;    use Schild_Net_Build;
 with Schild_IPC_MR;      use Schild_IPC_MR;
+with Schild_Boot_Math;   use Schild_Boot_Math;
 
 procedure Schild_Net_Proof_Main with SPARK_Mode => On is
    B : Byte_Array := (others => 0);
@@ -217,5 +218,15 @@ begin
       pragma Assert (W (31) = 16#FFFF_FFFF_FFFF_FFFF#);
       pragma Assert (W (7) = 16#DEAD_BEEF_CAFE_F00D#);
       pragma Assert (W (6) = 0 and W (8) = 0);
+   end;
+   declare
+      --  BOOT-HLR-7 KAT: loader arithmetic (align_up / size_to_bits).
+   begin
+      pragma Assert (Align_Up (16#1234#, 16#1000#) = 16#2000#);
+      pragma Assert (Align_Up (16#2000#, 16#1000#) = 16#2000#);
+      pragma Assert (Pow2 (12) = 4096);
+      pragma Assert (Size_To_Bits (4096) = 12);
+      pragma Assert (Size_To_Bits (0) = 0);
+      pragma Assert (Size_To_Bits (1) = 0);
    end;
 end Schild_Net_Proof_Main;

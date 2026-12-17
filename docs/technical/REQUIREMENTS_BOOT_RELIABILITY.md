@@ -44,6 +44,7 @@ self-tests `[S7] T4–T8` в `schild_root_task.adb`.
 | `BOOT-HLR-4` | `Health_Ok = Network_Up ∧ MLS_Valid`; `Commit_If_Healthy` = commit iff healthy, иначе failover |
 | `BOOT-HLR-5` | Watchdog: `Kick` сбрасывает countdown, `Tick` декрементирует, при `0` — fired |
 | `BOOT-HLR-6` | Persistent round-trip: `To_Persistent`/`From_Persistent` сохраняют все поля счётчика |
+| `BOOT-HLR-7` | Loader-арифметика: `Align_Up` (округление до степени двойки) + `Size_To_Bits` (floor log2) — чистая арифметика над `Unsigned_64`, доказана в SPARK (host-side, `Schild_Boot_Math`) | Closed |
 
 ---
 
@@ -57,6 +58,8 @@ self-tests `[S7] T4–T8` в `schild_root_task.adb`.
 | `BOOT-LLR-4.1` | `Commit_If_Healthy` делегирует `Record_Successful_Boot` / `Failover` |
 | `BOOT-LLR-5.1` | Watchdog `Tick` post: `old=1 → Fired ∧ countdown=0`; иначе `countdown=old−1 ∧ ¬Fired`; `Period` неизменён |
 | `BOOT-LLR-6.1` | `From_Persistent` сбрасывает hashes/`Verified` (не сохраняются) |
+| `BOOT-LLR-7.1` | `Align_Up`: `Pre` Align — степень двойки (битово `Align and (Align-1)=0`) + no-wrap; `Post` `Result >= Addr ∧ Result mod Align = 0 ∧ Result - Addr < Align` | Closed |
+| `BOOT-LLR-7.2` | `Size_To_Bits`: `Post` `2**Result <= Size < 2**(Result+1)` (через `Pow2`, граница Result=63), Size=0→Result=0 | Closed |
 
 ---
 
@@ -70,6 +73,7 @@ self-tests `[S7] T4–T8` в `schild_root_task.adb`.
 | `BOOT-SYS-2`/`HLR-4` | `BOOT_COUNTER_DESIGN.md` §7 | `Health_Ok`/`Commit_If_Healthy` | `T6a/T6b` |
 | `BOOT-SYS-3`/`HLR-5` | `SPARK_PROOF_TECHNIQUES.md` §3 | `schild_watchdog`: `Initialize`/`Kick`/`Tick`/`Expired` | `T7a/T7b` |
 | `BOOT-SYS-4`/`HLR-6` | `BOOT_COUNTER_DESIGN.md` §5 | `To_Persistent`/`From_Persistent` | `verify.sh` (proof) |
+| `BOOT-HLR-7` | `schild_boot_math.ads/.adb` | `Align_Up`/`Size_To_Bits`/`Pow2` | proof-KAT `Align_Up(0x1234,0x1000)=0x2000`, `Size_To_Bits(4096)=12`, `Size_To_Bits(0)=0` |
 
 ---
 
