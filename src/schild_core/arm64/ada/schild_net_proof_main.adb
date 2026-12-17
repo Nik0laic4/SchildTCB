@@ -7,6 +7,7 @@
 with Schild_Net_Bytes; use Schild_Net_Bytes;
 with Schild_Net_Core;  use Schild_Net_Core;
 with Interfaces;       use Interfaces;
+with Schild_Net_Checksum; use Schild_Net_Checksum;
 
 procedure Schild_Net_Proof_Main with SPARK_Mode => On is
    B : Byte_Array := (others => 0);
@@ -21,5 +22,10 @@ begin
       I : IPv4_Header := Parse_Ipv4 (B);
    begin
       pragma Assert (I.Proto = B (23));
+   end;
+   declare
+      Cs : Unsigned_16 := Ipv4_Header_Checksum (B);
+   begin
+      pragma Assert (Cs = Checksum (B, 0, 10));
    end;
 end Schild_Net_Proof_Main;
