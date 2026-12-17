@@ -58,6 +58,16 @@ begin
       pragma Assert (Checksum_Inet (H, 0, 19) = 0);
    end;
    declare
+      --  GENET-HLR-14 edge-case KAT: odd trailing byte and the end-around
+      --  carry of the fold (the two classic divergence spots vs the C oracle).
+      O : Byte_Array := (others => 0);
+   begin
+      O (0) := 16#01#; O (1) := 16#02#; O (2) := 16#03#;
+      pragma Assert (Checksum_Inet (O, 0, 2) = 16#FBFD#);  -- odd tail: 0x0102 + 0x0300
+      O (0) := 16#FF#; O (1) := 16#FF#; O (2) := 16#FF#; O (3) := 16#FF#;
+      pragma Assert (Checksum_Inet (O, 0, 3) = 16#0000#);  -- carry: sum 0x1FFFE folds to 0xFFFF
+   end;
+   declare
       --  GENET-LLR-10.2 KAT: broadcast / multicast / unicast classification.
       Bc : Mac_Address := (others => 16#FF#);                       -- FF:FF:FF:FF:FF:FF
       Mc : Mac_Address := (0 => 16#01#, others => 16#00#);          -- 01:00:00:00:00:00
