@@ -106,7 +106,7 @@ is
    -- Non-destructive text snapshot (index-based read, does not advance Tail).
    -- The snapshot is written into the shared DMA frame and the FS daemon's
    -- Append op writes it to audit.log.  Survives power loss (SchildFS CRC).
-   procedure Persist_Audit_Log (Logger : in out Audit_Logger;
+   procedure Persist_Audit_Log (Logger : in Audit_Logger;
                                 FS_EP  : Unsigned_64;
                                 Persisted : out Boolean) with SPARK_Mode => Off is
       type Byte_Buf is array (Natural range <>) of Unsigned_8;
