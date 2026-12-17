@@ -605,6 +605,25 @@ The same day produced a twin: `51c088f` ("restore root_task proof after IPC Pre-
 > **Lesson.** For Tier-A code (`SPARK_Mode => On`) the definition of "done" is the proof gate over the full with-closure, not `run_tests`. Runtime values — BootInfo slots, dynamic indices — break provability even when they are factually correct, so keep them out of the proved core (static constants, as in Chapter 5). Any in-place mutation of an array through a helper needs a loop invariant *and* a Post that states both the boundedness and the frame (`Buckets'Old (J)`, never `Buckets (J)'Old`). And when you strengthen a `Pre`, treat it as a breaking change: re-prove every caller.
 
 
+## Chapter 20. QEMU ≠ hardware: the interrupt route the emulator accepts but the firmware never assigned
+
+The moment — 16 December 2026 (R15 step 2: the HPET timer IRQ on a real ThinkPad T580). Code debugged on QEMU programmed HPET Timer 0 onto the IOAPIC GSI 2 route: `Get_IOAPIC(GSI 2)` plus the route bit written into the timer config. On QEMU the timer fired (`isr=1`). On the T580 the same program ran, the HPET counter reloaded fine, but `[TIMER] tick` never fired once.
+
+The cause was not the logic but what the **firmware never assigned**. The kernel log on the T580:
+
+> `dmesg`
+
+```
+hpet: HPET dysfunctional in PC10. Force disabled.
+hpet_acpi_add: no address or irqs in _CRS
+```
+
+`no irqs in _CRS` — the HPET ACPI table has no interrupt description: the firmware never gave Timer 0 a number in the IOAPIC. `dysfunctional in PC10` is a known Kaby Lake quirk, which makes Linux disable the HPET entirely. And the MADT had no Interrupt-Source-Override entry for the HPET (only IRQ0→GSI2 for the PIT and IRQ9→GSI9 for the SCI). The written GSI 2 route was silently undelivered by the hardware — the emulator "accepted" it, the silicon did not.
+
+The only clue on the device itself was a read-only capability bit in the Timer 0 config: `FSB_INT_DEL_CAP` (bit 15) = **1** — the chip can deliver straight over the bus (FSB/MSI). The fix is to switch to that route, like the e1000e (whose MSI works on the same hardware): `Get_MSI` instead of `Get_IOAPIC`, the vector in `FSB_INT_VAL`, the LAPIC address `0xFEE00000` in `FSB_INT_ADDR`, and `FSB_EN` (bit 14) in the config instead of the route bit.
+
+> **Lesson.** QEMU is an emulator, not the specification of a particular board. An interrupt route or number the emulator accepts and "works" may simply not exist on real silicon, because the firmware never assigned it. Before trusting QEMU validation of an MMIO device driver, cross-check on the hardware three sources: (1) the ACPI tables — `MADT` (overrides) and `_CRS` (which IRQ was assigned); (2) `dmesg` — which quirks the kernel knows about the device; (3) the read-only capability bits (`*_CAP`) of the register itself — what the device actually supports. Works on QEMU ≠ works on hardware, and a disagreement between these three and the code is an early signal.
+
 ## Appendix A. The verified basis of this collection: where every number comes from
 
 The collection is grounded in a clone of the repository at commit `8d67ecc` (November 20, 2026, 21:15 +0300). All code quotes were verified by reading the files; all numbers come from the project's canonical artifacts or from saved gate runs. The table below lists the key claims and their sources so the reader can re-verify any chapter.
