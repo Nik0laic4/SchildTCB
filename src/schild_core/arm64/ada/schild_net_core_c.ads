@@ -14,22 +14,31 @@ with System;
 package Schild_Net_Core_C with SPARK_Mode => Off is
 
    --  Returns 1 when the frame is a valid DHCP OFFER, 0 otherwise.
+   --  Len is the actual RX frame length; the caller guarantees it is at least
+   --  Ip_Min_Len (the IPv4 header), so the parser never walks past the frame.
+   Ip_Min_Len : constant := 20;
+
    function Schild_Parse_Dhcp_Offer
-     (Frame : System.Address; Yiaddr : out IPv4_Address) return Integer
-     with Export, Convention => C, External_Name => "schild_parse_dhcp_offer";
+     (Frame : System.Address; Len : Integer; Yiaddr : out IPv4_Address)
+     return Integer
+     with Export, Convention => C, External_Name => "schild_parse_dhcp_offer",
+          Pre => Len >= Ip_Min_Len;
 
    --  Returns 1 when the frame is a valid DNS A-reply, 0 otherwise.
    function Schild_Parse_Dns_Reply
-     (Frame : System.Address; Ip : out IPv4_Address) return Integer
-     with Export, Convention => C, External_Name => "schild_parse_dns_reply";
+     (Frame : System.Address; Len : Integer; Ip : out IPv4_Address)
+     return Integer
+     with Export, Convention => C, External_Name => "schild_parse_dns_reply",
+          Pre => Len >= Ip_Min_Len;
 
    --  Returns 1 when the frame is a TCP segment, 0 otherwise.
    function Schild_Parse_Tcp
-     (Frame : System.Address;
+     (Frame : System.Address; Len : Integer;
       Seq, Ack : out Unsigned_32;
       Flags    : out Unsigned_8;
       Dlen     : out Integer;
       Payload_Off : out Integer) return Integer
-     with Export, Convention => C, External_Name => "schild_parse_tcp";
+     with Export, Convention => C, External_Name => "schild_parse_tcp",
+          Pre => Len >= Ip_Min_Len;
 
 end Schild_Net_Core_C;

@@ -29,9 +29,9 @@ void schild_set_ipc_buf(u64 va);
 void schild_set_label_shift(u64 v);
 void schild_save_genet_caps(void);
 /* Ada/SPARK parser wrappers (Schild_Net_Core_C) — GENET-HLR-10. */
-extern int schild_parse_dhcp_offer(const u8 *frame, u8 *yiaddr);
-extern int schild_parse_dns_reply(const u8 *frame, u8 *ip);
-extern int schild_parse_tcp(const u8 *frame, u32 *seq, u32 *ack, u8 *flags, int *dlen, int *payload_off);
+extern int schild_parse_dhcp_offer(const u8 *frame, int len, u8 *yiaddr);
+extern int schild_parse_dns_reply(const u8 *frame, int len, u8 *ip);
+extern int schild_parse_tcp(const u8 *frame, int len, u32 *seq, u32 *ack, u8 *flags, int *dlen, int *payload_off);
 /* Ada/SPARK SHA-256 (Schild_HMAC_SHA256.SHA256, FIPS 180-4) — GENET-HLR-13. */
 extern void schild_sha256(const void *data, int len, unsigned long long hash[4]);
 
@@ -751,9 +751,9 @@ static void build_dhcp_discover_genet(u8 *p, const u8 *mac)
     p[243] = 255;                                        /* end */
 }
 
-static int parse_dhcp_offer_genet(const u8 *rxpkt, u8 *offered_ip)
+static int parse_dhcp_offer_genet(const u8 *rxpkt, int len, u8 *offered_ip)
 {
-    return schild_parse_dhcp_offer(rxpkt, offered_ip);
+    return schild_parse_dhcp_offer(rxpkt, len, offered_ip);
 }
 
 int genet_dhcp_test(void)
@@ -780,7 +780,7 @@ int genet_dhcp_test(void)
     genet_send(pkt, 14 + 20 + 8 + 300);
 
     for (n = 0, i = 0; i < 200000 && n == 0; i++) n = genet_recv(pkt);
-    if (n == 0 || !parse_dhcp_offer_genet(pkt, offered)) {
+    if (n == 0 || !parse_dhcp_offer_genet(pkt, n, offered)) {
         put_str("dhcp: no offer\n");
         return 2;
     }
@@ -838,11 +838,11 @@ static void build_tcp_frame_genet(u8 *pkt, const u8 *dst_mac,
     build_ipv4_genet(pkt + 14, 20 + 20 + plen, 6, src_ip, dst_ip);
 }
 
-static int parse_tcp_genet(const u8 *rxpkt, u32 *seq, u32 *ack, u8 *flags,
+static int parse_tcp_genet(const u8 *rxpkt, int len, u32 *seq, u32 *ack, u8 *flags,
                            const u8 **payload, int *plen)
 {
     int poff;
-    if (!schild_parse_tcp(rxpkt, seq, ack, flags, plen, &poff)) return 0;
+    if (!schild_parse_tcp(rxpkt, len, seq, ack, flags, plen, &poff)) return 0;
     *payload = rxpkt + poff;
     return 1;
 }
@@ -923,7 +923,7 @@ int genet_tcp_test(void)
     for (n = 0, i = 0; i < 100000 && n == 0; i++) n = genet_recv(pkt);
     {
         const u8 *pl; u32 seq, ack; u8 fl; int plen;
-        if (n == 0 || !parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) ||
+        if (n == 0 || !parse_tcp_genet(pkt, n, &seq, &ack, &fl, &pl, &plen) ||
             (fl & 0x12) != 0x12 || ack != isn + 1) {
             put_str("tcp: no SYN-ACK\n"); return 6;
         }
@@ -941,7 +941,7 @@ int genet_tcp_test(void)
         const u8 *pl; u32 seq, ack; u8 fl; int plen, j;
         for (i = 0; i < 200000; i++) {
             n = genet_recv(pkt);
-            if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+            if (n && parse_tcp_genet(pkt, n, &seq, &ack, &fl, &pl, &plen) &&
                 (fl & 0x10) && plen >= 5 && pl[0] == 'H' && pl[1] == 'T' &&
                 pl[2] == 'T' && pl[3] == 'P' && pl[4] == '/')
                 break;
@@ -950,7 +950,7 @@ int genet_tcp_test(void)
         put_str("[body] ");
         for (i = 0; i < 100000; i++) {
             n = genet_recv(pkt);
-            if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) && plen > 0) {
+            if (n && parse_tcp_genet(pkt, n, &seq, &ack, &fl, &pl, &plen) && plen > 0) {
                 for (j = 0; j < plen; j++) put_ch((char)pl[j]);
                 put_str("\n");
                 /* ACK the body so the peer stops retransmitting. */
@@ -991,9 +991,9 @@ static void build_dns_query_genet(u8 *p)
     p[i++] = 0x00; p[i++] = 0x01;    /* QCLASS = IN */
 }
 
-static int parse_dns_reply_genet(const u8 *rxpkt, u8 *ip)
+static int parse_dns_reply_genet(const u8 *rxpkt, int len, u8 *ip)
 {
-    return schild_parse_dns_reply(rxpkt, ip);
+    return schild_parse_dns_reply(rxpkt, len, ip);
 }
 
 int genet_dns_test(void)
@@ -1028,7 +1028,7 @@ int genet_dns_test(void)
     genet_send(pkt, 14 + 20 + 8 + 29);
 
     for (n = 0, i = 0; i < 200000 && n == 0; i++) n = genet_recv(pkt);
-    if (n == 0 || !parse_dns_reply_genet(pkt, ip)) { put_str("dns: no reply\n"); return 3; }
+    if (n == 0 || !parse_dns_reply_genet(pkt, n, ip)) { put_str("dns: no reply\n"); return 3; }
 
     put_str("dns: resolved = ");
     for (i = 0; i < 4; i++) { if (i) put_ch('.'); put_dec(ip[i]); }
@@ -1067,7 +1067,7 @@ int genet_tcp_server_test(void)
                 build_arp_reply_genet(pkt, pi_mac, pi_ip);
                 genet_send(pkt, 42);
             }
-            if (parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+            if (parse_tcp_genet(pkt, n, &seq, &ack, &fl, &pl, &plen) &&
                 (fl & 0x02) && !(fl & 0x10) &&
                 (((u16)pkt[36] << 8) | pkt[37]) == 8081) {
                 client_isn = seq;
@@ -1089,7 +1089,7 @@ int genet_tcp_server_test(void)
     for (i = 0; i < 100000; i++) {
         const u8 *pl; u32 seq, ack; u8 fl; int plen;
         n = genet_recv(pkt);
-        if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+        if (n && parse_tcp_genet(pkt, n, &seq, &ack, &fl, &pl, &plen) &&
             (fl & 0x10) && !(fl & 0x02) && ack == sisn + 1 &&
             (((u16)pkt[36] << 8) | pkt[37]) == 8081) {
             put_str("tcp-srv: ACK received\n");
@@ -1144,7 +1144,7 @@ static int genet_serve_tar(int received)
                 build_arp_reply_genet(pkt, pi_mac, pi_ip);
                 genet_send(pkt, 42);
             }
-            if (parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+            if (parse_tcp_genet(pkt, n, &seq, &ack, &fl, &pl, &plen) &&
                 (fl & 0x02) && !(fl & 0x10) &&
                 (((u16)pkt[36] << 8) | pkt[37]) == 8080) {
                 client_isn = seq;
@@ -1167,7 +1167,7 @@ static int genet_serve_tar(int received)
         for (i = 0; i < 300000; i++) {
             const u8 *pl; u32 seq, ack; u8 fl; int plen;
             n = genet_recv_wait(pkt);
-            if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+            if (n && parse_tcp_genet(pkt, n, &seq, &ack, &fl, &pl, &plen) &&
                 (fl & 0x10) && ack == sisn + 1 && plen > 0) {
                 client_ack = client_isn + 1 + plen;
                 break;
@@ -1259,7 +1259,7 @@ int genet_net_run_attached(void)
      * keep waiting past those probe frames for a valid DHCP OFFER. */
     for (i = 0; i < 8; i++) {
         n = genet_recv_wait(pkt);
-        if (n && parse_dhcp_offer_genet(pkt, offered_ip)) break;
+        if (n && parse_dhcp_offer_genet(pkt, n, offered_ip)) break;
     }
     if (i == 8) { put_str("net: no DHCP offer\n"); return 3; }
     put_str("net: DHCP offered IP = ");
@@ -1277,7 +1277,7 @@ int genet_net_run_attached(void)
              * skip non-TCP frames and keep waiting for the SYN-ACK. */
             for (i = 0; i < 8; i++) {
                 n = genet_recv_wait(pkt);
-                if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen) &&
+                if (n && parse_tcp_genet(pkt, n, &seq, &ack, &fl, &pl, &plen) &&
                     (fl & 0x12) == 0x12 && ack == isn + 1) break;
             }
             if (i == 8) { put_str("net: no SYN-ACK\n"); return 6; }
@@ -1292,7 +1292,7 @@ int genet_net_run_attached(void)
             int segs = 0;
             for (i = 0; i < 200000; i++) {
                 n = genet_recv_wait(pkt);
-                if (n && parse_tcp_genet(pkt, &seq, &ack, &fl, &pl, &plen)) {
+                if (n && parse_tcp_genet(pkt, n, &seq, &ack, &fl, &pl, &plen)) {
                     if (plen > 0) {
                         for (j = 0; j < plen && received + j < TAR_BUF_SIZE; j++)
                             TAR_BUF[received + j] = pl[j];
@@ -1327,7 +1327,7 @@ int genet_net_run_attached(void)
     genet_send(pkt, 14 + 20 + 8 + 29);
     for (i = 0; i < 200000; i++) {
         n = genet_recv_wait(pkt);
-        if (n && parse_dns_reply_genet(pkt, resolved_ip)) break;   /* skip FIN/etc */
+        if (n && parse_dns_reply_genet(pkt, n, resolved_ip)) break;   /* skip FIN/etc */
     }
     if (i == 200000) { put_str("net: no DNS reply\n"); return 7; }
     put_str("net: DNS resolved = ");
