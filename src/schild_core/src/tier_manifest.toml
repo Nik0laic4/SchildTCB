@@ -49,6 +49,18 @@ witness = "ipc_mr_oracle"
 body = "off_ledgered"
 witness = "prove_net.gpr"
 
+[tier_b.units.Schild_Sha256_C]
+body = "off_ledgered"
+witness = "prove_kat.gpr"
+
+[tier_b.units.UART]
+body = "off_ledgered"
+witness = "boot smoke"
+
+[tier_b.units.Virtio_MMIO]
+body = "off_ledgered"
+witness = "arm64-net.yml"
+
 [tier_b.units.Schild_IPC_Ports]
 body = "on_proved"
 
