@@ -59,8 +59,13 @@ void schild_save_genet_caps(void)
 }
 
 /* ---- IPC buffer helpers ---- */
-static inline void set_mr(int n, u64 v)  { ((volatile u64 *)ipc_buf)[1 + n]   = v; }
-static inline void set_cap(int n, u64 v) { ((volatile u64 *)ipc_buf)[122 + n] = v; }
+/* P5 MR-врезка: the packing is proved in Ada (Schild_IPC_MR); these shims only
+ * compute the window base VA and call the proved packer. */
+extern void schild_set_mr(void *w, int n, u64 v);
+extern void schild_set_extra(void *w, int n, u64 v);
+
+static inline void set_mr(int n, u64 v)  { schild_set_mr((void*)((volatile u64 *)ipc_buf + 1), n, v); }
+static inline void set_cap(int n, u64 v) { schild_set_extra((void*)((volatile u64 *)ipc_buf + 122), n, v); }
 
 /* ---- seL4_Call (seL4_SysCall = -1) ---- */
 static inline u64 sel4_call(u64 dest, u64 info, u64 mr0, u64 mr1, u64 mr2, u64 mr3)

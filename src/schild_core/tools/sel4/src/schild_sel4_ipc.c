@@ -69,8 +69,14 @@ void schild_dump_raw_bootinfo(u64 bi_frame) {
 #  define LBL_X86IRQMSI          58
 #endif
 
-void set_mr(int n, u64 v) { volatile u64 *b=(volatile u64*)schild_ipc_buf_addr; b[MR_BASE+n]=v; }
-void set_ec(int n, u64 v) { volatile u64 *b=(volatile u64*)schild_ipc_buf_addr; b[EXTRA_BASE+n]=v; }
+/* P5 MR-врезка: the packing is proved in Ada (Schild_IPC_MR); these shims only
+ * compute the window base address and call the proved packer.  The raw C stores
+ * remain as the oracle in the host-side comparison test. */
+extern void schild_set_mr(void *w, int n, u64 v);
+extern void schild_set_extra(void *w, int n, u64 v);
+
+void set_mr(int n, u64 v) { volatile u64 *b=(volatile u64*)schild_ipc_buf_addr; schild_set_mr((void*)(b + MR_BASE), n, v); }
+void set_ec(int n, u64 v) { volatile u64 *b=(volatile u64*)schild_ipc_buf_addr; schild_set_extra((void*)(b + EXTRA_BASE), n, v); }
 
 i64 raw_send(u64 dest, u64 info) {
     i64 r;

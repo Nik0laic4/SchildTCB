@@ -35,7 +35,7 @@ rm -rf obj obj_child && mkdir -p obj obj_child
 
 # 1. Compile the Ada closure (root task + Sel4_Syscall + needed runtime units).
 "$GNATMAKE" -c --RTS="$RTS" -gnat2022 -gnatwa -O0 -g \
-    -fno-pie -fno-pic -I. -D obj schild_arm_root_task.adb
+    -fno-pie -fno-pic -I. -D obj schild_arm_root_task.adb schild_ipc_mr_c.adb
 
 # 1b. SHA-256 closure for the ROOT task (folder-exchange Phase 3); genet.o
 #     (linked into both) references schild_sha256, so the root link needs it too.
@@ -92,11 +92,12 @@ rm -rf obj obj_child && mkdir -p obj obj_child
 #     generics, so no separate .o files are produced.
 "$GNATMAKE" -c --RTS="$RTS" -gnat2022 -gnatwa -O0 -g \
     -fno-pie -fno-pic -ffunction-sections -fdata-sections -I. -I../../src/03_crypto -D obj_child \
-    schild_net_core_c.adb schild_sha256_c.adb
+    schild_net_core_c.adb schild_sha256_c.adb schild_ipc_mr_c.adb
 
 "$LD" --gc-sections -T child_linker.ld -o obj_child/child.elf \
     obj_child/child_start.o obj_child/sel4_mmio.o obj_child/net_test.o obj_child/genet.o obj_child/sel4_stubs.o \
     obj_child/schild_net_core.o obj_child/schild_net_core_c.o \
+    obj_child/schild_ipc_mr.o obj_child/schild_ipc_mr_c.o \
     obj_child/schild_sha256_c.o obj_child/schild_hmac_sha256.o obj_child/schild_sha256_compress.o
 
 echo "[root] child.elf: $(wc -c < obj_child/child.elf) bytes"

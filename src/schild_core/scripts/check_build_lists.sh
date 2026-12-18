@@ -52,3 +52,19 @@ for u in schild_passive_dispatcher schild_token_bucket schild_badge_epoch; do
   done
 done
 echo "PASS: runtime copies in sync"
+
+# P5 MR-врезка: the proved MR packer (Schild_IPC_MR) and its C wrapper
+# (Schild_IPC_MR_C) live canonically in the arm64 proof crate and are copied
+# into tools/sel4/src/ for the x86 runtime build.  Keep the copies
+# byte-identical so the x86 image never carries a stale packer.
+IPC_CANON="$(cd "$(dirname "$0")/.." && pwd)/arm64/ada"
+for u in schild_ipc_mr schild_ipc_mr_c; do
+  for ext in ads adb; do
+    if ! diff -q "$IPC_CANON/$u.$ext" "$RUNTIME/$u.$ext" >/dev/null 2>&1; then
+      echo "FAIL: $u.$ext drifted between arm64/ada/ and tools/sel4/src/"
+      echo "Fix: copy the canonical $u.$ext over tools/sel4/src/$u.$ext"
+      exit 1
+    fi
+  done
+done
+echo "PASS: MR packer copies in sync"

@@ -110,7 +110,7 @@ if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -
     exit 1
 fi
 
-for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boot_manager schild_hm_model schild_launch_model schild_watchdog schild_badge_epoch schild_token_bucket schild_passive_dispatcher schild_root_task schild_sel4_syscall schild_sel4_bootinfo schild_net_server schild_elf_loader schild_bootstrap; do
+for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boot_manager schild_hm_model schild_launch_model schild_watchdog schild_badge_epoch schild_token_bucket schild_passive_dispatcher schild_root_task schild_sel4_syscall schild_sel4_bootinfo schild_net_server schild_elf_loader schild_bootstrap schild_ipc_mr schild_ipc_mr_c; do
     SF="src/${src}.adb"
     [ -f "$OVERLAY/${src}.adb" ] && SF="$OVERLAY/${src}.adb"
     if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
@@ -212,6 +212,7 @@ done
     "$OBJ/schild_mls_policy.o" \
     "$OBJ/schild_fs_server.o" "$OBJ/schild_schild_fs.o" "$OBJ/schild_fs_core.o" "$OBJ/schild_nvme.o" \
     "$OBJ/schild_sel4_ipc.o" "$OBJ/schild_sel4_syscalls.o" "$OBJ/message_info.o" \
+    "$OBJ/schild_ipc_mr.o" "$OBJ/schild_ipc_mr_c.o" \
     "$OBJ/schild_net_runtime.o" "$OBJ/schild_sha256_compress.o" "$OBJ/schild_hmac_sha256.o" "$OBJ/schild_pci_scanner.o" \
     "$OBJ/schild_audit_logger.o" "$OBJ/schild_uart_driver.o" \
     "$OBJ/daemon_stubs.o" \
@@ -222,6 +223,7 @@ done
     "$OBJ/mls_server.o" "$OBJ/mls_server_c.o" \
     "$OBJ/schild_mls_policy.o" "$OBJ/schild_config_daemon.o" \
     "$OBJ/schild_sel4_ipc.o" "$OBJ/schild_sel4_syscalls.o" "$OBJ/message_info.o" \
+    "$OBJ/schild_ipc_mr.o" "$OBJ/schild_ipc_mr_c.o" \
     "$OBJ/daemon_stubs.o" \
     "$OBJ/audit_stub.o" 2>&1
 
@@ -230,6 +232,7 @@ done
     "$OBJ/config_daemon.o" "$OBJ/config_daemon_c.o" \
     "$OBJ/schild_mls_policy.o" "$OBJ/schild_config_daemon.o" \
     "$OBJ/schild_sel4_ipc.o" "$OBJ/schild_sel4_syscalls.o" "$OBJ/message_info.o" \
+    "$OBJ/schild_ipc_mr.o" "$OBJ/schild_ipc_mr_c.o" \
     "$OBJ/daemon_stubs.o" \
     "$OBJ/audit_stub.o" 2>&1
 
@@ -243,6 +246,7 @@ done
     "$OBJ/schild_pci_scanner.o" "$OBJ/schild_net_runtime.o" "$OBJ/schild_sha256_compress.o" "$OBJ/schild_hmac_sha256.o" \
     "$OBJ/schild_mls_policy.o" "$OBJ/schild_config_daemon.o" \
     "$OBJ/schild_sel4_ipc.o" "$OBJ/schild_sel4_syscalls.o" "$OBJ/message_info.o" \
+    "$OBJ/schild_ipc_mr.o" "$OBJ/schild_ipc_mr_c.o" \
     "$OBJ/schild_audit_logger.o" "$OBJ/schild_uart_driver.o" \
     "$OBJ/daemon_stubs.o" 2>&1
 
@@ -272,6 +276,8 @@ done
     "$OBJ/schild_root_task.o" \
     "$OBJ/schild_sel4_syscall.o" \
     "$OBJ/schild_sel4_bootinfo.o" \
+    "$OBJ/schild_ipc_mr.o" \
+    "$OBJ/schild_ipc_mr_c.o" \
     "$OBJ/schild_net_server.o" \
     "$OBJ/schild_elf_loader.o" \
     "$OBJ/schild_uart_driver.o" \
@@ -346,6 +352,8 @@ echo "  [RT] root_task.elf: $(wc -c < root_task.elf) bytes"
     "$OBJ/schild_sel4_syscalls.o" \
     "$OBJ/message_info.o" \
     "$OBJ/schild_sel4_ipc.o" \
+    "$OBJ/schild_ipc_mr.o" \
+    "$OBJ/schild_ipc_mr_c.o" \
     "$OBJ/schild_net_runtime.o" \
     "$OBJ/mls_server.o" \
     "$OBJ/mls_server_c.o" \
