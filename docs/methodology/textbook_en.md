@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Source of moments** | docs/technical/CHANGELOG.md (v0.8.0-pre → v0.59) |
+| **Source of moments** | docs/technical/CHANGELOG.md (v0.8.0-pre → v0.81) + the 2026-12-18 Pi 4 boot session (chapter 21) |
 | **Material untangled from repository files** | commit `8d67ecc` (2026-11-20) |
 | **Chapter format** | moment → code → why it happened → lesson for the community |
 | **Prepared by** | Aleksandr Irganov (project author) |
@@ -39,6 +39,8 @@
 - [Chapter 17. The syscall-label shift: one kernel config, and the whole ABI moved by +1](#chapter-17-the-syscall-label-shift-one-kernel-config-and-the-whole-abi-moved-by-1)
 - [Chapter 18. Proof-hostile loops: split reduce-On / loops-Off + KAT](#chapter-18-proof-hostile-loops-split-reduce-on--loops-off--kat)
 - [Chapter 19. Works ≠ proved: the runtime-green inlay that broke the proof](#chapter-19-works--proved-the-runtime-green-inlay-that-broke-the-proof)
+- [Chapter 20. QEMU ≠ hardware: the interrupt route the emulator accepts but the firmware never assigned](#chapter-20-qemu--hardware-the-interrupt-route-the-emulator-accepts-but-the-firmware-never-assigned)
+- [Chapter 21. The UART that never became ready: mini-UART TX-idle and the one-line serial swap](#chapter-21-the-uart-that-never-became-ready-mini-uart-tx-idle-and-the-one-line-serial-swap)
 - [Appendix A. The verified basis of this collection: where every number comes from](#appendix-a-the-verified-basis-of-this-collection-where-every-number-comes-from)
 - [Appendix B. How to reproduce what you read](#appendix-b-how-to-reproduce-what-you-read)
 
@@ -624,6 +626,37 @@ The only clue on the device itself was a read-only capability bit in the Timer 0
 
 > **Lesson.** QEMU is an emulator, not the specification of a particular board. An interrupt route or number the emulator accepts and "works" may simply not exist on real silicon, because the firmware never assigned it. Before trusting QEMU validation of an MMIO device driver, cross-check on the hardware three sources: (1) the ACPI tables — `MADT` (overrides) and `_CRS` (which IRQ was assigned); (2) `dmesg` — which quirks the kernel knows about the device; (3) the read-only capability bits (`*_CAP`) of the register itself — what the device actually supports. Works on QEMU ≠ works on hardware, and a disagreement between these three and the code is an early signal.
 
+**Postscript (2026-12-18):** the MSI route that the capability bit promised did not hold on this board. `FSB_INT_DEL_CAP=1` (bit 15) was read correctly, `FSB_EN` was set, the vector and the LAPIC address were written — but the chipset still blocked the HPET's MSI delivery, even though the e1000e's MSI works on the same hardware. The capability bit is **necessary, not sufficient**: it says the timer can be *told* to use the FSB, not that the chipset route is wired. The residual moves to the PIT through GSI 2 (the MADT override IRQ0→GSI2) or to the MCS scheduling-clock metronome — a different clock source rather than a different delivery of the same one (pending validation). The lesson of the chapter stands, sharpened: read the capability bit, but treat it as a hypothesis until the interrupt actually fires.
+
+## Chapter 21. The UART that never became ready: mini-UART TX-idle and the one-line serial swap
+
+The moment is dated 18 December 2026 — the Pi 4 boot validation of the GENET net wiring (builders/checksum bound to the proved SPARK crate, commit `f200246`). U-Boot loaded the image over TFTP and printed `## Starting application at 0x10000000` — and then total silence. Not "ELF-loader started", not a fault, nothing.
+
+The hang was in the elfloader, before its first `printf`. The seL4 elfloader's `initialise_devices()` walks the generated `devices_gen.h`, and for bcm2711 that table bound the UART to `brcm,bcm2835-aux-uart` — the mini-UART. Its putc spins on the ready bit, and the ready bit never came:
+
+> `elfloader-tool/src/drivers/uart/bcm-uart.c` (the seL4 build tree)
+
+```c
+while (!(*UART_REG(mmio, MU_LSR) & MU_LSR_TXIDLE));  /* the first byte waits forever */
+```
+
+The mini-UART's baud clock is tied to the VPU `core_freq`, and under this boot config (`dtoverlay=disable-bt`, fixed `core_freq`) the mini-UART never set `TXIDLE`, so the very first character blocked. The fix is one line, twice, in the device tree that feeds the elfloader's device table:
+
+> `kernel/src/plat/bcm2711/overlay-rpi4.dts` (the seL4 build tree)
+
+```dts
+chosen {
+    seL4,elfloader-devices = "serial0", ...;   /* was "serial1" — the mini-UART */
+    seL4,kernel-devices     = "serial0", ...;   /* was "serial1" */
+};
+```
+
+`serial0` resolves to the PL011 (`arm,pl011` @ `0xfe201000`); the regenerated `devices_gen.h` bound the elfloader to the PL011, and the payload printed `ELF-loader started` on the first character.
+
+Why read this chapter: it is the "execution environment" class of Chapters 4 and 16, but one level lower — the payload never ran, so there were no stage markers to bisect; the silence was total, and the only evidence was "U-Boot prints, the payload doesn't". The trap is that "the serial works" is not one fact. U-Boot and the elfloader are two programs bound to two different UARTs behind the same physical GPIO header: U-Boot's console was up, while the elfloader's table pointed at the mini-UART whose clock never came. A working bootloader therefore proves nothing about the payload's UART.
+
+> **Lesson.** "The payload hangs before its first print" is a UART-selection or UART-clock problem, not a payload-logic problem. On the Pi 4 the mini-UART (`brcm,bcm2835-aux-uart`) is clocked by the VPU and can fail to set TX-idle, while the PL011 (`arm,pl011`) is the reliable primary. When a payload is silent but the bootloader is not, diff which UART each is actually bound to in the device tree — the answer is one line, twice.
+
 ## Appendix A. The verified basis of this collection: where every number comes from
 
 The collection is grounded in a clone of the repository at commit `8d67ecc` (November 20, 2026, 21:15 +0300). All code quotes were verified by reading the files; all numbers come from the project's canonical artifacts or from saved gate runs. The table below lists the key claims and their sources so the reader can re-verify any chapter.
@@ -652,6 +685,7 @@ The collection is grounded in a clone of the repository at commit `8d67ecc` (Nov
 | Eight patches, risk classes (chapter 14) | patches/; SEL4_PATCHES_ANALYSIS.md |
 | verify.sh medium/high gate (chapter 15) | scripts/verify.sh:55–66 |
 | SCHILD_LABEL_SHIFT syscall-label shift (chapter 17) | src/schild_core/arm64/ada/sel4_mmio.c |
+| The serial1→serial0 UART swap (chapter 21) | kernel/src/plat/bcm2711/overlay-rpi4.dts (seL4 build tree) |
 
 *Paths shortened to the last meaningful directory; full paths are in the chapter bodies*
 
