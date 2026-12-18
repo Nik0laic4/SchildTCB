@@ -49,6 +49,10 @@ witness = "ipc_mr_oracle"
 body = "off_ledgered"
 witness = "prove_net.gpr"
 
+[tier_b.units.Schild_Net_Build_C]
+body = "off_ledgered"
+witness = "net_build_oracle"
+
 [tier_b.units.Schild_Sha256_C]
 body = "off_ledgered"
 witness = "prove_kat.gpr"

@@ -594,19 +594,29 @@ int genet_self_test(void)
     return genet_init(m);
 }
 
-/* RFC 1071 internet checksum (1's complement of the 16-bit one's-complement
- * sum of big-endian 16-bit words over buf[0..len). */
+/* ---- net-врезка: proved SPARK builders/checksums (Schild_Net_Build_C) ---- */
+extern void schild_build_arp(const void *frame, const void *mac,
+                             const void *src_ip, const void *dst_ip);
+extern void schild_build_arp_reply(const void *frame, const void *mac,
+                                   const void *our_ip);
+extern void schild_build_ipv4(const void *frame, int total_len, int proto,
+                              const void *src_ip, const void *dst_ip);
+extern void schild_build_udp(const void *frame, int sport, int dport, int len);
+extern void schild_build_dhcp_discover(const void *frame, const void *mac);
+extern void schild_build_dns_query(const void *frame);
+extern void schild_build_tcp_frame(const void *frame, const void *dst_mac,
+                                   const void *src_mac, const void *src_ip,
+                                   const void *dst_ip, int sport, int dport,
+                                   u32 seq, u32 ack, u8 flags);
+extern u16 schild_checksum_inet(const void *buf, int len);
+extern u16 schild_checksum_pseudo(const void *src_ip, const void *dst_ip,
+                                  int proto, const void *payload, int len);
+
+/* RFC 1071 internet checksum — proved in Ada (Checksum_Inet).  The C body is a
+ * thin shim kept for the oracle test. */
 static u16 internet_checksum(const u8 *buf, int len)
 {
-    u32 sum = 0;
-    int i;
-    for (i = 0; i + 1 < len; i += 2)
-        sum += ((u32)buf[i] << 8) | buf[i + 1];
-    if (len & 1)
-        sum += (u32)buf[len - 1] << 8;
-    while (sum >> 16)
-        sum = (sum & 0xffff) + (sum >> 16);
-    return (u16)~sum;
+    return schild_checksum_inet(buf, len);
 }
 
 /* Minimal ARP + ICMP echo test (192.168.4.2 -> 192.168.4.1, the host laptop).
@@ -702,15 +712,10 @@ static void put_hex64(u64 v)
 static void build_ipv4_genet(u8 *p, int total_len, int proto,
                              const u8 *src_ip, const u8 *dst_ip)
 {
-    int i; u16 c;
-    p[0] = 0x45; p[1] = 0x00;
-    p[2] = (u8)(total_len >> 8); p[3] = (u8)total_len;
-    p[4] = 0x00; p[5] = 0x01;
-    p[6] = 0x00; p[7] = 0x00;
-    p[8] = 0x40; p[9] = (u8)proto;
-    p[10] = 0x00; p[11] = 0x00;
-    for (i = 0; i < 4; i++) p[12 + i] = src_ip[i];
-    for (i = 0; i < 4; i++) p[16 + i] = dst_ip[i];
+    u16 c;
+    /* p = header start (pkt+14); the proved builder writes the whole frame
+     * (IPv4 at offset 14), so pass p - 14. */
+    schild_build_ipv4(p - 14, total_len, proto, src_ip, dst_ip);
     c = internet_checksum(p, 20);
     p[10] = (u8)(c >> 8); p[11] = (u8)c;
 }
@@ -719,21 +724,12 @@ static void build_udp_genet(u8 *p, u16 sport, u16 dport,
                             const u8 *src_ip, const u8 *dst_ip,
                             const u8 *payload, int plen)
 {
-    u32 sum = 0; u16 c; int i;
-    p[0] = (u8)(sport >> 8); p[1] = (u8)sport;
-    p[2] = (u8)(dport >> 8); p[3] = (u8)dport;
-    p[4] = (u8)((8 + plen) >> 8); p[5] = (u8)(8 + plen);
-    p[6] = 0x00; p[7] = 0x00;
+    u16 c; int i;
+    /* p = UDP header (pkt+34); the proved builder writes the whole frame
+     * (UDP at offset 34), so pass p - 34. */
+    schild_build_udp(p - 34, sport, dport, 8 + plen);
     for (i = 0; i < plen; i++) p[8 + i] = payload[i];
-    for (i = 0; i < 4; i += 2) sum += ((u32)src_ip[i] << 8) | src_ip[i + 1];
-    for (i = 0; i < 4; i += 2) sum += ((u32)dst_ip[i] << 8) | dst_ip[i + 1];
-    sum += 17;
-    sum += 8 + plen;
-    for (i = 0; i + 1 < 8 + plen; i += 2)
-        sum += ((u32)p[i] << 8) | p[i + 1];
-    if (i < 8 + plen) sum += (u32)p[i] << 8;
-    while (sum >> 16) sum = (sum & 0xffff) + (sum >> 16);
-    c = (u16)~sum;
+    c = schild_checksum_pseudo(src_ip, dst_ip, 17, p, 8 + plen);
     if (c == 0) c = 0xffff;
     p[6] = (u8)(c >> 8); p[7] = (u8)c;
 }
@@ -741,14 +737,10 @@ static void build_udp_genet(u8 *p, u16 sport, u16 dport,
 static void build_dhcp_discover_genet(u8 *p, const u8 *mac)
 {
     int i;
-    for (i = 0; i < 300; i++) p[i] = 0x00;
-    p[0] = 0x01; p[1] = 0x01; p[2] = 0x06;              /* BOOTREQUEST, ETH, 6 */
-    p[4] = 0x12; p[5] = 0x34; p[6] = 0x56; p[7] = 0x78; /* xid */
-    p[10] = 0x80;                                        /* flags = broadcast */
-    for (i = 0; i < 6; i++) p[28 + i] = mac[i];          /* chaddr */
-    p[236] = 0x63; p[237] = 0x82; p[238] = 0x53; p[239] = 0x63; /* cookie */
-    p[240] = 53; p[241] = 1; p[242] = 1;                 /* msg type DISCOVER */
-    p[243] = 255;                                        /* end */
+    for (i = 0; i < 300; i++) p[i] = 0x00;   /* the proved builder writes only the fields */
+    /* p = DHCP payload (pkt+42); the proved builder writes the whole frame
+     * (DHCP at offset 42), so pass p - 42. */
+    schild_build_dhcp_discover(p - 42, mac);
 }
 
 static int parse_dhcp_offer_genet(const u8 *rxpkt, int len, u8 *offered_ip)
@@ -796,46 +788,23 @@ int genet_dhcp_test(void)
 
 /* ---- TCP client + HTTP GET (ported from net_test.c, transport = GENET) ---- */
 
-static void build_tcp_genet(u8 *p, u16 sport, u16 dport, u32 seq, u32 ack, u8 flags,
-                            const u8 *src_ip, const u8 *dst_ip,
-                            const u8 *payload, int plen)
-{
-    u32 sum = 0; u16 c; int i;
-    p[0] = (u8)(sport >> 8); p[1] = (u8)sport;
-    p[2] = (u8)(dport >> 8); p[3] = (u8)dport;
-    p[4] = (u8)(seq >> 24); p[5] = (u8)(seq >> 16);
-    p[6] = (u8)(seq >> 8); p[7] = (u8)seq;
-    p[8] = (u8)(ack >> 24); p[9] = (u8)(ack >> 16);
-    p[10] = (u8)(ack >> 8); p[11] = (u8)ack;
-    p[12] = 0x50; p[13] = flags;
-    p[14] = 0x20; p[15] = 0x00;   /* window 8192 */
-    p[16] = 0x00; p[17] = 0x00;
-    p[18] = 0x00; p[19] = 0x00;
-    for (i = 0; i < plen; i++) p[20 + i] = payload[i];
-    for (i = 0; i < 4; i += 2) sum += ((u32)src_ip[i] << 8) | src_ip[i + 1];
-    for (i = 0; i < 4; i += 2) sum += ((u32)dst_ip[i] << 8) | dst_ip[i + 1];
-    sum += 6;
-    sum += 20 + plen;
-    for (i = 0; i + 1 < 20 + plen; i += 2)
-        sum += ((u32)p[i] << 8) | p[i + 1];
-    if (i < 20 + plen) sum += (u32)p[i] << 8;
-    while (sum >> 16) sum = (sum & 0xffff) + (sum >> 16);
-    c = (u16)~sum;
-    p[16] = (u8)(c >> 8); p[17] = (u8)c;
-}
-
 static void build_tcp_frame_genet(u8 *pkt, const u8 *dst_mac,
                                   const u8 *src_ip, const u8 *dst_ip,
                                   u16 sport, u16 dport,
                                   u32 seq, u32 ack, u8 flags,
                                   const u8 *payload, int plen)
 {
-    int i;
-    for (i = 0; i < 6; i++) pkt[i] = dst_mac[i];
-    for (i = 0; i < 6; i++) pkt[6 + i] = pi_mac[i];
-    pkt[12] = 0x08; pkt[13] = 0x00;
-    build_tcp_genet(pkt + 14 + 20, sport, dport, seq, ack, flags, src_ip, dst_ip, payload, plen);
-    build_ipv4_genet(pkt + 14, 20 + 20 + plen, 6, src_ip, dst_ip);
+    u16 c; int i;
+    schild_build_tcp_frame(pkt, dst_mac, pi_mac, src_ip, dst_ip,
+                           sport, dport, seq, ack, flags);
+    /* the proved builder writes the no-payload header (total_len 40); patch the
+     * IPv4 length, copy the payload, and compute the TCP/IPv4 checksums here */
+    pkt[16] = (u8)((20 + 20 + plen) >> 8); pkt[17] = (u8)(20 + 20 + plen);
+    for (i = 0; i < plen; i++) pkt[14 + 20 + 20 + i] = payload[i];
+    c = schild_checksum_pseudo(src_ip, dst_ip, 6, pkt + 14 + 20, 20 + plen);
+    pkt[14 + 20 + 16] = (u8)(c >> 8); pkt[14 + 20 + 17] = (u8)c;
+    c = internet_checksum(pkt + 14, 20);
+    pkt[14 + 10] = (u8)(c >> 8); pkt[14 + 11] = (u8)c;
 }
 
 static int parse_tcp_genet(const u8 *rxpkt, int len, u32 *seq, u32 *ack, u8 *flags,
@@ -863,35 +832,13 @@ static void print_http_body_genet(const u8 *p, int len)
 /* ARP who-has `dst_ip` from `src_ip`. */
 static void build_arp_genet(u8 *pkt, const u8 *mac, const u8 *src_ip, const u8 *dst_ip)
 {
-    int i;
-    for (i = 0; i < 6; i++) pkt[i] = 0xff;
-    for (i = 0; i < 6; i++) pkt[6 + i] = mac[i];
-    pkt[12] = 0x08; pkt[13] = 0x06;
-    pkt[14] = 0x00; pkt[15] = 0x01;
-    pkt[16] = 0x08; pkt[17] = 0x00;
-    pkt[18] = 0x06; pkt[19] = 0x04;
-    pkt[20] = 0x00; pkt[21] = 0x01;
-    for (i = 0; i < 6; i++) pkt[22 + i] = mac[i];
-    for (i = 0; i < 4; i++) pkt[28 + i] = src_ip[i];
-    for (i = 0; i < 6; i++) pkt[32 + i] = 0x00;
-    for (i = 0; i < 4; i++) pkt[38 + i] = dst_ip[i];
+    schild_build_arp(pkt, mac, src_ip, dst_ip);
 }
 
 /* Build an ARP reply to a who-has request (the request is in `pkt`). */
 static void build_arp_reply_genet(u8 *pkt, const u8 *mac, const u8 *our_ip)
 {
-    u8 req_mac[6], req_ip[4];
-    int j;
-    for (j = 0; j < 6; j++) req_mac[j] = pkt[6 + j];   /* requester MAC */
-    for (j = 0; j < 4; j++) req_ip[j] = pkt[28 + j];   /* requester IP */
-    for (j = 0; j < 6; j++) pkt[j] = req_mac[j];       /* dst = requester */
-    for (j = 0; j < 6; j++) pkt[6 + j] = mac[j];       /* src = ours */
-    pkt[12] = 0x08; pkt[13] = 0x06;
-    pkt[20] = 0x00; pkt[21] = 0x02;                    /* op = reply */
-    for (j = 0; j < 6; j++) pkt[22 + j] = mac[j];      /* sender MAC */
-    for (j = 0; j < 4; j++) pkt[28 + j] = our_ip[j];   /* sender IP */
-    for (j = 0; j < 6; j++) pkt[32 + j] = req_mac[j];  /* target MAC */
-    for (j = 0; j < 4; j++) pkt[38 + j] = req_ip[j];   /* target IP */
+    schild_build_arp_reply(pkt, mac, our_ip);
 }
 
 int genet_tcp_test(void)
@@ -975,20 +922,9 @@ int genet_tcp_test(void)
 
 static void build_dns_query_genet(u8 *p)
 {
-    int i = 0;
-    p[i++] = 0x12; p[i++] = 0x34;   /* ID */
-    p[i++] = 0x01; p[i++] = 0x00;   /* flags: RD */
-    p[i++] = 0x00; p[i++] = 0x01;   /* QDCOUNT = 1 */
-    p[i++] = 0x00; p[i++] = 0x00;   /* ANCOUNT */
-    p[i++] = 0x00; p[i++] = 0x00;   /* NSCOUNT */
-    p[i++] = 0x00; p[i++] = 0x00;   /* ARCOUNT */
-    p[i++] = 7;
-    p[i++] = 'e'; p[i++] = 'x'; p[i++] = 'a'; p[i++] = 'm'; p[i++] = 'p'; p[i++] = 'l'; p[i++] = 'e';
-    p[i++] = 3;
-    p[i++] = 'c'; p[i++] = 'o'; p[i++] = 'm';
-    p[i++] = 0;                      /* name terminator */
-    p[i++] = 0x00; p[i++] = 0x01;    /* QTYPE = A */
-    p[i++] = 0x00; p[i++] = 0x01;    /* QCLASS = IN */
+    /* p = DNS payload (pkt+42); the proved builder writes the whole frame
+     * (DNS at offset 42), so pass p - 42. */
+    schild_build_dns_query(p - 42);
 }
 
 static int parse_dns_reply_genet(const u8 *rxpkt, int len, u8 *ip)
