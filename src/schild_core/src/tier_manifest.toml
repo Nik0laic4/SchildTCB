@@ -45,6 +45,10 @@ witness = "tools/sel4/fuzz"
 body = "off_ledgered"
 witness = "ipc_mr_oracle"
 
+[tier_b.units.Schild_Net_Core_C]
+body = "off_ledgered"
+witness = "prove_net.gpr"
+
 [tier_b.units.Schild_IPC_Ports]
 body = "on_proved"
 

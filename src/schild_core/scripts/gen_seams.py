@@ -15,7 +15,8 @@ Classification is derived from the source path:
 import os, re, sys, tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCAN_DIRS = [os.path.join(ROOT, 'src'), os.path.join(ROOT, 'tools', 'sel4', 'src')]
+SCAN_DIRS = [os.path.join(ROOT, 'src'), os.path.join(ROOT, 'tools', 'sel4', 'src'),
+             os.path.join(ROOT, 'arm64', 'ada')]
 
 # Tier-B manifest: body mode + witness for the contracted abstractions.
 with open(os.path.join(ROOT, 'src', 'tier_manifest.toml'), 'rb') as f:
