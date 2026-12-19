@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Source of moments** | docs/technical/CHANGELOG.md (v0.8.0-pre → v0.81) + the 2026-12-18/19 Pi 4 boot sessions (chapters 21–22) |
+| **Source of moments** | docs/technical/CHANGELOG.md (v0.8.0-pre → v0.81) + the 2026-12-18/19 Pi 4 boot sessions (chapters 21–23) |
 | **Material untangled from repository files** | commit `8d67ecc` (2026-11-20) |
 | **Chapter format** | moment → code → why it happened → lesson for the community |
 | **Prepared by** | Aleksandr Irganov (project author) |
@@ -42,6 +42,7 @@
 - [Chapter 20. QEMU ≠ hardware: the interrupt route the emulator accepts but the firmware never assigned](#chapter-20-qemu--hardware-the-interrupt-route-the-emulator-accepts-but-the-firmware-never-assigned)
 - [Chapter 21. The UART that never became ready: mini-UART TX-idle and the one-line serial swap](#chapter-21-the-uart-that-never-became-ready-mini-uart-tx-idle-and-the-one-line-serial-swap)
 - [Chapter 22. The silent timer export: one kernel flag, and the delay loop died as a cap fault](#chapter-22-the-silent-timer-export-one-kernel-flag-and-the-delay-loop-died-as-a-cap-fault)
+- [Chapter 23. The silent label shift, reversed: assuming SMP and turning Mint into Move, Set into Clear](#chapter-23-the-silent-label-shift-reversed-assuming-smp-and-turning-mint-into-move-set-into-clear)
 - [Appendix A. The verified basis of this collection: where every number comes from](#appendix-a-the-verified-basis-of-this-collection-where-every-number-comes-from)
 - [Appendix B. How to reproduce what you read](#appendix-b-how-to-reproduce-what-you-read)
 
@@ -686,6 +687,30 @@ Why read this chapter: it is the mirror image of Chapters 4 and 16 — the fault
 
 > **Lesson.** When a fault message names one thing (a cap) and the faulting PC is somewhere else (a `mrs`), believe the PC. A "cap fault at address 0" with a valid `x0` in the disassembly means the trap is not in the capability path. On AArch64, a disabled `KernelArmExportPCNTUser`/`KernelArmExportPTMRUser` turns every EL0 timer read (`cntfrq_el0`, `cntpct_el0`) into a kernel trap — diagnose it by disassembling the faulting PC, not by reading the fault type.
 
+## Chapter 23. The silent label shift, reversed: assuming SMP and turning Mint into Move, Set into Clear
+
+The moment is dated 19 December 2026 — the same Pi 4 boot session as Chapter 22, one step later. The GENET child booted, bound its Ethernet IRQ, and the kernel printed `Undelivered IRQ: 189`. The child's IRQ setup looked successful: every syscall returned `0`.
+
+The cause was a label shift assumed in the wrong direction. The child's dispatcher assumed the Pi 4 kernel is SMP and set the syscall-label shift to `+1`:
+
+> `src/schild_core/arm64/ada/genet.c` (`child_dispatch`, before the fix)
+
+```c
+schild_set_label_shift(*(volatile u64 *)0x900000 == 1 ? 1 : 0);  /* GENET => +1 */
+```
+
+But the kernel was built `SMP=OFF`. The `+1` failed nothing — it silently retargeted the syscalls. `CNodeMint`(21) became `CNodeMove`(22), which copies the cap but drops the badge; `IRQSetIRQHandler`(28) became `IRQClearIRQHandler`(29), which unbinds instead of binds. Both returned `0`, so every setup print said "ok" while the IRQ was never bound — the kernel's `Undelivered IRQ: 189` was the only honest witness.
+
+The fix is one line: use the shift that matches the kernel build.
+
+```c
+schild_set_label_shift(0);   /* kernel built SMP=OFF */
+```
+
+Why read this chapter: it is the exact mirror of Chapter 17. Chapter 17 is the shift happening *in the kernel* (SMP ON inserts `TCBSetAffinity` and moves every label after 14 by `+1`); this chapter is the shift assumed *in the client* while the kernel did not move. Both are silent: a shifted label is still a valid syscall, so the return code stays `0` and only the semantics change — a Mint becomes a Move, a Set becomes a Clear.
+
+> **Lesson.** A syscall-label shift never raises an error by itself — it re-points your call at a neighbouring, equally valid operation. When a setup sequence prints "all syscalls returned 0" and the feature is still absent, diff the label the client believes against the label the kernel actually enumerates; on AArch64 the deciding fact is whether the kernel was built with `SMP` (Chapter 17), and the honest signal is the kernel-side effect (`Undelivered IRQ`, a dropped badge), not the client's return code.
+
 ## Appendix A. The verified basis of this collection: where every number comes from
 
 The collection is grounded in a clone of the repository at commit `8d67ecc` (November 20, 2026, 21:15 +0300). All code quotes were verified by reading the files; all numbers come from the project's canonical artifacts or from saved gate runs. The table below lists the key claims and their sources so the reader can re-verify any chapter.
@@ -716,6 +741,7 @@ The collection is grounded in a clone of the repository at commit `8d67ecc` (Nov
 | SCHILD_LABEL_SHIFT syscall-label shift (chapter 17) | src/schild_core/arm64/ada/sel4_mmio.c |
 | The serial1→serial0 UART swap (chapter 21) | kernel/src/plat/bcm2711/overlay-rpi4.dts (seL4 build tree) |
 | The KernelArmExportPCNTUser/PTMRUser timer export (chapter 22) | sel4proj build_rpi4/CMakeCache.txt + kernel/src/arch/arm/armv/armv8-a/64/user_access.c |
+| The non-SMP syscall-label shift in the child (chapter 23) | src/schild_core/arm64/ada/genet.c (child_dispatch) + build_rpi4/kernel/gen_headers/api/invocation.h |
 
 *Paths shortened to the last meaningful directory; full paths are in the chapter bodies*
 
