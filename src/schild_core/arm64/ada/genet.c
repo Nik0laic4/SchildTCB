@@ -502,7 +502,12 @@ int genet_recv(u8 *out)
         u32 n = length - RX_BUF_OFFSET;
         for (i = 0; i < n; i++) out[i] = src[i];
 
-        /* Recycle: advance consumer index + descriptor pointer. */
+        /* Recycle: re-set the descriptor OWN bit + buffer length (Linux
+         * bcmgenet_rx_refill), then advance consumer index + descriptor
+         * pointer.  Without the OWN re-set the RDMA eventually runs out of
+         * free descriptors and stops receiving. */
+        wr(desc + DMA_DESC_LENGTH_STATUS,
+           (RX_BUF_LENGTH << DMA_BUFLENGTH_SHIFT) | DMA_OWN);
         rx_c_index = (rx_c_index + 1) & 0xffff;
         wr(RDMA_CONS_INDEX, rx_c_index);
         rx_index = (rx_index + 1) % RX_DESCS;
