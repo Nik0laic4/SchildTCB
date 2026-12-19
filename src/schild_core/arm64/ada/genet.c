@@ -478,7 +478,7 @@ int genet_send(const u8 *frame, u32 len)
 int genet_recv(u8 *out)
 {
     u32 desc = GENET_RX_OFF + rx_index * DMA_DESC_SIZE;
-    u32 prod = rd(RDMA_PROD_INDEX);
+    u32 prod = rd(RDMA_PROD_INDEX) & 0xffff;   /* upper 16 bits = discard count */
     u32 addr_lo;
     u32 i;
     const u8 *src;
@@ -530,8 +530,13 @@ void genet_irq_enable_rx(void)
 u32 genet_irq_ack(void)
 {
     u32 status = rd(INTRL2_CPU_STAT) & ~rd(INTRL2_CPU_MASK_STATUS);
-    if (status)
+    if (status) {
         wr(INTRL2_CPU_CLEAR, status);
+        /* Mask RX until the ring is drained (Linux int_disable in isr);
+         * genet_recv_wait re-enables it after the drain.  Required for a
+         * level-triggered SPI: the line must deassert and stay low. */
+        wr(INTRL2_CPU_MASK_SET, UMAC_IRQ_RXDMA_DONE);
+    }
     return status;
 }
 
@@ -585,6 +590,9 @@ static int genet_recv_wait(u8 *pkt)
 {
     int n = genet_recv(pkt);
     while (genet_irq_mode && n == 0) {
+        /* Ring is drained — re-enable RX before blocking (Linux int_enable
+         * after napi_complete). */
+        wr(INTRL2_CPU_MASK_CLEAR, UMAC_IRQ_RXDMA_DONE);
         /* GENET-TIMER-1: arm a deadline (root only); genet_irq_poll returns on
          * the GENET RX IRQ or the timer IRQ (both signal the main notification).
          * The child has no timer IRQ, so it blocks on the GENET IRQ alone. */

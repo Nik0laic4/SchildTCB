@@ -853,8 +853,8 @@ static void __attribute__((noreturn)) genet_irq_waiter(void)
 {
     for (;;) {
         (void)sel4_wait(genet_irq_ntfn);
-        (void)sel4_irq_handler_ack(genet_irq_handler);
-        (void)genet_irq_ack();      /* clear the GENET INTRL2 status */
+        (void)genet_irq_ack();      /* deassert the device line FIRST */
+        (void)sel4_irq_handler_ack(genet_irq_handler);  /* then re-enable the GIC */
         sel4_signal(genet_main_ntfn);
     }
 }
