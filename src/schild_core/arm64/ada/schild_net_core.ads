@@ -137,8 +137,14 @@ package Schild_Net_Core with SPARK_Mode => On is
 
    --  Extract the first A record from a DNS reply.  `Udp_Len` is the UDP
    --  length field.  The full well-formedness condition lives in the body
-   --  (QNAME/NAME skip + TYPE/CLASS/TTL/RDLENGTH walk); the Post fixes the
-   --  sentinel: Valid <=> Ip is not the all-zero not-found marker.
+   --  (QNAME/NAME skip + TYPE/CLASS/TTL/RDLENGTH walk); the Post fixes only
+   --  the sentinel: `not Valid => Ip = (0,0,0,0)`.
+   --
+   --  Name compression: a compressed answer NAME (two top bits set, 0xC0xx)
+   --  is *skipped* (2 bytes), not followed.  That is correct for extracting
+   --  the A record (the RDATA lies right after the NAME, compressed or not),
+   --  but this function does NOT resolve the name.  The exact returned Ip is
+   --  validated by the host KAT, not by the (sentinel) Post.
    function Extract_Dns_A (Frame : Byte_Array; Len : Natural; Udp_Len : Integer)
      return Dns_A_Result
      with Pre  => Len >= Dns_Min_Len and Udp_Len in 0 .. 65535,
