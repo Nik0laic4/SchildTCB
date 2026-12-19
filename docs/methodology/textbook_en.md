@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Source of moments** | docs/technical/CHANGELOG.md (v0.8.0-pre → v0.81) + the 2026-12-18 Pi 4 boot session (chapter 21) |
+| **Source of moments** | docs/technical/CHANGELOG.md (v0.8.0-pre → v0.81) + the 2026-12-18/19 Pi 4 boot sessions (chapters 21–22) |
 | **Material untangled from repository files** | commit `8d67ecc` (2026-11-20) |
 | **Chapter format** | moment → code → why it happened → lesson for the community |
 | **Prepared by** | Aleksandr Irganov (project author) |
@@ -41,6 +41,7 @@
 - [Chapter 19. Works ≠ proved: the runtime-green inlay that broke the proof](#chapter-19-works--proved-the-runtime-green-inlay-that-broke-the-proof)
 - [Chapter 20. QEMU ≠ hardware: the interrupt route the emulator accepts but the firmware never assigned](#chapter-20-qemu--hardware-the-interrupt-route-the-emulator-accepts-but-the-firmware-never-assigned)
 - [Chapter 21. The UART that never became ready: mini-UART TX-idle and the one-line serial swap](#chapter-21-the-uart-that-never-became-ready-mini-uart-tx-idle-and-the-one-line-serial-swap)
+- [Chapter 22. The silent timer export: one kernel flag, and the delay loop died as a cap fault](#chapter-22-the-silent-timer-export-one-kernel-flag-and-the-delay-loop-died-as-a-cap-fault)
 - [Appendix A. The verified basis of this collection: where every number comes from](#appendix-a-the-verified-basis-of-this-collection-where-every-number-comes-from)
 - [Appendix B. How to reproduce what you read](#appendix-b-how-to-reproduce-what-you-read)
 
@@ -657,6 +658,34 @@ Why read this chapter: it is the "execution environment" class of Chapters 4 and
 
 > **Lesson.** "The payload hangs before its first print" is a UART-selection or UART-clock problem, not a payload-logic problem. On the Pi 4 the mini-UART (`brcm,bcm2835-aux-uart`) is clocked by the VPU and can fail to set TX-idle, while the PL011 (`arm,pl011`) is the reliable primary. When a payload is silent but the bootloader is not, diff which UART each is actually bound to in the device tree — the answer is one line, twice.
 
+## Chapter 22. The silent timer export: one kernel flag, and the delay loop died as a cap fault
+
+The moment is dated 19 December 2026 — the Pi 4 boot validation of the GENET net wiring. The root task booted, printed `Hello from Ada`, and fell with `Caught cap fault in send phase at address 0`.
+
+Every first instinct pointed at the capability pointer. The disassembly showed a valid page cap (`mov x0, x24`, `x0 = 0x23a`) right before the `svc`; the kernel reported the faulting cap as `0`. A `dc civac` flush of the IPC buffer changed nothing, and the bisection cleared the C-врезка and the net-врезка — the pre-врезка root task faulted identically. The fault was not in the capability.
+
+The honest signal was the faulting PC, not the fault type. The faulting PC was `0x4005d0`:
+
+> `src/schild_core/arm64/ada/sel4_mmio.c` (the delay helper used by `udelay`)
+
+```asm
+0x4005d0:  d53be003  mrs x3, cntfrq_el0   /* ARM generic-timer frequency */
+```
+
+That is a timer read, not a syscall. The kernel had been rebuilt with `KernelArmExportPCNTUser=OFF`, which leaves `CNTKCTL_EL1.EL0PCTEN=0`; from EL0 the `mrs cntfrq_el0` traps to the kernel, and the trap was delivered as the misleading "cap fault". The fix is two CMake flags back to ON:
+
+```c
+/* build_rpi4/CMakeCache.txt */
+KernelArmExportPCNTUser:BOOL=ON   /* cntfrq_el0 / cntpct_el0 — for udelay */
+KernelArmExportPTMRUser:BOOL=ON   /* cntp_tval_el0 / cntp_ctl_el0 — for the timer */
+```
+
+With both ON, the trap is gone: `timer: armed → timer: fired → genet timer: OK`.
+
+Why read this chapter: it is the mirror image of Chapters 4 and 16 — the fault message named a capability, but the capability was innocent. The one honest datum was the faulting PC, and a `mrs cntfrq_el0` can only be a timer access, so the fault had to be an environment/config trap. Kernel config flags are part of the ABI: "it worked before, only the kernel was rebuilt" is config drift, not a code bug.
+
+> **Lesson.** When a fault message names one thing (a cap) and the faulting PC is somewhere else (a `mrs`), believe the PC. A "cap fault at address 0" with a valid `x0` in the disassembly means the trap is not in the capability path. On AArch64, a disabled `KernelArmExportPCNTUser`/`KernelArmExportPTMRUser` turns every EL0 timer read (`cntfrq_el0`, `cntpct_el0`) into a kernel trap — diagnose it by disassembling the faulting PC, not by reading the fault type.
+
 ## Appendix A. The verified basis of this collection: where every number comes from
 
 The collection is grounded in a clone of the repository at commit `8d67ecc` (November 20, 2026, 21:15 +0300). All code quotes were verified by reading the files; all numbers come from the project's canonical artifacts or from saved gate runs. The table below lists the key claims and their sources so the reader can re-verify any chapter.
@@ -686,6 +715,7 @@ The collection is grounded in a clone of the repository at commit `8d67ecc` (Nov
 | verify.sh medium/high gate (chapter 15) | scripts/verify.sh:55–66 |
 | SCHILD_LABEL_SHIFT syscall-label shift (chapter 17) | src/schild_core/arm64/ada/sel4_mmio.c |
 | The serial1→serial0 UART swap (chapter 21) | kernel/src/plat/bcm2711/overlay-rpi4.dts (seL4 build tree) |
+| The KernelArmExportPCNTUser/PTMRUser timer export (chapter 22) | sel4proj build_rpi4/CMakeCache.txt + kernel/src/arch/arm/armv/armv8-a/64/user_access.c |
 
 *Paths shortened to the last meaningful directory; full paths are in the chapter bodies*
 
