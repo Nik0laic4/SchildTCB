@@ -70,19 +70,22 @@ is
    -- Passive server (Stage 8.5): Service_EP + Reply + IRQ scheduling context,
    -- retyped from the tail non-device untyped at the start of the passive loop.
    -- Static slots (not BI.Empty_Start-derived) so their >0 Pre is provable.
-   Service_EP_Slot : constant Cap_Ref := Slot_Base + 94;  -- 4190
-   Reply_Obj_Slot  : constant Cap_Ref := Slot_Base + 95;  -- 4191
-   IRQ_SC_Slot     : constant Cap_Ref := Slot_Base + 96;  -- 4192
+   Service_EP_Slot : constant Cap_Ref := Slot_Base + 2048;  -- 6144
+   Reply_Obj_Slot  : constant Cap_Ref := Slot_Base + 2049;  -- 6145
+   IRQ_SC_Slot     : constant Cap_Ref := Slot_Base + 2050;  -- 6146
    -- R15 Step 1: slot where the PIT IOPort cap (0x40..0x43) is issued.
-   PIT_IOPort_Slot : constant Cap_Ref := Slot_Base + 97;  -- 4193
+   PIT_IOPort_Slot : constant Cap_Ref := Slot_Base + 2051;  -- 6147
    -- R15 Step 4: flooder test client (second TCB in the root VSpace).
-   Flooder_EP_Slot       : constant Cap_Ref := Slot_Base + 98;  -- 4194
-   Flooder_TCB_Slot      : constant Cap_Ref := Slot_Base + 99;  -- 4195
-   Flooder_IPC_Frame_Slot : constant Cap_Ref := Slot_Base + 100; -- 4196
-   Flooder_Reply_Slot    : constant Cap_Ref := Slot_Base + 101; -- 4197
-   Flooder_CSpace_Slot   : constant Cap_Ref := Slot_Base + 102; -- 4198
-   Flooder_Stack_Frame_Slot : constant Cap_Ref := Slot_Base + 103; -- 4199
-   Flooder_SC_Slot       : constant Cap_Ref := Slot_Base + 104; -- 4200
+   Flooder_EP_Slot       : constant Cap_Ref := Slot_Base + 2052;  -- 6148
+   Flooder_TCB_Slot      : constant Cap_Ref := Slot_Base + 2053;  -- 6149
+   Flooder_IPC_Frame_Slot : constant Cap_Ref := Slot_Base + 2054; -- 6150
+   Flooder_Reply_Slot    : constant Cap_Ref := Slot_Base + 2055; -- 6151
+   Flooder_CSpace_Slot   : constant Cap_Ref := Slot_Base + 2056; -- 6152
+   Flooder_Stack_Frame_Slot : constant Cap_Ref := Slot_Base + 2057; -- 6153
+   Flooder_SC_Slot       : constant Cap_Ref := Slot_Base + 2058; -- 6154
+    Timer_IRQ_Handler_Slot : constant Cap_Ref := Slot_Base + 2059; -- 6155
+    Ntfn_Timer_Badged_Slot : constant Cap_Ref := Slot_Base + 2060; -- 6156
+    Drop_Reply_Obj_Slot    : constant Cap_Ref := Slot_Base + 2061; -- 6157
 
    -- Config Daemon (R3)
    Config_EP_Slot      : constant Cap_Ref := Slot_Base + 23;  -- 4119
@@ -229,8 +232,10 @@ is
    -- C9 HPET calibration. Map_Hpet maps the HPET frame at 0x07F00000;
    -- Calibrate_Cycles_Per_Us measures cycles/us (fallback 2500). The result
    -- is stored in a package-level variable read by Get_Cycles_Per_Us.
-   function Map_Hpet return Word
-     with Global => null;
+    function Map_Hpet return Word
+      with Global => null;
+    function Map_Lapic return Word
+      with Global => null;
    Cycles_Per_Us_Stored : Word := 2500;  -- calibrated cycles/us (spec-visible)
    procedure Calibrate_Cycles_Per_Us (Cpu_Us : out Word)
      with Global => (In_Out => Cycles_Per_Us_Stored);
@@ -645,6 +650,7 @@ is
 
    -- C9 HPET calibration: one 4K device frame mapped at 0x07F00000.
    Hpet_Frame_Slot : constant Cap_Ref := Slot_Base + 92;  -- 4188
+   Lapic_Frame_Slot : constant Cap_Ref := Slot_Base + 2062; -- 6158
    --  H87 MLS Stage 1: dedicated shared frame for MLS ep/reply (before Load_Elf).
    MLS_Shared_Frame_Slot : constant Cap_Ref := Slot_Base + 84;  -- 4180
    --  H87s1 fix: minted copy of MLS shared frame (frame cap maps once per cap).
@@ -711,5 +717,18 @@ is
    -- sharing the root VSpace).  Returns 0 on success.
    function Launch_Flooder return Word
      with Global => null;
+
+   -- R15 Step 2: wire the HPET timer 0 IRQ (non-legacy GSI 2 -> IOAPIC) to a
+   -- badged notification (bit 1, 0x0002) and program a 10 ms periodic tick.
+   -- Requires Map_Hpet to have run.  Returns 0 on success.
+   function Init_Timer_IRQ return Word
+      with Global => null;
+
+   -- R15 Step 2: clear the HPET Timer 0 interrupt status (write-1-to-clear on
+   -- the General Interrupt Status register, offset 0x20 bit 0).  Required for
+   -- the level-triggered HPET: the line stays asserted until cleared, so this
+   -- must run before IRQ_Handler_Ack on every tick.
+   procedure Clear_Timer_ISR
+      with Global => null;
 
 end Schild_Sel4_Syscall;

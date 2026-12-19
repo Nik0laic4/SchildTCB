@@ -206,8 +206,7 @@ insmod efi_gop
 set gfxmode=auto
 set timeout=0
 menuentry "seL4 + Ada Root Task" {
-    multiboot2 /boot/chainloader.elf
-    module2 /boot/sel4_kernel.elf
+    multiboot2 /boot/sel4_kernel.elf
     module2 /boot/bootstrap.elf
     module2 /boot/fs_daemon.elf
     boot;

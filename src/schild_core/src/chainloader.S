@@ -21,6 +21,18 @@ multiboot_header:
     .long 0x00000000                       /* architecture = i386          */
     .long multiboot_header_end - multiboot_header
     .long -(0xE85250D6 + 0x00000000 + (multiboot_header_end - multiboot_header))
+    /* Framebuffer request tag (type 5): ask GRUB to set up a framebuffer and
+     * report it back via the Multiboot2 type-8 tag, which the seL4 framebuffer
+     * console parses into SEL4_BOOTINFO_HEADER_X86_FRAMEBUFFER (T580 has no
+     * serial port, so this is the boot log). */
+    .align 8
+    .word 5                                /* type = framebuffer request   */
+    .word 1                                /* flags: bit 0 = any mode ok   */
+    .long 20                               /* size                        */
+    .long 0                                /* width  (0 = any)            */
+    .long 0                                /* height (0 = any)            */
+    .long 0                                /* depth  (0 = any)            */
+    .align 8
     /* End tag (required by the Multiboot2 spec). */
     .word 0                                /* type = END                   */
     .word 0                                /* flags                        */

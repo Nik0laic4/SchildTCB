@@ -43,3 +43,9 @@ START/
 
 # local seL4 test checkout (copied to /tmp/sel4arm for the Pi 4 build)
 .sel4test/
+
+# host-side KAT binaries + temporary crate proof gpr (arm64/ada)
+src/schild_core/arm64/ada/ipc_mr_oracle
+src/schild_core/arm64/ada/net_build_oracle
+src/schild_core/arm64/ada/schild_net_core_kat
+src/schild_core/arm64/ada/prove_core.gpr

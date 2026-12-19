@@ -449,6 +449,64 @@ is
       return 0;
    end Map_Hpet;
 
+   -- Map the LAPIC frame (0xFEE00000) at 0x4C3000 for the IRR diagnostic.
+   function Map_Lapic return Word is
+      BI          : constant BI_Access := Get_BootInfo;
+      Lapic_Phys  : constant Word := 16#FEE0_0000#;
+      Lapic_VAddr : constant Word := 16#4C3000#;
+      Dev_UT      : Cap_Ref := 0;
+      Rem_Start   : Word := 0;
+      Off_Frames  : Word := 0;
+      Created     : Word := 0;
+      Slot        : Cap_Ref := Lapic_Frame_Slot;
+      R           : Word;
+   begin
+      for I in 1 .. N_UNTYPED loop
+         if BI.all.Untyped_List (I).Size_Bits > 0
+           and then BI.all.Untyped_List (I).Is_Device = 1
+           and then BI.all.Untyped_List (I).Size_Bits < 64
+         then
+            declare
+               P  : constant Word := BI.all.Untyped_List (I).PAddr;
+               NB : constant Word := Word (BI.all.Untyped_List (I).Size_Bits);
+               Sz : constant Word := Shift_Left (Word (1), Natural (NB));
+            begin
+               if P <= Lapic_Phys and then Lapic_Phys < P + Sz then
+                  Dev_UT    := BI.all.Untyped_Start + Word (I - 1);
+                  Rem_Start := P;
+                  exit;
+               end if;
+            end;
+         end if;
+      end loop;
+      if Dev_UT = 0 then
+         Put_String ("[LAPIC] no device-untyped" & ASCII.CR & ASCII.LF);
+         return 1;
+      end if;
+      Off_Frames := (Lapic_Phys - Rem_Start) / 16#1000#;
+      while Created < Off_Frames + 1 loop
+         declare
+            Chunk : constant Word := Word'Min (256, Off_Frames + 1 - Created);
+         begin
+            R := Retype_Object (Dev_UT, Object_Frame, 12, CNode_Slot, 0, Slot, Chunk);
+            if R /= 0 then
+               Put_String ("[LAPIC] retype FAIL "); Put_Hex (R);
+               Put_String (ASCII.CR & ASCII.LF);
+               return 2;
+            end if;
+            Created := Created + Chunk;
+            Slot    := Slot + Chunk;
+         end;
+      end loop;
+      R := Page_Map (Lapic_Frame_Slot + Off_Frames, Get_Root_VSpace, Lapic_VAddr);
+      if R /= 0 then
+         Put_String ("[LAPIC] map FAIL "); Put_Hex (R);
+         Put_String (ASCII.CR & ASCII.LF);
+         return 3;
+      end if;
+      return 0;
+   end Map_Lapic;
+
    -- C9: measure cycles/us via the HPET main counter (10 ms busy-wait).
    procedure Calibrate_Cycles_Per_Us (Cpu_Us : out Word) is
       function MMIO_Read32 (Addr : Word) return Word
@@ -1745,9 +1803,121 @@ is
        Put_Dec (Net_GSI);
        Put_String (ASCII.CR & ASCII.LF);
        return 0;
-    end Init_NetServer_IRQ;
+   end Init_NetServer_IRQ;
 
-    -- ==========================================================================
+   -- ==========================================================================
+   -- R15 Step 2: HPET timer 0 IRQ (non-legacy GSI 2).  The HPET frame is already
+   -- mapped at 0x4C2000 by Map_Hpet.  Mint a badged timer NTFN (bit 1, 0x0002),
+   -- route GSI 2 through the IOAPIC, and program timer 0 as a 10 ms periodic
+   -- tick (edge, GSI 2).  The passive loop handles badge bit 1 + Acks this cap.
+   -- ==========================================================================
+   function Init_Timer_IRQ return Word is
+      IRQ_Control_Slot : constant Cap_Ref := 4;    -- seL4_CapIRQControl
+      Root_Depth       : constant Word := 64;
+      Timer_GSI        : constant Word := 2;       -- HPET timer 0 non-legacy route
+      Timer_IOAPIC     : constant Word := 0;
+      Timer_Level      : constant Word := 0;       -- edge-triggered (HPET auto-pulses each period)
+      Timer_Polarity   : constant Word := 0;       -- active-high (QEMU HPET raises HIGH)
+      Timer_IRQ_Id     : constant Word := 1;       -- IRQ 17 (e1000e took IRQ 16 = id 0)
+      Hpet_VAddr       : constant Word := 16#4C2000#;
+      Period_Fs        : Word := MMIO_Read32 (Hpet_VAddr + 16#04#);
+      Ticks            : Word;
+      R                : Word;
+   begin
+      --  1. Badged timer NTFN (bit 1, 0x0002) from the base IRQ notification.
+      R := CNode_Mint (CNode_Slot, Ntfn_Timer_Badged_Slot, Root_Depth,
+                       CNode_Slot, IRQ_Ntfn_Slot, Root_Depth, 16#F#, 16#0002#);
+      if R /= 0 then
+         Put_String ("[TIMER] mint badge FAIL"); Put_Hex (R);
+         Put_String (ASCII.CR & ASCII.LF); return 1;
+      end if;
+
+      --  2. IRQ handler via MSI (FSB delivery; Timer 0 has no IOAPIC route).
+      R := IRQ_Control_Get_MSI (IRQ_Control_Slot, Timer_IRQ_Handler_Slot, Root_Depth,
+                                0, 0, 0, 0, Timer_IRQ_Id, CNode_Slot);
+      if R /= 0 then
+         Put_String ("[TIMER] GetMSI FAIL"); Put_Hex (R);
+         Put_String (ASCII.CR & ASCII.LF); return 2;
+      end if;
+
+      --  3. Bind the timer IRQ handler to the badged notification.
+      R := IRQ_Handler_Set_Notification (Timer_IRQ_Handler_Slot, Ntfn_Timer_Badged_Slot);
+      if R /= 0 then
+         Put_String ("[TIMER] SetNotification FAIL"); Put_Hex (R);
+         Put_String (ASCII.CR & ASCII.LF); return 3;
+      end if;
+
+      --  4. Program HPET timer 0: periodic 10 ms, edge, route GSI 2.
+      --  Diagnostic: read the HPET general state before programming.
+      Put_String ("[TIMER] gencap="); Put_Hex (MMIO_Read32 (Hpet_VAddr + 16#00#));
+      Put_String (" gencfg="); Put_Hex (MMIO_Read32 (Hpet_VAddr + 16#10#));
+      Put_String (ASCII.CR & ASCII.LF);
+
+      if Period_Fs = 0 then
+         Period_Fs := 69_841_279;  -- 14.31818 MHz fallback (QEMU: 100 MHz)
+      end if;
+      Ticks := 10_000_000_000_000 / Period_Fs;  -- 10 ms = 10^13 fs / Period_Fs
+      --  FSB/MSI delivery: Timer 0 has no IOAPIC route (INT_ROUTE_CAP=0) but is
+      --  FSB-capable (FSB_INT_DEL_CAP=1).  Write the LAPIC MSI address+vector and
+      --  enable FSB delivery.  Stop + zero the counter first (no 32-bit wrap).
+      MMIO_Write32 (Hpet_VAddr + 16#10#, 0);               -- main counter off
+      MMIO_Write32 (Hpet_VAddr + 16#F0#, 0);               -- main counter low  = 0
+      MMIO_Write32 (Hpet_VAddr + 16#F4#, 0);               -- main counter high = 0
+      MMIO_Write32 (Hpet_VAddr + 16#20#, 1);               -- clear stale Timer 0 INT_STS
+      MMIO_Write32 (Hpet_VAddr + 16#114#, 16#FEE00000#);   -- FSB_INT_ADDR = LAPIC MSI address (first)
+      MMIO_Write32 (Hpet_VAddr + 16#110#, 16#31#);         -- FSB_INT_VAL (data) = vector 49 (second)
+      MMIO_Write32 (Hpet_VAddr + 16#100#, 16#4048#);       -- FSB_EN|VAL_SET|PERIODIC (arm)
+      MMIO_Write32 (Hpet_VAddr + 16#108#, Ticks);          -- 1st: absolute fire time (0 + Ticks)
+      MMIO_Write32 (Hpet_VAddr + 16#10C#, 0);
+      MMIO_Write32 (Hpet_VAddr + 16#108#, Ticks);          -- 2nd: period
+      MMIO_Write32 (Hpet_VAddr + 16#10C#, 0);
+      MMIO_Write32 (Hpet_VAddr + 16#100#, 16#400C#);       -- FSB_EN|PERIODIC|INT_ENB (start)
+      MMIO_Write32 (Hpet_VAddr + 16#10#, 1);               -- ENABLE_CNF (start)
+
+      --  Diagnostic: busy-wait ~50 ms, then read back the timer 0 config and the
+      --  main counter to see whether the comparator actually fired (INT_STS bit 0).
+      declare
+         T0 : Word := MMIO_Read32 (Hpet_VAddr + 16#F0#);
+         T1 : Word := T0;
+      begin
+         loop
+            T1 := MMIO_Read32 (Hpet_VAddr + 16#0F0#);
+            exit when T1 - T0 >= 5_000_000;  -- ~50 ms @ 100 MHz
+         end loop;
+      end;
+      Put_String ("[TIMER] gencfg="); Put_Hex (MMIO_Read32 (Hpet_VAddr + 16#10#));
+      Put_String (" cfg="); Put_Hex (MMIO_Read32 (Hpet_VAddr + 16#100#));
+      Put_String (" cmp="); Put_Hex (MMIO_Read32 (Hpet_VAddr + 16#108#));
+      Put_String (" isr="); Put_Hex (MMIO_Read32 (Hpet_VAddr + 16#20#));
+      Put_String (" counter="); Put_Hex (MMIO_Read32 (Hpet_VAddr + 16#F0#));
+      declare
+         ML  : Word := Map_Lapic;
+         Irr : Word := 0;
+      begin
+         if ML = 0 then
+            Irr := MMIO_Read32 (16#4C3210#);  -- LAPIC IRR, vectors 0x20..0x3F
+         end if;
+         Put_String (" irr="); Put_Hex (Irr);
+      end;
+      Put_String (ASCII.CR & ASCII.LF);
+
+      Put_String ("[TIMER] HPET timer 0 wired (GSI 2, 10 ms, ticks=");
+      Put_Dec (Ticks); Put_String (")" & ASCII.CR & ASCII.LF);
+      --  First Ack after wiring: unmask the IOAPIC pin before the passive loop
+      --  (seL4 masks the pin on the first delivered interrupt).
+      declare
+         A : Word := IRQ_Handler_Ack (Timer_IRQ_Handler_Slot);
+      begin null; end;
+      return 0;
+   end Init_Timer_IRQ;
+
+   procedure Clear_Timer_ISR is
+      Hpet_VAddr : constant Word := 16#4C2000#;
+   begin
+      MMIO_Write32 (Hpet_VAddr + 16#20#, 1);   -- clear Timer 0 INT_STS (level)
+   end Clear_Timer_ISR;
+
+   -- ==========================================================================
     -- Stage 8.4: shared DMA frame for large-frame transfer (no MR limit).
     --   Retype a 4KB frame @4125, mint a copy @4126, map the original into the
     --   Root VSpace and the copy into the NetServer VSpace, both at 0x52A000

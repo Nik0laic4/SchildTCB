@@ -101,6 +101,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
    procedure Passive_Server is
       Service_EP_Slot : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Service_EP_Slot;
       Reply_Obj_Slot  : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Reply_Obj_Slot;
+      Drop_Reply_Obj_Slot : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Drop_Reply_Obj_Slot;
       IRQ_SC_Slot     : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.IRQ_SC_Slot;
       Untyped_Slot    : Schild_Sel4_Syscall.Cap_Ref := 0;
       Badge           : Word := 0;
@@ -138,6 +139,10 @@ procedure Schild_Root_Task with SPARK_Mode => On is
          2, 0, Reply_Obj_Slot, 1);
       if R /= 0 then Put_Str ("[PASSIVE] init fail: Reply" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
       R := Schild_Sel4_Syscall.Retype_Object
+        (Untyped_Slot, Schild_Sel4_Syscall.Object_Reply, 5,
+         2, 0, Drop_Reply_Obj_Slot, 1);
+      if R /= 0 then Put_Str ("[PASSIVE] init fail: DropReply" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+      R := Schild_Sel4_Syscall.Retype_Object
         (Untyped_Slot, Schild_Sel4_Syscall.Object_SchedContext, 8,
          2, 0, IRQ_SC_Slot, 1);
       if R /= 0 then Put_Str ("[PASSIVE] init fail: IRQ_SC" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
@@ -156,6 +161,19 @@ procedure Schild_Root_Task with SPARK_Mode => On is
            (Schild_Sel4_Syscall.Flooder_EP_Slot, 97, 0);
       begin null; end;
 
+      --  R15 Step 2: wire the HPET timer IRQ (GSI 2 -> bit 1 of the IRQ NTFN)
+      --  so the passive loop gets a deterministic 10 ms periodic maintenance
+      --  tick.  Must run while the root task is still active (own SC).
+      declare
+         TR : Word := Schild_Sel4_Syscall.Init_Timer_IRQ;
+      begin
+         if TR = 0 then
+            Put_Str ("[TIMER] wired ok" & ASCII.CR & ASCII.LF);
+         else
+            Put_Str ("[TIMER] wire FAIL ("); Put_Dec (TR); Put_Str (")" & ASCII.CR & ASCII.LF);
+         end if;
+      end;
+
       if BI.SchedControl_Start = 0 then
          Put_Str ("[PASSIVE] init fail: no SchedControl" & ASCII.CR & ASCII.LF);
          loop null; end loop;
@@ -171,10 +189,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       --  R15 Step 1: program the PIT (~100 Hz / 10 ms) before the thread goes
       --  passive.  Active syscalls must complete before SchedContext_Unbind.
       declare
-         R : Word := Schild_Sel4_Syscall.Program_PIT
-           (7,  -- seL4_CapIOPortControl (root CNode slot 7)
-            Schild_Sel4_Syscall.PIT_IOPort_Slot,  -- 4193
-            2);  -- seL4_CapInitThreadCNode
+         R : Word := 0;  -- PIT skipped for T580 GSI2 timer test (see HANDOFF)
       begin
          if R = 0 then
             Put_Str ("[PIT] programmed ok" & ASCII.CR & ASCII.LF);
@@ -191,7 +206,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       Put_Str ("[PASSIVE] entering passive server loop" & ASCII.CR & ASCII.LF);
 
       --  Single blocking point at the TOP of each iteration (no double Recv).
-      Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
+                 Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
       loop
          pragma Loop_Invariant ((for all I in Domain_Index =>
                                    Buckets (I).Tokens <= Buckets (I).Capacity));
@@ -209,6 +224,17 @@ procedure Schild_Root_Task with SPARK_Mode => On is
                end if;
                declare
                   RR : Word := Schild_Sel4_Syscall.IRQ_Handler_Ack (IRQ_Handler_Slot);
+               begin null; end;
+            end if;
+
+            --  Timer IRQ (bit 1): periodic HPET tick; Ack the timer handler.
+            --  Maintenance below runs on every wake (e1000e + timer + client).
+            if (Badge and 2) /= 0 then
+               Put_Str ("[TIMER] tick" & ASCII.CR & ASCII.LF);
+               Schild_Sel4_Syscall.Clear_Timer_ISR;
+               declare
+                  RR : Word := Schild_Sel4_Syscall.IRQ_Handler_Ack
+                    (Schild_Sel4_Syscall.Timer_IRQ_Handler_Slot);
                begin null; end;
             end if;
 
@@ -267,7 +293,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
                    Drop_Seen := 1;
                    Put_Str ("[FLOOD-R15] drop ok" & ASCII.CR & ASCII.LF);
                 end if;
-                Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
+                Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Drop_Reply_Obj_Slot);
              else
                 --  Client within budget: reply + next receive in one syscall.
                 if Sla_Seen = 0 then

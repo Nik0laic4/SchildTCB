@@ -33,6 +33,20 @@ extern unsigned long long multiboot_mbi;
 
 static void uart_putc(char c) {
     __asm__ volatile ("outb %0, %1" : : "a"(c), "Nd"(0x3F8));
+    /* Mirror to the VGA text buffer (0xB8000) so the chainloader log is
+     * visible on hardware without a serial port (ThinkPad T580). */
+    static volatile unsigned char *vga = (volatile unsigned char *)0xB8000;
+    static int col = 0, row = 0;
+    if (c == '\r') { col = 0; return; }
+    if (c == '\n') {
+        col = 0; row++;
+        if (row >= 25) row = 0;
+        return;
+    }
+    vga[(row * 80 + col) * 2] = (unsigned char)c;
+    vga[(row * 80 + col) * 2 + 1] = 0x07;
+    col++;
+    if (col >= 80) { col = 0; row++; if (row >= 25) row = 0; }
 }
 static void uart_puts(const char *s) {
     int i;
@@ -164,6 +178,7 @@ u64 chainload(u32 mbi_addr, u32 magic)
     for (k = 0; k < total_size; k++)
         mbi[k] = ((u8 *)(u64)mbi_addr)[k];
     multiboot_mbi = 0xa00000;                 /* pass the safe copy to seL4  */
+    uart_puts("\r\n[CHAIN] MBI copied\r\n");
 
     u8  *tag      = mbi + 8;
     u8  *tag_end  = mbi + total_size;
@@ -212,6 +227,7 @@ u64 chainload(u32 mbi_addr, u32 magic)
     /* ELF-load the staged seL4 kernel now that every module is safely out of
      * the low window. */
     entry = elf_load(0x900000);
+    uart_puts("[CHAIN] seL4 ELF-loaded\r\n");
 
     skip_end = max_u64(skip_end, 0xa00000ULL + total_size);
 
@@ -227,6 +243,7 @@ u64 chainload(u32 mbi_addr, u32 magic)
     }
 
     /* Pass 2: zero E820_RAM above skip_end. */
+    uart_puts("[CHAIN] zeroing RAM...\r\n");
     tag = mbi + 8;
     while (tag < tag_end) {
         u32 type = *(u32 *)tag;
