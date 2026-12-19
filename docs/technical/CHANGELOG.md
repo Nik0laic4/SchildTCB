@@ -12,6 +12,28 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.83 (2026-12-19) — GENET SPARK crate hardened + published (Len : Natural + strengthened TCP/DNS contracts)
+
+**The network-proof crate `schild-genet-core` is published with load-bearing length contracts: every parser takes `Len : Natural` (`Pre => Len >= <protocol minimum>`), `Parse_Tcp`'s Post now covers Seq/Ack/Flags, `Extract_Dns_A` returns `Dns_A_Result (Valid + Ip)`, and the DNS tail-walk is closed by `Udp_Len <= Len`.**
+
+- **`Len : Natural`** — the parsers and `Ether_Type` take the actual frame length; the tautological `Frame'Length >= Min` Pre is now load-bearing (the caller carries the boundary, the body indexes only the fixed protocol offsets).
+- **`Parse_Tcp`** — the Post now fixes Seq/Ack/Flags via `Tcp_Header_Off` (IHL-dependent offset), not only Valid + Payload_Off.
+- **`Extract_Dns_A`** — returns `Dns_A_Result (Valid + Ip)` with a sentinel Post (`not Valid => Ip = 0`). The full A-record ghost spec was attempted and is intractable (variable-step label skip `Off := Off + Frame(Off) + 1`), documented honestly in the crate `proof/refutation.md`. The name compression is *skipped* (2-byte `0xC0` pointer), not followed — correct for extracting the A record, not for name resolution.
+- **Crate publication** — `schild-genet-core` v1.0.0 pushed to `github.com/Nik0laic4/schild-genet-core`, two external reviews done; `prove_net.gpr` 382 checks (P1–P4 crate) / 417 (P1–P6 in-tree), KAT PASS, stub-refutation reproducible.
+
+**gates:** `prove_net.gpr` 382 checks proved (crate) · 417 (in-tree) · KAT `ALL KAT PASS` · `build_root.sh` PASS.
+
+## v0.82 (2026-12-19) — GENET boot-complete on Pi 4: full net flow (served 14 B + SHA-256)
+
+**Validated on real Raspberry Pi 4: the GENET root task completes the whole network flow end-to-end — `net: ARP ok` → `net: DHCP offered IP = 192.168.4.105` → `net: downloaded 53 bytes in 1 segs` → `net: serving 14 bytes on 8080` → `net: served 14 bytes in 1 segs` → `net: sha256 9774e23a500c3f1d7d2bbe4465e4d7ba045c7811060e8bda1f0535e6685e5a50` — the host `curl` gets `SchildTCB-body`, and the digest matches host `sha256sum`.**
+
+- **Boot cap-fault fix** — `KernelArmExportPCNTUser=OFF`: the EL0 CNTP write faulted the root task at boot (textbook Ch.22).
+- **`Undelivered IRQ: 189` fix** — the child used a non-SMP syscall label shift under a non-SMP kernel (`CNodeMint`→`CNodeMove`, `IRQSet`→`IRQClear`); the child's label shift is now 0 (textbook Ch.23).
+- **GENET RX ring recycle** — re-set the descriptor OWN bit + buffer length after each frame (else the RDMA runs out of descriptors).
+- **GENET level-triggered IRQ** — mask the RX IRQ on ack, drain the ring, unmask + re-check (the level line must deassert and stay low; the re-assert does not re-raise it on this GIC). This is what fixed the SYN→SYN-ACK.
+
+**gates:** `build_root.sh` PASS; hardware boot PASS on Pi 4 (the full markers above).
+
 ## v0.81 (2026-12-17) — GENET SPARK crate complete (P1–P6) + MR window + loader math + boundary contracts
 
 **The ARM64 network-proof crate reached full scope — checksums, frame

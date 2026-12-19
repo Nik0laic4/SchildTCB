@@ -309,7 +309,7 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
 | **GENET (Pi 4) — полный стек** (ARP→DHCP→TCP/HTTP→DNS) одним `genet_net_run` | ✅ | `genet net: full stack OK` (Pi 4, v0.65) |
 | **GENET (Pi 4) — ELF-child изоляция со своим VSpace** | ✅ | `genet child: OK (own VSpace)` (Pi 4, v0.66, badge 42) |
 | **GENET (Pi 4) — IRQ-driven RX** (GIC SPI 157 → seL4 IRQ 189 → notification → waiter) в root и child | ✅ | `genet net: full stack OK` + `genet child: OK` (v0.69, без `Undelivered IRQ`) |
-| **SPARK-парсеры (Tier A, Level 4)** — `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp` | ✅ | `gnatprove --level=4 0 unproved` (48 checks), host-KAT PASS (v0.74) |
+| **SPARK-парсеры (Tier A, Level 4)** — `Parse_Ipv4`/`Parse_Arp`/`Parse_Udp`/`Parse_Dhcp_Offer`/`Parse_Dns_Reply`/`Parse_Tcp` + `Len : Natural` + `Parse_Tcp` Seq/Ack/Flags + `Extract_Dns_A` Valid | ✅ | `gnatprove --level=4 0 unproved` (48 → **382 checks** crate P1–P4 / **417** P1–P6, v0.83), host-KAT PASS; крейт `schild-genet-core` опубликован (v0.83) |
 | **Обмен папкой (Phase 1)** — HTTP GET `/backup.tar` (мульти-сегментный TCP: ACK на payload-сегмент, стоп на FIN) | ✅ | `net: downloaded 21012679 bytes in 40829 segs` (v0.75) |
 | **Обмен папкой (Phase 2)** — Pi отдаёт tar назад (пассивный HTTP/1.0 на 8080: ARP reply + SYN/SYN-ACK + GET + поштучная отдача) | ✅ | `net: served 22020096 bytes in 15729 segs` + host `curl`/`cmp` байт-в-байт (v0.76) |
 | **Обмен папкой (Phase 3)** — SHA-256 отданного tar (`Schild_HMAC_SHA256.SHA256`), сверка с host | ✅ | `net: sha256 a46e52a4…ce6d5` == `sha256sum` (v0.77) |
