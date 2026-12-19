@@ -23,7 +23,9 @@ package Schild_Net_Core_C with SPARK_Mode => Off is
      with Export, Convention => C, External_Name => "schild_parse_dhcp_offer",
           Pre => Len >= Dhcp_Min_Len;
 
-   --  Returns 1 when the frame is a valid DNS A-reply, 0 otherwise.
+   --  Returns 1 when the frame is a valid DNS A-reply, 0 otherwise.  The
+   --  caller guarantees the frame's UDP length field (bytes 38..39) is <= Len,
+   --  so Extract_Dns_A (Pre: Udp_Len <= Len) never walks past the frame.
    function Schild_Parse_Dns_Reply
      (Frame : System.Address; Len : Integer; Ip : out IPv4_Address)
      return Integer

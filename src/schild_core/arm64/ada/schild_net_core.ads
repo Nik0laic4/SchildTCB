@@ -9,7 +9,10 @@
 -- Frame buffer contract: `Frame` is a fixed 2048-byte buffer; `Len` is the
 -- actual received frame length.  Every parser requires `Len >= <its minimum>`,
 -- and only the bytes below that minimum are read; bytes `Len .. 2047` are
--- garbage and must not be observed.
+-- garbage and must not be observed.  The `Len` parameter is used only in the
+-- `Pre` (and, for `Extract_Dns_A`, in the `Udp_Len <= Len` bound); the bodies
+-- index only the fixed protocol offsets, so the boundary is enforced by the
+-- caller (the C seam), not by re-reading `Len` inside the body.
 -- =============================================================================
 
 with Interfaces; use Interfaces;
@@ -147,7 +150,7 @@ package Schild_Net_Core with SPARK_Mode => On is
    --  validated by the host KAT, not by the (sentinel) Post.
    function Extract_Dns_A (Frame : Byte_Array; Len : Natural; Udp_Len : Integer)
      return Dns_A_Result
-     with Pre  => Len >= Dns_Min_Len and Udp_Len in 0 .. 65535,
+     with Pre  => Len >= Dns_Min_Len and Udp_Len in 0 .. 65535 and Udp_Len <= Len,
           Post => (if not Extract_Dns_A'Result.Valid then
                       Extract_Dns_A'Result.Ip = (0, 0, 0, 0));
 
