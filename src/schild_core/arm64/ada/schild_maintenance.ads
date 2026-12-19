@@ -17,8 +17,9 @@ package Schild_Maintenance with SPARK_Mode => On is
    subtype Tick_Count is Unsigned_32;
 
    --  The maintenance deadline: this many ticks before the child is assumed
-   --  hung and the root recovers.  100 ticks @ 10 ms = 1 s.
-   Deadline_Ticks : constant Tick_Count := 100;
+   --  hung and the root recovers.  3000 ticks @ 10 ms = 30 s (enough for the
+   --  full GENET flow -- ARP/DHCP/download/serve -- plus the host's curl).
+   Deadline_Ticks : constant Tick_Count := 3000;
 
    --  One maintenance tick: advance the heartbeat.  The C mechanism calls this
    --  on every ARM-generic-timer interrupt; the Pre guards against overflow.
