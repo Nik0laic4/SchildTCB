@@ -15,6 +15,8 @@ with Sel4_Syscall; use Sel4_Syscall;
 with Interfaces;   use Interfaces;
 with Schild_Net_Core_C;
 pragma Elaborate_All (Schild_Net_Core_C);
+with Schild_Maintenance;
+pragma Elaborate_All (Schild_Maintenance);
 
 procedure Schild_Arm_Root_Task
   with SPARK_Mode => On

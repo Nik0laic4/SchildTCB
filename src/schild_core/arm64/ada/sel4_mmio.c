@@ -415,6 +415,20 @@ static inline u64 sel4_wait(u64 src)
     return x0;
 }
 
+/* seL4_NBRecv (seL4_SysNBRecv = -6): non-blocking receive on a notification.
+ * Returns the badge if already signaled, 0 if not. */
+static inline u64 sel4_nbwait(u64 src)
+{
+    register u64 x0 asm("x0") = src;
+    register u64 x1 asm("x1") = 0;   /* reply (unused for a notification) */
+    register u64 x7 asm("x7") = -6;  /* seL4_SysNBRecv */
+    __asm__ volatile("svc #0"
+                     : "+r"(x0), "+r"(x1)
+                     : "r"(x7)
+                     : "memory");
+    return x0;
+}
+
 /* TCB_Configure: label TCBConfigure=5, extraCaps=3 (cspace/vspace/bufferFrame),
  * len=4 (non-MCS: MR0=fault_ep, MR1=cspace_root_data, MR2=vspace_root_data,
  * MR3=buffer). */
@@ -1961,6 +1975,34 @@ static u64 map_tar_buffer(u64 vspace)
     return 1;
 }
 
+/* ---- R15 liveness: maintenance IRQ cycle (GENET-HLR-15) ----
+ * Arm the ARM generic timer (PPI 30) and loop until the child signals its
+ * result or the deadline expires.  Each timer tick runs the proved
+ * maintenance (schild_maintenance_advance / _deadline_exceeded) and re-checks
+ * the child result with a non-blocking receive.  Returns the child badge, or
+ * 0 if the deadline expired (recovery). */
+extern void schild_maintenance_advance(u32 *ticks);
+extern u32  schild_maintenance_deadline_exceeded(u32 ticks);
+extern void genet_timer_set(u32 us);
+
+u64 genet_maintenance_cycle(u64 child_ntfn)
+{
+    u32 ticks = 0;
+
+    genet_timer_set(10000);   /* 10 ms period */
+    for (;;) {
+        (void)genet_timer_poll();               /* block on the timer tick */
+        schild_maintenance_advance(&ticks);
+        if (schild_maintenance_deadline_exceeded(ticks))
+            return 0;                           /* the child is hung -> recover */
+        {
+            u64 result = sel4_nbwait(child_ntfn);
+            if (result != 0) return result;     /* the child badge */
+        }
+        genet_timer_set(10000);                 /* re-arm */
+    }
+}
+
 u64 genet_elf_child_test(void)
 {
     const struct elf64_ehdr *eh = (const struct elf64_ehdr *)child_elf_start;
@@ -2090,6 +2132,7 @@ u64 genet_elf_child_test(void)
         return 0;
     if (sel4_tcb_write_registers(tcb_slot, entry, 0) != 0) return 0;
 
-/* 9. Wait for the child's result and return its badge. */
-    return sel4_wait(ntfn_slot);
+/* 9. Wait for the child's result with a maintenance deadline (R15), and
+ *    return its badge (0 = the deadline expired, the child is hung). */
+    return genet_maintenance_cycle(ntfn_slot);
 }
