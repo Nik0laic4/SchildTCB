@@ -24,8 +24,7 @@ package body Schild_Net_Core_C with SPARK_Mode => Off is
      (Frame : System.Address; Len : Integer; Yiaddr : out IPv4_Address)
      return Integer
    is
-      R : Dhcp_Offer := Parse_Dhcp_Offer (Cvt.To_Pointer (Frame).all);
-      pragma Unreferenced (Len);
+      R : Dhcp_Offer := Parse_Dhcp_Offer (Cvt.To_Pointer (Frame).all, Len);
    begin
       Yiaddr := R.Yiaddr;
       return (if R.Valid then 1 else 0);
@@ -36,12 +35,12 @@ package body Schild_Net_Core_C with SPARK_Mode => Off is
      return Integer
    is
       F      : Byte_Array := Cvt.To_Pointer (Frame).all;
-      H      : Dns_Header := Parse_Dns_Header (F);
+      H      : Dns_Header := Parse_Dns_Header (F, Len);
       Udp_Len : Unsigned_16 := U16_Of (H.Udp_Len);
-      pragma Unreferenced (Len);
+      A      : Dns_A_Result := Extract_Dns_A (F, Len, Integer (Udp_Len));
    begin
-      Ip := Extract_Dns_A (F, Integer (Udp_Len));
-      return (if H.Valid then 1 else 0);
+      Ip := A.Ip;
+      return (if H.Valid and A.Valid then 1 else 0);
    end Schild_Parse_Dns_Reply;
 
    function Schild_Parse_Tcp
@@ -51,9 +50,8 @@ package body Schild_Net_Core_C with SPARK_Mode => Off is
       Dlen     : out Integer;
       Payload_Off : out Integer) return Integer
    is
-      R     : Tcp_Segment := Parse_Tcp (Cvt.To_Pointer (Frame).all);
+      R     : Tcp_Segment := Parse_Tcp (Cvt.To_Pointer (Frame).all, Len);
       Total : Unsigned_16 := U16_Of (R.Total_Len);
-      pragma Unreferenced (Len);
    begin
       Seq         := U32_Of (R.Seq);
       Ack         := U32_Of (R.Ack);

@@ -23,7 +23,7 @@ begin
    Put_U16 (B, 0, 16#0102#);
    pragma Assert (B (0) = 16#01# and B (1) = 16#02#);
    declare
-      I : IPv4_Header := Parse_Ipv4 (B);
+      I : IPv4_Header := Parse_Ipv4 (B, B'Length);
    begin
       pragma Assert (I.Proto = B (23));
    end;
@@ -101,13 +101,13 @@ begin
       A : Arp_Frame;
    begin
       Build_Arp (B, Mac, Req_Ip, Resp_Ip);      -- who-has Req_Ip -> Resp_Ip
-      A := Parse_Arp (B);
+      A := Parse_Arp (B, B'Length);
       pragma Assert (A.Opcode = (16#00#, 16#01#));
       pragma Assert (A.Sender_Mac = Mac);
       pragma Assert (A.Sender_Ip = Req_Ip);
       pragma Assert (A.Target_Ip = Resp_Ip);
       Build_Arp_Reply (B, Mac, Resp_Ip);        -- reply: target = requester
-      A := Parse_Arp (B);
+      A := Parse_Arp (B, B'Length);
       pragma Assert (A.Opcode = (16#00#, 16#02#));
       pragma Assert (A.Sender_Mac = Mac);
       pragma Assert (A.Sender_Ip = Resp_Ip);
@@ -120,7 +120,7 @@ begin
       I : IPv4_Header;
    begin
       Build_Ipv4 (B, 16#0014#, 16#01#, Src_Ip, Dst_Ip);
-      I := Parse_Ipv4 (B);
+      I := Parse_Ipv4 (B, B'Length);
       pragma Assert (I.Proto = 16#01#);
       pragma Assert (I.Total_Len = (16#00#, 16#14#));
       pragma Assert (I.Src = Src_Ip);
@@ -131,7 +131,7 @@ begin
       U : Udp_Header;
    begin
       Build_Udp (B, 16#0044#, 16#0043#, 16#0108#);
-      U := Parse_Udp (B);
+      U := Parse_Udp (B, B'Length);
       pragma Assert (U.Sport = (16#00#, 16#44#));
       pragma Assert (U.Dport = (16#00#, 16#43#));
       pragma Assert (U.Len = (16#01#, 16#08#));
@@ -176,7 +176,7 @@ begin
    begin
       Build_Tcp_Frame (B, Dst_Mac, Src_Mac, Src_Ip, Dst_Ip,
                        16#1234#, 16#0050#, 16#12345678#, 16#9ABCDEF0#, 16#10#);
-      T := Parse_Tcp (B);
+      T := Parse_Tcp (B, B'Length);
       pragma Assert (T.Valid);
       pragma Assert (T.Payload_Off in 14 .. 134);
       pragma Assert (B (34) = 16#12# and B (35) = 16#34#);   -- sport

@@ -30,7 +30,7 @@ begin
    Frame (42) := 16#02#;              -- BOOTREPLY
    Frame (58) := 192; Frame (59) := 168; Frame (60) := 4; Frame (61) := 105;
    declare
-      R : Dhcp_Offer := Parse_Dhcp_Offer (Frame);
+      R : Dhcp_Offer := Parse_Dhcp_Offer (Frame, Frame'Length);
    begin
       Check (R.Valid, "DHCP Valid");
       Check (R.Yiaddr = (192, 168, 4, 105), "DHCP yiaddr");
@@ -62,11 +62,11 @@ begin
    Frame (81) := 16#00#; Frame (82) := 16#04#;  -- RDLENGTH 4
    Frame (83) := 8; Frame (84) := 47; Frame (85) := 69; Frame (86) := 1;  -- 8.47.69.1
    declare
-      H  : Dns_Header := Parse_Dns_Header (Frame);
-      Ip : IPv4_Address := Extract_Dns_A (Frame, 53);  --  UDP len 53, plen 45
+      H  : Dns_Header := Parse_Dns_Header (Frame, Frame'Length);
+      A : Dns_A_Result := Extract_Dns_A (Frame, Frame'Length, 53);  --  UDP len 53, plen 45
    begin
       Check (H.Valid, "DNS Valid");
-      Check (Ip = (8, 47, 69, 1), "DNS ip");
+      Check (A.Valid and then A.Ip = (8, 47, 69, 1), "DNS ip");
    end;
 
    -- ---- TCP SYN-ACK ----
@@ -82,7 +82,7 @@ begin
    Frame (46) := 16#50#;              -- data offset 5 (20 bytes), high nibble
    Frame (47) := 16#12#;              -- flags SYN+ACK
    declare
-      R : Tcp_Segment := Parse_Tcp (Frame);
+      R : Tcp_Segment := Parse_Tcp (Frame, Frame'Length);
    begin
       Check (R.Valid, "TCP Valid");
       Check (R.Flags = 16#12#, "TCP flags SYN+ACK");

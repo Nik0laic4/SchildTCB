@@ -3,7 +3,8 @@
 
 package body Schild_Net_Core with SPARK_Mode => On is
 
-   function Parse_Ipv4 (Frame : Byte_Array) return IPv4_Header is
+   function Parse_Ipv4 (Frame : Byte_Array; Len : Natural) return IPv4_Header is
+      pragma Unreferenced (Len);
    begin
       return (Proto     => Frame (23),
               Total_Len => (Frame (16), Frame (17)),
@@ -11,7 +12,8 @@ package body Schild_Net_Core with SPARK_Mode => On is
               Dst       => (Frame (30), Frame (31), Frame (32), Frame (33)));
    end Parse_Ipv4;
 
-   function Parse_Arp (Frame : Byte_Array) return Arp_Frame is
+   function Parse_Arp (Frame : Byte_Array; Len : Natural) return Arp_Frame is
+      pragma Unreferenced (Len);
    begin
       return (Opcode     => (Frame (20), Frame (21)),
               Sender_Mac => (Frame (22), Frame (23), Frame (24),
@@ -20,14 +22,16 @@ package body Schild_Net_Core with SPARK_Mode => On is
               Target_Ip  => (Frame (38), Frame (39), Frame (40), Frame (41)));
    end Parse_Arp;
 
-   function Parse_Udp (Frame : Byte_Array) return Udp_Header is
+   function Parse_Udp (Frame : Byte_Array; Len : Natural) return Udp_Header is
+      pragma Unreferenced (Len);
    begin
       return (Sport => (Frame (34), Frame (35)),
               Dport => (Frame (36), Frame (37)),
               Len   => (Frame (38), Frame (39)));
    end Parse_Udp;
 
-   function Parse_Dhcp_Offer (Frame : Byte_Array) return Dhcp_Offer is
+   function Parse_Dhcp_Offer (Frame : Byte_Array; Len : Natural) return Dhcp_Offer is
+      pragma Unreferenced (Len);
       Valid : constant Boolean :=
         Frame (12) = 16#08# and Frame (13) = 16#00#
         and Frame (23) = 16#11#
@@ -38,7 +42,8 @@ package body Schild_Net_Core with SPARK_Mode => On is
               Yiaddr => (Frame (58), Frame (59), Frame (60), Frame (61)));
    end Parse_Dhcp_Offer;
 
-   function Parse_Dns_Header (Frame : Byte_Array) return Dns_Header is
+   function Parse_Dns_Header (Frame : Byte_Array; Len : Natural) return Dns_Header is
+      pragma Unreferenced (Len);
       Valid : constant Boolean :=
         Frame (12) = 16#08# and Frame (13) = 16#00#
         and Frame (23) = 16#11#
@@ -52,7 +57,9 @@ package body Schild_Net_Core with SPARK_Mode => On is
               Udp_Len => (Frame (38), Frame (39)));
    end Parse_Dns_Header;
 
-   function Extract_Dns_A (Frame : Byte_Array; Udp_Len : Integer) return IPv4_Address is
+   function Extract_Dns_A (Frame : Byte_Array; Len : Natural; Udp_Len : Integer)
+     return Dns_A_Result is
+      pragma Unreferenced (Len);
       Plen : constant Integer := Udp_Len - 8;
       Off  : Integer;
    begin
@@ -82,15 +89,18 @@ package body Schild_Net_Core with SPARK_Mode => On is
                if Off + 14 <= 42 + Plen
                  and then Frame (Off) = 16#00# and then Frame (Off + 1) = 16#01#
                  and then Frame (Off + 8) = 16#00# and then Frame (Off + 9) = 16#04# then
-                  return (Frame (Off + 10), Frame (Off + 11), Frame (Off + 12), Frame (Off + 13));
+                  return (Valid => True,
+                          Ip    => (Frame (Off + 10), Frame (Off + 11),
+                                    Frame (Off + 12), Frame (Off + 13)));
                end if;
             end if;
          end if;
       end if;
-      return (0, 0, 0, 0);
+      return (Valid => False, Ip => (0, 0, 0, 0));
    end Extract_Dns_A;
 
-   function Parse_Tcp (Frame : Byte_Array) return Tcp_Segment is
+   function Parse_Tcp (Frame : Byte_Array; Len : Natural) return Tcp_Segment is
+      pragma Unreferenced (Len);
       Ihl     : constant Integer := Integer (Frame (14) mod 16) * 4;
       Tcp_Off : constant Integer := 14 + Ihl;
       Doff    : constant Integer := Integer (Frame (Tcp_Off + 12)) / 16 * 4;

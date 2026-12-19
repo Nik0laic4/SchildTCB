@@ -5,6 +5,11 @@
 -- Schild TCB — provable ARM64 protocol parsing core (P1 untrusted-input path).
 -- Variant A: byte-level records + byte-level Post (big-endian combination is
 -- done by the C shim, SPARK Off, and validated by the host KAT).
+--
+-- Frame buffer contract: `Frame` is a fixed 2048-byte buffer; `Len` is the
+-- actual received frame length.  Every parser requires `Len >= <its minimum>`,
+-- and only the bytes below that minimum are read; bytes `Len .. 2047` are
+-- garbage and must not be observed.
 -- =============================================================================
 
 with Interfaces; use Interfaces;
@@ -44,8 +49,8 @@ package Schild_Net_Core with SPARK_Mode => On is
       Len   : U16_Bytes;
    end record;
 
-   function Parse_Ipv4 (Frame : Byte_Array) return IPv4_Header
-     with Pre  => Frame'Length >= Ip_Min_Len,
+   function Parse_Ipv4 (Frame : Byte_Array; Len : Natural) return IPv4_Header
+     with Pre  => Len >= Ip_Min_Len,
           Post => Parse_Ipv4'Result.Proto = Frame (23)
                   and Parse_Ipv4'Result.Total_Len (0) = Frame (16)
                   and Parse_Ipv4'Result.Total_Len (1) = Frame (17)
@@ -58,8 +63,8 @@ package Schild_Net_Core with SPARK_Mode => On is
                   and Parse_Ipv4'Result.Dst (2) = Frame (32)
                   and Parse_Ipv4'Result.Dst (3) = Frame (33);
 
-   function Parse_Arp (Frame : Byte_Array) return Arp_Frame
-     with Pre  => Frame'Length >= Arp_Min_Len,
+   function Parse_Arp (Frame : Byte_Array; Len : Natural) return Arp_Frame
+     with Pre  => Len >= Arp_Min_Len,
           Post => Parse_Arp'Result.Opcode (0) = Frame (20)
                   and Parse_Arp'Result.Opcode (1) = Frame (21)
                   and Parse_Arp'Result.Sender_Mac (0) = Frame (22)
@@ -77,8 +82,8 @@ package Schild_Net_Core with SPARK_Mode => On is
                   and Parse_Arp'Result.Target_Ip (2) = Frame (40)
                   and Parse_Arp'Result.Target_Ip (3) = Frame (41);
 
-   function Parse_Udp (Frame : Byte_Array) return Udp_Header
-     with Pre  => Frame'Length >= Udp_Min_Len,
+   function Parse_Udp (Frame : Byte_Array; Len : Natural) return Udp_Header
+     with Pre  => Len >= Udp_Min_Len,
           Post => Parse_Udp'Result.Sport (0) = Frame (34)
                   and Parse_Udp'Result.Sport (1) = Frame (35)
                   and Parse_Udp'Result.Dport (0) = Frame (36)
@@ -93,8 +98,8 @@ package Schild_Net_Core with SPARK_Mode => On is
       Yiaddr : IPv4_Address;
    end record;
 
-   function Parse_Dhcp_Offer (Frame : Byte_Array) return Dhcp_Offer
-     with Pre  => Frame'Length >= Dhcp_Min_Len,
+   function Parse_Dhcp_Offer (Frame : Byte_Array; Len : Natural) return Dhcp_Offer
+     with Pre  => Len >= Dhcp_Min_Len,
           Post => Parse_Dhcp_Offer'Result.Valid =
                     ((Frame (12) = 16#08#) and (Frame (13) = 16#00#)
                      and (Frame (23) = 16#11#)
@@ -112,8 +117,8 @@ package Schild_Net_Core with SPARK_Mode => On is
       Udp_Len : U16_Bytes;
    end record;
 
-   function Parse_Dns_Header (Frame : Byte_Array) return Dns_Header
-     with Pre  => Frame'Length >= Dns_Min_Len,
+   function Parse_Dns_Header (Frame : Byte_Array; Len : Natural) return Dns_Header
+     with Pre  => Len >= Dns_Min_Len,
           Post => Parse_Dns_Header'Result.Valid =
                     ((Frame (12) = 16#08#) and (Frame (13) = 16#00#)
                      and (Frame (23) = 16#11#)
@@ -125,10 +130,27 @@ package Schild_Net_Core with SPARK_Mode => On is
                   and Parse_Dns_Header'Result.Udp_Len (0) = Frame (38)
                   and Parse_Dns_Header'Result.Udp_Len (1) = Frame (39);
 
-   function Extract_Dns_A (Frame : Byte_Array; Udp_Len : Integer) return IPv4_Address
-     with Pre => Frame'Length >= Dns_Min_Len and Udp_Len in 0 .. 65535;
+   type Dns_A_Result is record
+      Valid : Boolean;
+      Ip    : IPv4_Address;
+   end record;
+
+   --  Extract the first A record from a DNS reply.  `Udp_Len` is the UDP
+   --  length field.  The full well-formedness condition lives in the body
+   --  (QNAME/NAME skip + TYPE/CLASS/TTL/RDLENGTH walk); the Post fixes the
+   --  sentinel: Valid <=> Ip is not the all-zero not-found marker.
+   function Extract_Dns_A (Frame : Byte_Array; Len : Natural; Udp_Len : Integer)
+     return Dns_A_Result
+     with Pre  => Len >= Dns_Min_Len and Udp_Len in 0 .. 65535,
+          Post => (if not Extract_Dns_A'Result.Valid then
+                      Extract_Dns_A'Result.Ip = (0, 0, 0, 0));
 
    Tcp_Min_Len : constant := 88;
+
+   --  TCP header offset (after the IPv4 header): 14 + IHL*4.
+   function Tcp_Header_Off (Frame : Byte_Array) return Integer is
+     (14 + Integer (Frame (14) mod 16) * 4)
+   with Pre => Frame'Length >= Ip_Min_Len;
 
    type Tcp_Segment is record
       Valid       : Boolean;
@@ -139,11 +161,20 @@ package Schild_Net_Core with SPARK_Mode => On is
       Payload_Off : Integer;
    end record;
 
-   function Parse_Tcp (Frame : Byte_Array) return Tcp_Segment
-     with Pre  => Frame'Length >= Tcp_Min_Len,
+   function Parse_Tcp (Frame : Byte_Array; Len : Natural) return Tcp_Segment
+     with Pre  => Len >= Tcp_Min_Len,
           Post => (Parse_Tcp'Result.Valid =
                      ((Frame (12) = 16#08#) and (Frame (13) = 16#00#)
                       and (Frame (23) = 16#06#)))
-                  and (Parse_Tcp'Result.Payload_Off in 14 .. 134);
+                  and Parse_Tcp'Result.Seq (0) = Frame (Tcp_Header_Off (Frame) + 4)
+                  and Parse_Tcp'Result.Seq (1) = Frame (Tcp_Header_Off (Frame) + 5)
+                  and Parse_Tcp'Result.Seq (2) = Frame (Tcp_Header_Off (Frame) + 6)
+                  and Parse_Tcp'Result.Seq (3) = Frame (Tcp_Header_Off (Frame) + 7)
+                  and Parse_Tcp'Result.Ack (0) = Frame (Tcp_Header_Off (Frame) + 8)
+                  and Parse_Tcp'Result.Ack (1) = Frame (Tcp_Header_Off (Frame) + 9)
+                  and Parse_Tcp'Result.Ack (2) = Frame (Tcp_Header_Off (Frame) + 10)
+                  and Parse_Tcp'Result.Ack (3) = Frame (Tcp_Header_Off (Frame) + 11)
+                  and Parse_Tcp'Result.Flags = Frame (Tcp_Header_Off (Frame) + 13)
+                  and Parse_Tcp'Result.Payload_Off in 14 .. 134;
 
 end Schild_Net_Core;

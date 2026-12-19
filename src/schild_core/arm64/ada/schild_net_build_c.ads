@@ -6,6 +6,11 @@
 -- Byte_Array/Mac_Address/IPv4_Address conversions and the C export are the
 -- trusted seam (same boundary as schild_net_core_c).
 -- Requirement: GENET-HLR-10 (SPARK builders/checksums wired into the driver).
+--
+-- Buffer contract: every `Frame`/`Buf`/`Payload` pointer targets a fixed
+-- 2048-byte buffer.  Each builder writes only the bytes at its fixed protocol
+-- offsets (documented below); it never writes past offset 285 (the DHCP
+-- DISCOVER template).  The checksum functions read only `Len` bytes.
 
 with Schild_Net_Core; use Schild_Net_Core;
 with Interfaces;      use Interfaces;
