@@ -593,6 +593,11 @@ static int genet_recv_wait(u8 *pkt)
         /* Ring is drained — re-enable RX before blocking (Linux int_enable
          * after napi_complete). */
         wr(INTRL2_CPU_MASK_CLEAR, UMAC_IRQ_RXDMA_DONE);
+        /* Re-check the ring AFTER unmasking: a frame may have arrived between
+         * the poll above and the unmask, latching RXDMA_DONE under the mask;
+         * on this GIC the re-assert does not re-raise the level line. */
+        n = genet_recv(pkt);
+        if (n != 0) break;
         /* GENET-TIMER-1: arm a deadline (root only); genet_irq_poll returns on
          * the GENET RX IRQ or the timer IRQ (both signal the main notification).
          * The child has no timer IRQ, so it blocks on the GENET IRQ alone. */
