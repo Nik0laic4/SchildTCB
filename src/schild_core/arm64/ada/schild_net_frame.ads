@@ -32,9 +32,9 @@ package Schild_Net_Frame with SPARK_Mode => On is
                   ((M (0) and 16#01#) = 16#01# and not Is_Broadcast (M));
 
    --  EtherType field (big-endian) at bytes 12..13 of an Ethernet frame.
-   function Ether_Type (B : Byte_Array) return Unsigned_16 is
+   function Ether_Type (B : Byte_Array; Len : Natural) return Unsigned_16 is
      (U16_Of (B, 12))
-   with Pre  => B'Last >= 13,
+   with Pre  => Len >= 14,
         Post => Ether_Type'Result = U16_Of (B, 12);
 
    ----------------------------------------------------------------------------

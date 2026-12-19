@@ -78,7 +78,7 @@ begin
       pragma Assert (not Is_Multicast (Bc));   -- broadcast is not multicast
       pragma Assert (not Is_Multicast (Uc));   -- unicast: group bit clear
       B (12) := 16#08#; B (13) := 16#00#;
-      pragma Assert (Ether_Type (B) = 16#0800#);
+      pragma Assert (Ether_Type (B, B'Length) = 16#0800#);
    end;
    declare
       --  GENET-LLR-10.3 KAT: "A\r\n\r\nB" -> CRLFCRLF at 1..4, body at 5.
