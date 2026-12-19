@@ -279,6 +279,13 @@ static int genet_mac_setup(const u8 *hwaddr)
 {
     u32 lo, hi, i, dma_ctrl;
 
+    /* Mask every GENET IRQ0 interrupt before touching the hardware: U-Boot
+     * leaves the RX "buffer done" interrupt enabled with a stale buffer, so
+     * the RBUF flush / DMA stop below would otherwise fire IRQ 189 before any
+     * seL4 handler is bound ("Undelivered IRQ: 189").  genet_irq_enable_rx()
+     * re-enables RX only after the child's handler is bound. */
+    wr(INTRL2_CPU_MASK_SET, ~0u);
+
     /* RBUF flush toggle (U-Boot bcmgenet_umac_reset). */
     wr(SYS_RBUF_FLUSH_CTRL, rd(SYS_RBUF_FLUSH_CTRL) | 2);
     udelay(10);
@@ -1323,10 +1330,12 @@ void schild_net_elf_child_main(void);
 
 void child_dispatch(void)
 {
-    /* GENET = Pi 4 = SMP kernel (syscall-label shift +1); virtio-net = QEMU =
-     * non-SMP (shift 0).  The same root task serves both, so the child must
-     * pick the shift from its dispatch mode. */
-    schild_set_label_shift(*(volatile u64 *)0x900000 == 1 ? 1 : 0);
+    /* Kernel is built with SMP=OFF (build_rpi4/CMakeCache.txt): the invocation
+     * label enum has no TCBSetAffinity hole, so every syscall label must be
+     * used unshifted, for BOTH GENET (Pi 4) and virtio (QEMU).  A shift of +1
+     * would turn CNodeMint(21) into CNodeMove(22) and IRQSetIRQHandler(28)
+     * into IRQClearIRQHandler(29), silently unbinding IRQ 189. */
+    schild_set_label_shift(0);
     if (*(volatile u64 *)0x900000 == 1)
         genet_child_main();
     else
