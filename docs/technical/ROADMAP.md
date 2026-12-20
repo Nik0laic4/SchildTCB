@@ -330,7 +330,8 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
    - ✅ (4) DMA cache-coherency (Normal + `dc civac`) — v0.71 (`GENET-HLR-8`), валидировано на Pi 4 (`genet child: OK` на кешируемом фрейме); ⚠️ shareability (Inner-Shareable в `makeUserPagePTE`) — временная локальная правка `/tmp/sel4arm`, уходит при SMP (task 3: `SMP_TERNARY`→Inner-Shareable) — патчем НЕ оформлять;
    - ✅ (5) SPARK-верификация протокольных билдеров/парсеров (подъём в Tier A) — v0.73 (`schild_net_core` SPARK On, memory-safety 8/8, KAT PASS, вшиты в root + child, валидировано на Pi 4);
    - ✅ (6) Level-4 proof (Post-proof) — v0.74: `gnatprove --level=4 0 unproved` (48 checks), DNS A-запись по `RDLENGTH`, virtio-net QEMU-only guard;
-   - ✅ (7) Обмен папкой, Phase 1 — v0.75: мульти-сегментный HTTP GET `/backup.tar` (21 МБ / 40 829 сегментов); ✅ Phase 2 — v0.76: отдача tar назад (пассивный HTTP/1.0 на 8080, буфер 22 МиБ, `curl`/`cmp` байт-в-байт); ✅ Phase 3 — v0.77: SHA-256 отданного tar (`Schild_HMAC_SHA256.SHA256`), дайджест == host `sha256sum`.
+   - ✅ (7) Обмен папкой, Phase 1 — v0.75: мульти-сегментный HTTP GET `/backup.tar` (21 МБ / 40 829 сегментов); ✅ Phase 2 — v0.76: отдача tar назад (пассивный HTTP/1.0 на 8080, буфер 22 МиБ, `curl`/`cmp` байт-в-байт); ✅ Phase 3 — v0.77: SHA-256 отданного tar (`Schild_HMAC_SHA256.SHA256`), дайджест == host `sha256sum`;
+   - ✅ (8) **R15 maintenance-цикл на Pi 4 (Step 1) — валидирован** (2026-12-20): ARM generic timer PPI 30 → `schild_maintenance_advance` → `genet_signal` (badge 42) → `sel4_nbwait` → re-arm, `Deadline_Ticks=3000`. Найден + исправлен баг `sel4_nbwait` (`-6` Reply → `-8` NBRecv); ABI: badge в x0, info в x1; CPtr ребёнка = raw-индекс; DNS-фаза из `genet_net_run_attached` убрана. Железо: `maint: badge 2a` → `genet child: OK`.
 
 Детали и gotchas — `docs/technical/ARM64_VIRTIO_NET.md`; журнал GENET —
 `docs/technical/CHANGELOG.md` (v0.60–v0.75); трассируемость — `REQUIREMENTS_ARM64_NET.md` §6.

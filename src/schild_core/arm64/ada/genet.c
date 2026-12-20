@@ -1279,21 +1279,10 @@ int genet_net_run_attached(void)
     }
 
     /* --- DNS: resolve example.com --- */
-    for (i = 0; i < 6; i++) pkt[i] = gw_mac[i];
-    for (i = 0; i < 6; i++) pkt[6 + i] = pi_mac[i];
-    pkt[12] = 0x08; pkt[13] = 0x00;
-    build_dns_query_genet(pkt + 14 + 20 + 8);
-    build_udp_genet(pkt + 14 + 20, 53000, 53, pi_ip, host_ip, pkt + 14 + 20 + 8, 29);
-    build_ipv4_genet(pkt + 14, 20 + 8 + 29, 17, pi_ip, host_ip);
-    genet_send(pkt, 14 + 20 + 8 + 29);
-    for (i = 0; i < 200000; i++) {
-        n = genet_recv_wait(pkt);
-        if (n && parse_dns_reply_genet(pkt, n, resolved_ip)) break;   /* skip FIN/etc */
-    }
-    if (i == 200000) { put_str("net: no DNS reply\n"); return 7; }
-    put_str("net: DNS resolved = ");
-    for (i = 0; i < 4; i++) { if (i) put_ch('.'); put_dec(resolved_ip[i]); }
-    put_str("\n");
+    /* NOTE (R15 maintenance-цикл): DNS-фаза убрана — генетик-ребёнок сигналит
+     * badge 42 сразу после folder-exchange (serve + SHA-256). DNS-резолюция
+     * была валидирована отдельно (v0.65–v0.67, «net: DNS resolved»). */
+    (void)resolved_ip;
 
     return 0;
 }

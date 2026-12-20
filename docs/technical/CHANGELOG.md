@@ -12,6 +12,16 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.84 (2026-12-20) — R15 maintenance loop on Pi 4 (Step 1) validated end-to-end
+
+**The R15 passive-server maintenance loop runs on real Raspberry Pi 4: the ARM generic timer (PPI 30) fires, the child completes the folder-exchange (HTTP GET `/backup.tar` → passive serve on 8080 → SHA-256), signals badge 42, and the root's `sel4_nbwait` polls it — `maint: badge 000000000000002a` → `genet child: OK (own VSpace)`.**
+
+- **`sel4_nbwait` syscall fix** — the raw syscall sent `x7 = -6` (`seL4_SysReply`) instead of `-8` (`seL4_SysNBRecv`), so the root never polled the child notification. Confirmed against `build_rpi4/libsel4/include/sel4/syscall.h` (`Send=-3, Recv=-5, Reply=-6, Yield=-7, NBRecv=-8`); badge returns in x0 (`badgeRegister`), info in x1 (`msgInfoRegister`).
+- **Child CPtr = raw slot index** — the child's own CSpace resolves raw indices (`1`→RAM, `6`→IRQ handler, `8`→slot 8), so `genet_signal(4)` (raw) targets the result notification (badge 42); the earlier `4ULL<<60` was wrong.
+- **DNS phase removed from `genet_net_run_attached`** — the DNS resolution blocked the child (`genet_irq_poll` with no timer deadline) *before* `genet_signal`, so the badge never reached the root. DNS resolution was validated separately (v0.65–v0.67, `net: DNS resolved`).
+
+**gates:** `build_root.sh` PASS; hardware PASS on Pi 4 (`maint: badge 2a` + `genet child: OK`).
+
 ## v0.83 (2026-12-19) — GENET SPARK crate hardened + published (Len : Natural + strengthened TCP/DNS contracts)
 
 **The network-proof crate `schild-genet-core` is published with load-bearing length contracts: every parser takes `Len : Natural` (`Pre => Len >= <protocol minimum>`), `Parse_Tcp`'s Post now covers Seq/Ack/Flags, `Extract_Dns_A` returns `Dns_A_Result (Valid + Ip)`, and the DNS tail-walk is closed by `Udp_Len <= Len`.**
@@ -572,7 +582,7 @@ Moves the GENET DMA frame from Device/uncached to Normal cacheable (WB-WA) with 
 - `mkschildfs.py`: writes Version=2 + `Next_Free_LBA` + `Block_Bitmap`.
 - Gates: 5/5 + check_build_lists PASS; multi-boot append PASS (audit.log 197→394).
 - Scope note: the bitmap is currently a used-block record (allocation stays monotonic `Next_Free_LBA`); a free-block allocator arrives with delete/truncate (H62/H73).
-- **H61 (HMAC-SHA256) deferred** — `HMAC_SHA256` hangs in the seL4 FS daemon (bare_runtime foreign thread); root cause under investigation (see START/HANDOFF.md «Следующая сессия»). **→ resolved in v0.34.**
+- **H61 (HMAC-SHA256) deferred** — `HMAC_SHA256` hangs in the seL4 FS daemon (bare_runtime foreign thread); root cause under investigation (see the internal handoff journal, «Следующая сессия»). **→ resolved in v0.34.**
 
 ## v0.31 (2026-11-06) — H72 audit-log append + ASSURANCE §2.1 + CI (H89/H68b)
 

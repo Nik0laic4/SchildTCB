@@ -415,15 +415,16 @@ static inline u64 sel4_wait(u64 src)
     return x0;
 }
 
-/* seL4_NBRecv (seL4_SysNBRecv = -6): non-blocking receive on a notification.
- * Returns the badge if already signaled, 0 if not. */
+/* seL4_NBRecv (seL4_SysNBRecv = -8): non-blocking receive on a notification.
+ * Returns the badge if already signaled, 0 if not.  The badge is returned in
+ * x0 (badgeRegister), the message info in x1 (msgInfoRegister). */
 static inline u64 sel4_nbwait(u64 src)
 {
     register u64 x0 asm("x0") = src;
-    register u64 x1 asm("x1") = 0;   /* reply (unused for a notification) */
-    register u64 x7 asm("x7") = -6;  /* seL4_SysNBRecv */
+    register u64 x1 asm("x1");
+    register u64 x7 asm("x7") = -8;  /* seL4_SysNBRecv */
     __asm__ volatile("svc #0"
-                     : "+r"(x0), "+r"(x1)
+                     : "+r"(x0), "=r"(x1)
                      : "r"(x7)
                      : "memory");
     return x0;
@@ -1163,11 +1164,15 @@ int schild_genet_irq_setup(void)
     u64 vspace = 3;   /* the child's VSpace */
     u64 irq_handler = 6;   /* the child's IRQ handler cap (root-minted) */
     const u64 waiter_sp = 0x7f4000ULL;   /* top of the child 2 MiB DMA frame */
+    u64 r;
 
-    if (retype_object(ram, cnode, 7, 3 /* NotificationObject */, 5) != 0) return 0;
-    if (sel4_cnode_mint(cnode, 8, NET_CHILD_CNODE_RADIX,
-                        cnode, 7, NET_CHILD_CNODE_RADIX, 3, GENET_IRQ) != 0) return 0;
-    if (sel4_irq_handler_set_ntfn(irq_handler, 8) != 0) return 0;
+    r = retype_object(ram, cnode, 7, 3 /* NotificationObject */, 5);
+    if (r != 0) return 0;
+    r = sel4_cnode_mint(cnode, 8, NET_CHILD_CNODE_RADIX,
+                        cnode, 7, NET_CHILD_CNODE_RADIX, 3, GENET_IRQ);
+    if (r != 0) return 0;
+    r = sel4_irq_handler_set_ntfn(irq_handler, 8);
+    if (r != 0) return 0;
     genet_irq_ntfn = 8;
     genet_irq_handler = irq_handler;
 
@@ -1993,11 +1998,14 @@ u64 genet_maintenance_cycle(u64 child_ntfn)
     for (;;) {
         (void)genet_timer_poll();               /* block on the timer tick */
         schild_maintenance_advance(&ticks);
-        if (schild_maintenance_deadline_exceeded(ticks))
+        if (schild_maintenance_deadline_exceeded(ticks)) {
             return 0;                           /* the child is hung -> recover */
+        }
         {
             u64 result = sel4_nbwait(child_ntfn);
-            if (result != 0) return result;     /* the child badge */
+            if (result != 0) {
+                return result;                  /* the child badge */
+            }
         }
         genet_timer_set(10000);                 /* re-arm */
     }
