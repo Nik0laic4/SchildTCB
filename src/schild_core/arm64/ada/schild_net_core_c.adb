@@ -2,6 +2,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 
 with System.Address_To_Access_Conversions;
+with Schild_Net_Frame; use Schild_Net_Frame;
 
 package body Schild_Net_Core_C with SPARK_Mode => Off is
 
@@ -63,5 +64,13 @@ package body Schild_Net_Core_C with SPARK_Mode => Off is
       Payload_Off := R.Payload_Off;
       return (if R.Valid then 1 else 0);
    end Schild_Parse_Tcp;
+
+   function Schild_Find_Http_Body_End
+     (Frame : System.Address; Len : Integer) return Integer
+   is
+      F : Byte_Array := Cvt.To_Pointer (Frame).all;
+   begin
+      return Find_Http_Body_End (F, 0, Len - 1);
+   end Schild_Find_Http_Body_End;
 
 end Schild_Net_Core_C;

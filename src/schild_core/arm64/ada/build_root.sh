@@ -97,6 +97,7 @@ rm -rf obj obj_child && mkdir -p obj obj_child
 "$LD" --gc-sections -T child_linker.ld -o obj_child/child.elf \
     obj_child/child_start.o obj_child/sel4_mmio.o obj_child/net_test.o obj_child/genet.o obj_child/sel4_stubs.o \
     obj_child/schild_net_core.o obj_child/schild_net_core_c.o \
+    obj_child/schild_net_frame.o \
     obj_child/schild_net_build.o obj_child/schild_net_build_c.o \
     obj_child/schild_net_checksum.o obj_child/schild_net_bytes.o \
     obj_child/schild_ipc_mr.o obj_child/schild_ipc_mr_c.o \

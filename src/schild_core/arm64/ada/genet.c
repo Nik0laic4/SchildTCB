@@ -32,6 +32,7 @@ void schild_save_genet_caps(void);
 extern int schild_parse_dhcp_offer(const u8 *frame, int len, u8 *yiaddr);
 extern int schild_parse_dns_reply(const u8 *frame, int len, u8 *ip);
 extern int schild_parse_tcp(const u8 *frame, int len, u32 *seq, u32 *ack, u8 *flags, int *dlen, int *payload_off);
+extern int schild_find_http_body_end(const void *frame, int len);
 /* Ada/SPARK SHA-256 (Schild_HMAC_SHA256.SHA256, FIPS 180-4) — GENET-HLR-13. */
 extern void schild_sha256(const void *data, int len, unsigned long long hash[4]);
 
@@ -843,14 +844,13 @@ static int parse_tcp_genet(const u8 *rxpkt, int len, u32 *seq, u32 *ack, u8 *fla
 
 static void print_http_body_genet(const u8 *p, int len)
 {
-    int i, j;
-    for (i = 0; i + 3 < len; i++) {
-        if (p[i] == '\r' && p[i+1] == '\n' && p[i+2] == '\r' && p[i+3] == '\n') {
-            put_str("[body] ");
-            for (j = i + 4; j < len; j++) put_ch((char)p[j]);
-            put_str("\n");
-            return;
-        }
+    int body, j;
+    if (len < 1) return;
+    body = schild_find_http_body_end((void *)p, len);
+    if (body != 0) {
+        put_str("[body] ");
+        for (j = body; j < len; j++) put_ch((char)p[j]);
+        put_str("\n");
     }
 }
 

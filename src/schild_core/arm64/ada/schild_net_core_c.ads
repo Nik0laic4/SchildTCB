@@ -42,4 +42,12 @@ package Schild_Net_Core_C with SPARK_Mode => Off is
      with Export, Convention => C, External_Name => "schild_parse_tcp",
           Pre => Len >= Tcp_Min_Len;
 
+   --  First byte of the HTTP body in Frame (0 .. Len-1): one past the first
+   --  CR LF CR LF, or 0 when there is none.  Wraps the proved
+   --  Schild_Net_Frame.Find_Http_Body_End (GENET-LLR-10.3).
+   function Schild_Find_Http_Body_End
+     (Frame : System.Address; Len : Integer) return Integer
+     with Export, Convention => C, External_Name => "schild_find_http_body_end",
+          Pre => Len in 1 .. 2048;
+
 end Schild_Net_Core_C;
