@@ -83,7 +83,7 @@ for d in $ADA_DIRS; do
        esac
     fi
     "$TOOL/gcc" -c --RTS="$RTS" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
-      $GEN_INC -I"$O" -Isrc -Isrc/01_hardware -Isrc/02_security -Isrc/03_crypto -Isrc/04_userland \
+      $GEN_INC -I"$O" -Isrc -Isrc/01_hardware -Isrc/02_security -Isrc/03_crypto -Isrc/04_userland -Ihal/t580 -Ihal/common \
       -o "$O/${base}.o" "$f" >"$O/${base}.log" 2>&1
     if [ $? -ne 0 ]; then
        echo "  ERROR: $f"
