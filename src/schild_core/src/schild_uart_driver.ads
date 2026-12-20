@@ -4,12 +4,13 @@
 --  Schild TCB - UART driver (16550 COM1 at 0x3F8).
 
 with Interfaces;
+with Schild_Platform_Config;
 
 package Schild_Uart_Driver with
   SPARK_Mode => On
 is
 
-   UART_Port : constant Integer := 16#03F8#;
+   UART_Port : constant Integer := Integer (Schild_Platform_Config.UART_Base);
 
    --  Configure the UART baud/line settings.
    procedure Init_Uart;

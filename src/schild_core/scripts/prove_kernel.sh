@@ -72,7 +72,9 @@ project Proof_Batch is
                         "$ROOT_DIR/src/01_hardware",
                         "$ROOT_DIR/src/02_security",
                         "$ROOT_DIR/src/03_crypto",
-                        "$ROOT_DIR/src/04_userland");
+                        "$ROOT_DIR/src/04_userland",
+                        "$ROOT_DIR/hal/common",
+                        "$ROOT_DIR/hal/t580");
    for Object_Dir use "$ROOT_DIR/obj/proof";
    for Main use ($mains);
    package Compiler is

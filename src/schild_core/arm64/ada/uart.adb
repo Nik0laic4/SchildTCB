@@ -2,12 +2,13 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 
 with System.Storage_Elements; use System.Storage_Elements;
+with Schild_Platform_Config;
 
 package body UART
   with SPARK_Mode => Off  --  MMIO writes are mechanism, not a proof target
 is
-   -- PL011 register offsets (qemu "-M virt", base 0x0900_0000).
-   UART_BASE : constant Integer_Address := 16#0900_0000#;
+   -- PL011 register offsets (base from Schild_Platform_Config.UART_Base).
+   UART_BASE : constant Integer_Address := Integer_Address (Schild_Platform_Config.UART_Base);
    DR_Off    : constant Integer_Address := 16#000#;  -- data register
    FR_Off    : constant Integer_Address := 16#018#;  -- flag register
 

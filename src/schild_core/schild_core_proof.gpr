@@ -13,7 +13,9 @@ project Schild_Core_Proof is
                         "src/01_hardware",
                         "src/02_security",
                         "src/03_crypto",
-                        "src/04_userland");
+                        "src/04_userland",
+                        "hal/common",
+                        "hal/t580");
    for Object_Dir use "obj/proof";
 
    package Compiler is

@@ -67,7 +67,9 @@ project Verify_Private is
                         "$ROOT_DIR/src/04_userland",
                         "$ROOT_DIR/src/01_hardware",
                         "$ROOT_DIR/src/02_security",
-                        "$ROOT_DIR/src");
+                        "$ROOT_DIR/src",
+                        "$ROOT_DIR/hal/common",
+                        "$ROOT_DIR/hal/t580");
    for Object_Dir use "$ROOT_DIR/obj/verify_private/obj";
    for Main use ("schild_audit_logger.adb",
                  "schild_config_daemon.adb",
