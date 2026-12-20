@@ -3,7 +3,7 @@
 **Дата:** 2026-11-15
 **Статус:** решения приняты частично; путь минимизации tracked in `ROADMAP.md` (Блок 3) и `ASSURANCE.md` §9 (residual AS8)
 **Scope:** все модификации seL4 в Schild TCB, их назначение, риски, альтернативы, актуальные данные из первоисточников
-**Связанные документы:** `THREAT_MODEL.md` §9; `START/HANDOFF.md`, `START/AUDIT_REGISTRY.md`, `START/SEL4_UPSTREAM.md`, `START/AS8_UPSTREAM_PLAYBOOK.md` (локальный handoff-каталог, gitignored)
+**Связанные документы:** `THREAT_MODEL.md` §9; внутренний handoff-каталог (HANDOFF, аудит-реестр, апстрим-журнал, playbook — не публикуются)
 
 ## 1. Назначение
 
@@ -13,7 +13,7 @@
 
 ## 2. Контекст: почему патчи вообще есть
 
-`seL4` — формально верифицированное микроядро. Любой патч в коде ядра выводит соответствующую часть из-под доказательства. В плане патчей (`START/_archive/PATCHES_CRYPTO_PLAN.md`) уже зафиксирован честный принцип: патчи «self-reviewed by author, not independently reviewed, not re-proven». Это правильная формулировка, но она же задаёт и цель: сократить число таких «trusted-but-not-re-proven» участков.
+`seL4` — формально верифицированное микроядро. Любой патч в коде ядра выводит соответствующую часть из-под доказательства. Во внутреннем плане патчей уже зафиксирован честный принцип: патчи «self-reviewed by author, not independently reviewed, not re-proven». Это правильная формулировка, но она же задаёт и цель: сократить число таких «trusted-but-not-re-proven» участков.
 
 Официальные verification assumptions `seL4` (`sel4.systems/Verification/assumptions.html`) прямо перечисляют, что proofs **не** покрывают:
 
@@ -87,7 +87,7 @@
 
 **Назначение.** Отображение boot-консоли на framebuffer (T580 без serial-порта).
 
-**Риск.** По плану патчей (`START/_archive/PATCHES_CRYPTO_PLAN.md`) §1: framebuffer использует `paddr_to_pptr(boot_state.fb_info.addr)`, нового mapping нет, assert `kernel_window_used + fb_size <= ...` не нужен. Это cosmetic-патч, не security-relevant.
+**Риск.** По внутреннему плану патчей §1: framebuffer использует `paddr_to_pptr(boot_state.fb_info.addr)`, нового mapping нет, assert `kernel_window_used + fb_size <= ...` не нужен. Это cosmetic-патч, не security-relevant.
 
 **Альтернативы.**
 - **Вывести из security TCB.** Уже сделано в плане: «Framebuffer display-only (вывести из security TCB)». Патч остаётся, но не считается частью trust surface.
@@ -227,7 +227,7 @@ kernel (не модуль) и/или сократить `MaxNumBootinfoUntypedCa
 ## 8. Ссылки
 
 - `THREAT_MODEL.md` §9 — trust surface, AS8 (патчи).
-- `START/HANDOFF.md`, `START/AUDIT_REGISTRY.md`, `START/SEL4_UPSTREAM.md` — локальный handoff-каталог (gitignored; H102/H103, история патчей, эксперименты DRHU/SMAP).
+- внутренний handoff-каталог (HANDOFF, аудит-реестр, апстрим-журнал — не публикуются; H102/H103, история патчей, эксперименты DRHU/SMAP).
 - `docs.sel4.systems/projects/sel4/configurations.html` — `Kconfig`-опции.
 - `docs.sel4.systems/projects/sel4/releases/` — release notes.
 - `sel4.systems/Verification/assumptions.html` — verification assumptions.
@@ -247,7 +247,7 @@ Bootinfo-тест: в 4 КиБ (`seL4_BootInfoFrameSize`) влезает мак�
 (`sizeof(seL4_BootInfo) = 184 + 16N`), поэтому `KernelMaxNumBootinfoUntypedCaps=500`
 требует рамки 8 КиБ — `seL4-bootinfo-8k-untyped.patch` **необходим**.
 
-План подачи (см. `START/AS8_UPSTREAM_PLAYBOOK.md`, статус — `START/SEL4_UPSTREAM.md`):
+План подачи (см. внутренний playbook апстрима; статус — во внутреннем журнале апстрима):
 - **Tier 1:** ~~`smap`~~ ✅ принят (#1863) → `load-image-above-kernel` (часть B — PR #1887
   на ревью; часть A — следующий PR) → `max-num-drhu` → `bootinfo-8k-untyped`.
 - **Tier 2:** `framebuffer` (тег MB2) → `framebuffer-wc` → `framebuffer-console`.

@@ -278,7 +278,7 @@ This document is the **input** to the contract-strengthening phase. The method:
 ## 12. Corrections from audit v0.4 (2026-11-03) — supersedes conflicts in §3-§11
 
 > **Status of this section.** Appended by external security audit (registry:
-> `START/AUDIT_REGISTRY.md`). Corrections marked C-§N amend §N. Until §3-§11
+> the internal audit registry). Corrections marked C-§N amend §N. Until §3-§11
 > are inlined, this section is normative where it conflicts. This addendum
 > makes THREAT_MODEL v1.1.0-audit.
 
@@ -440,7 +440,7 @@ rejected") must state: rejected by human review, not by gnatprove.
 
 ### 12.9 Reference to audit registry
 
-Ongoing findings tracked in `START/AUDIT_REGISTRY.md`. As of v0.4, findings
+Ongoing findings tracked in the internal audit registry. As of v0.4, findings
 in C1, C3, C8, C9, C10, H1, H2, H3, H5, C22 are here recorded as acknowledged
 residuals or assumptions, not as code bugs. They remain open in the registry
 with status "documented in TM §12" until either (a) code mitigates or

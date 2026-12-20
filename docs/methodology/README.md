@@ -22,7 +22,7 @@
 Схема жизненного цикла изменения:
 
 ```
-идея → правила (AGENT_RULES) → генерация (ИИ) → gnatprove-оракул
+идея → правила → генерация (ИИ) → gnatprove-оракул
      → аудит-реестр (человек) → доки → коммит
 ```
 
@@ -30,7 +30,8 @@
 
 Самый важный приём — **граница по имени файла, а не по «важности»**. Есть
 явный allowlist «Tier A» (ядро TCB: syscall-шов, root task, boot manager,
-MLS policy, FS server). Любая правка файла из allowlist — **escalation**
+audit logger, MLS policy, cap space, process manager, FS server). Любая правка
+файла из allowlist — **escalation**
 (стоп и вопрос человеку), даже «на одну строку». Файл вне allowlist —
 автономно.
 
@@ -44,11 +45,12 @@ MLS policy, FS server). Любая правка файла из allowlist — **
 2. Ослабление `Pre` в Tier A без доказательства.
 3. `Post => True` (вакуумный контракт) — gnatprove не ловит, только ревью.
 4. Удаление теста / skip / закомментирование проверки.
-5. Правка verified-патчей ядра без отдельного ревью.
-6. Правка claims-документов (THREAT_MODEL, ASSURANCE, SECURITY).
-7. Новая сетевая зависимость (supply chain вне модели угроз).
-8. Отключение гейта (`set -e` в обход, `|| true` вокруг build).
-9. `SPARK_Mode => Off` в новом файле Tier A без одобрения.
+5. Коммит в `master` — обход review.
+6. Правка verified-патчей ядра (`patches/`) без отдельного ревью.
+7. Правка claims-документов (THREAT_MODEL, ASSURANCE, SECURITY).
+8. Новая сетевая зависимость (supply chain вне модели угроз).
+9. Отключение гейта (`set -e` в обход, `|| true` вокруг build).
+10. `SPARK_Mode => Off` в новом файле Tier A без одобрения.
 
 ## 4. Гейты (5 проверок перед каждым коммитом)
 
@@ -85,7 +87,7 @@ MLS policy, FS server). Любая правка файла из allowlist — **
 тайминги, железо) он не видит. Поэтому конвейеру нужны оба — доказательство
 (внутри модели) и маркеры/тесты (вне модели).
 
-## 7. Другие кейсы (см. [`cases.md`](cases.md) + CHANGELOG + AUDIT_REGISTRY)
+## 7. Другие кейсы (см. [`cases.md`](cases.md) + CHANGELOG)
 
 Полный каталог «ошибок ИИ» — в [`cases.md`](cases.md) (H61 misaligned стек, W11.1
 вакуумный Post, C23 Pre у Off-caller, M1 PID reuse, H82 silent fail, H67 два
