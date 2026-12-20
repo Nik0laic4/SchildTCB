@@ -123,6 +123,10 @@ body = "on_proved"
 [tier_b.units.Schild_Kernel_Wrappers]
 body = "on_proved"
 
+[tier_b.units.Schild_Console]
+body = "off_ledgered"
+witness = "run_uart_smoke.sh"
+
 # R6 — platform dimension: which tree a unit resolves in (pi4 = arm64/ada,
 # t580 = src/ + tools/sel4/src).  A unit listed here is platform-specific;
 # unlisted defaults to t580.  This records the name collisions the gates

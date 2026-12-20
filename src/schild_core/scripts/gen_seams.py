@@ -16,7 +16,9 @@ import os, re, sys, tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCAN_DIRS = [os.path.join(ROOT, 'src'), os.path.join(ROOT, 'tools', 'sel4', 'src'),
-             os.path.join(ROOT, 'arm64', 'ada')]
+             os.path.join(ROOT, 'arm64', 'ada'),
+             os.path.join(ROOT, 'hal', 'common'), os.path.join(ROOT, 'hal', 't580'),
+             os.path.join(ROOT, 'hal', 'pi4')]
 
 # Tier-B manifest: body mode + witness for the contracted abstractions.
 with open(os.path.join(ROOT, 'src', 'tier_manifest.toml'), 'rb') as f:
@@ -30,7 +32,7 @@ def classify(path):
     rel = os.path.relpath(path, ROOT)
     if '/03_crypto/' in rel or rel.startswith('src/03_crypto'):
         return 'crypto'
-    if '/01_hardware/' in rel:
+    if '/01_hardware/' in rel or rel.startswith('hal/'):
         return 'platform'
     if '/04_userland/' in rel:
         return 'fs'
@@ -38,9 +40,15 @@ def classify(path):
 
 
 def platform(path):
-    """R6: which platform tree a source lives in (pi4 = arm64/ada, else t580)."""
+    """R6: which platform tree a source lives in (pi4/t580/common)."""
     rel = os.path.relpath(path, ROOT)
-    return 'pi4' if rel.startswith('arm64/ada') else 't580'
+    if rel.startswith('arm64/ada') or rel.startswith('hal/pi4'):
+        return 'pi4'
+    if rel.startswith('hal/t580'):
+        return 't580'
+    if rel.startswith('hal/common'):
+        return 'common'
+    return 't580'
 
 
 def find_seams():
