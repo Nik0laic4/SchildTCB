@@ -77,10 +77,10 @@ jobs:
           # the nanopb generator need these Python modules. Ubuntu 24+ marks the
           # system Python as "externally managed" (PEP 668), so a plain
           # `pip3 install` fails; --break-system-packages (with sudo) installs
-          # them system-wide so the later build/test steps see them.
-          sudo pip3 install --break-system-packages \
-            pyfdt pyyaml jinja2 ply typing_extensions jsonschema \
-            libarchive-c lxml pyelftools protobuf
+          # them system-wide so the later build/test steps see them.  The list
+          # is pinned in requirements.txt (libarchive-c is load-bearing for the
+          # elfloader rebuild via shoeshorn.py).
+          sudo pip3 install --break-system-packages -r requirements.txt
           echo "--- cross compilers ---"
           aarch64-linux-gnu-gcc --version | head -1
           aarch64-linux-gnu-gcc-14 --version | head -1

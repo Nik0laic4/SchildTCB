@@ -1,0 +1,25 @@
+# Schild TCB — Python build dependencies for the seL4/elfloader toolchain.
+#
+# Needed by seL4's generated-header tools (hardware_gen.py / bitfield_gen.py /
+# syscall_header_gen.py), the nanopb generator, and the elfloader's image
+# builder (shoeshorn.py, which imports libarchive).  Our run_net_test.py also
+# needs libarchive-c when (re)building the elfloader.
+#
+# Install:
+#   pip install -r requirements.txt
+#   # CI (Ubuntu 24+ marks system Python as PEP-668 "externally managed"):
+#   sudo pip3 install --break-system-packages -r requirements.txt
+#
+# Versions are pinned to the set validated on the ARM64/Pi 4 build host;
+# libarchive-c is the load-bearing one for the elfloader rebuild.
+
+Jinja2==3.1.6
+libarchive-c==5.3
+lxml==5.4.0
+ply==3.11
+protobuf==4.21.12
+pyelftools==0.32
+pyfdt==0.3
+PyYAML==6.0.2
+typing_extensions==4.13.2
+jsonschema>=4.0

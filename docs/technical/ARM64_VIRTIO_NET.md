@@ -118,7 +118,7 @@ python3 run_net_test.py --sel4-build-dir /path/to/sel4proj/build # свой пу
 
 ### Среда
 
-- **`libarchive-c`** нужно в активном venv для пересборки elfloader (скрипт `shoeshorn.py`; системная `libarchive.so.13` уже есть): `pip install libarchive-c`. **Зафиксировать в окружении сборки** (пока не сделано).
+- **`libarchive-c`** нужен для пересборки elfloader (скрипт `shoeshorn.py`; системная `libarchive.so.13` уже есть). **Зафиксирован** в `requirements.txt` (`libarchive-c==5.3` + остальные python-депсы seL4-тулчейна): `pip install -r requirements.txt`.
 
 ## 6. Известные ограничения / долг
 

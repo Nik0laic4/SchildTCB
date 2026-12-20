@@ -45,7 +45,7 @@ audit logger, MLS policy, cap space, process manager, FS server). Любая п�
 2. Ослабление `Pre` в Tier A без доказательства.
 3. `Post => True` (вакуумный контракт) — gnatprove не ловит, только ревью.
 4. Удаление теста / skip / закомментирование проверки.
-5. Коммит в `master` — обход review.
+5. Коммит в `master` без одобрения человека — обход review.
 6. Правка verified-патчей ядра (`patches/`) без отдельного ревью.
 7. Правка claims-документов (THREAT_MODEL, ASSURANCE, SECURITY).
 8. Новая сетевая зависимость (supply chain вне модели угроз).

@@ -321,8 +321,7 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
 
 ### 6.2 Осталось (по приоритету)
 
-1. **Процесс:** решить судьбу `master`, зафиксировать `libarchive-c` в
-   окружении сборки. CI-автоматизация ✅ (`.github/workflows/arm64-net.yml`).
+1. **Процесс:** ✅ судьба `master` решена (direct-to-master легален только после явного одобрения человека — `AGENT_RULES` §3 п.5); ✅ `libarchive-c` зафиксирован в `requirements.txt` + CI (`.github/workflows/arm64-net.yml`).
 2. **Production-фаза GENET (Pi 4), по порядку:**
    - ✅ (1) IRQ-driven RX (root + child) — v0.69;
    - ✅ (2) таймер IRQ (`CNTP_TVAL/CTL` + GIC PPI 30, `KernelArmExportPTMRUser=ON`) + `udelay`-sleep + deadline — v0.70 (deadline — root `genet_net_run`, не прогонялся изолированно);
