@@ -15,9 +15,9 @@
 
 Jinja2==3.1.6
 libarchive-c==5.3
-lxml==5.4.0
+lxml>=5.0
 ply==3.11
-protobuf==4.21.12
+protobuf>=3.19,<4
 pyelftools==0.32
 pyfdt==0.3
 PyYAML==6.0.2
