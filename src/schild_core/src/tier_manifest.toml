@@ -127,6 +127,10 @@ body = "on_proved"
 body = "off_ledgered"
 witness = "run_uart_smoke.sh"
 
+[tier_b.units.Schild_DMA_HAL]
+body = "off_ledgered"
+witness = "KAT + boot smoke"
+
 # R6 — platform dimension: which tree a unit resolves in (pi4 = arm64/ada,
 # t580 = src/ + tools/sel4/src).  A unit listed here is platform-specific;
 # unlisted defaults to t580.  This records the name collisions the gates
