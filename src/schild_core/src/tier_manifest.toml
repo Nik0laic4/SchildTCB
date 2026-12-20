@@ -122,3 +122,16 @@ body = "on_proved"
 
 [tier_b.units.Schild_Kernel_Wrappers]
 body = "on_proved"
+
+# R6 — platform dimension: which tree a unit resolves in (pi4 = arm64/ada,
+# t580 = src/ + tools/sel4/src).  A unit listed here is platform-specific;
+# unlisted defaults to t580.  This records the name collisions the gates
+# otherwise read across trees (e.g. schild_ipc_mr_c exists in both: the
+# arm64 twin is the proved MR shim, the x86 twin is the C copy being replaced).
+[platform]
+schild_ipc_mr_c = "pi4"
+schild_net_core_c = "pi4"
+schild_net_build_c = "pi4"
+schild_sha256_c = "pi4"
+uart = "pi4"
+virtio_mmio = "pi4"
