@@ -5,6 +5,7 @@ with System.Storage_Elements;
 with Interfaces; use type Interfaces.Unsigned_64;
 with Schild_Elf_Core; use Schild_Elf_Core;
 with Schild_Sel4_BootInfo;
+with Schild_Platform_Config;
 
 package body Schild_Elf_Loader with SPARK_Mode => Off is
    use Schild_Sel4_Syscall;
@@ -21,12 +22,9 @@ package body Schild_Elf_Loader with SPARK_Mode => Off is
       return Word (To_Integer (A));
    end To_Word;
 
-   --  Root-VSpace scratch VA: a reserved, otherwise-unused 4K-aligned address
-   --  used to copy each freshly-retyped frame before it is mapped into the
-   --  daemon VSpace. Must not collide with the image/IPC/shared/MMIO mappings.
-   --  0x580000 is inside the image PT (0x400000..0x600000) and free (image ends
-   --  0x4C0000; BootInfo=0x4C0000; IPC=0x500000; shared=0x520000..0x560000).
-   Scratch_VA : constant Word := 16#580000#;
+   --  Root-VSpace scratch VA (Schild_Platform_Config.Scratch_VA): a reserved,
+   --  otherwise-unused 4K-aligned address used to copy each freshly-retyped
+   --  frame before it is mapped into the daemon VSpace.
    --  Per-page mint destination = Frame_Slot + 64 (frames are retyped at
    --  Frame_Slot..Frame_Slot+N; +64 keeps the copy clear of the next frames and
    --  below MMIO_Frame_Base).  A frame cap is single-mapped, so the
@@ -81,7 +79,7 @@ package body Schild_Elf_Loader with SPARK_Mode => Off is
          end if;
 
          --  Map the copy into the root VSpace at the scratch VA so the copy can write it.
-         R := Page_Map (Frame_Slot + Mint_Offset, Root_VSpace, Scratch_VA);
+         R := Page_Map (Frame_Slot + Mint_Offset, Root_VSpace, Schild_Platform_Config.Scratch_VA);
          if R /= 0 then
             Put_String ("[ELF] MapScratch FAIL "); Schild_Sel4_BootInfo.Put_Hex (R);
             Put_String (ASCII.CR & ASCII.LF);
@@ -96,10 +94,10 @@ package body Schild_Elf_Loader with SPARK_Mode => Off is
             if Off < Ph.P_Filesz then
                Copy_Len := Ph.P_Filesz - Off;
                if Copy_Len > 16#1000# then Copy_Len := 16#1000#; end if;
-               Schild_Memcpy (Scratch_VA, Image_Base + Ph.P_Offset + Off, Copy_Len);
+               Schild_Memcpy (Schild_Platform_Config.Scratch_VA, Image_Base + Ph.P_Offset + Off, Copy_Len);
             end if;
             if Copy_Len < 16#1000# then
-               Schild_Memset_Zero (Scratch_VA + Copy_Len, 16#1000# - Copy_Len);
+               Schild_Memset_Zero (Schild_Platform_Config.Scratch_VA + Copy_Len, 16#1000# - Copy_Len);
             end if;
          end;
 
