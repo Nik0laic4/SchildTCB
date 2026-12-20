@@ -68,3 +68,21 @@ for u in schild_ipc_mr schild_ipc_mr_c; do
   done
 done
 echo "PASS: MR packer copies in sync"
+
+# R3 gate: the Schild_Platform_Config constants live only in hal/<plat>/.
+# Check the Ada hex literals (the provable layer); the C trusted seams (raw
+# outb/MMIO addresses in hw_io.c / runtime_stubs.c) are exempt — R5 keeps the
+# physical device access in the seam, only the configuration lives in hal/.
+# Scope to the src/schild_core tree (not the CWD), so worktrees/checkouts
+# elsewhere in the repo do not leak into the scan.
+HALROOT="$(cd "$(dirname "$0")/.." && pwd)"
+for v in 16#03F8# 16#0900_0000# 16#580000#; do
+  hits=$(grep -rn "$v" --include='*.ads' --include='*.adb' "$HALROOT" 2>/dev/null \
+    | grep -v '/obj/' | grep -v '/hal/' || true)
+  if [ -n "$hits" ]; then
+    echo "FAIL: platform constant $v outside hal/<plat>/:"
+    echo "$hits"
+    exit 1
+  fi
+done
+echo "PASS: platform constants only in hal/<plat>/"
