@@ -114,7 +114,7 @@ for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boo
     SF="src/${src}.adb"
     [ -f "$OVERLAY/${src}.adb" ] && SF="$OVERLAY/${src}.adb"
     if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
-        -I"$OBJ" -I../../hal/t580 -I../../hal/common -Isrc -I../../src -I../../src/03_crypto -I../../src/01_hardware -I../../src/04_userland \
+        -I"$OBJ" -I../../arm64/ada -I../../hal/t580 -I../../hal/common -Isrc -I../../src -I../../src/03_crypto -I../../src/01_hardware -I../../src/04_userland \
         -o "$OBJ/${src}.o" "$SF" 2>&1; then
         echo "  [RT] ERROR: ${src}.adb"
         exit 1
@@ -123,7 +123,7 @@ done
 
 # e1000e + network stack + parsers (Ring 3 NetServer) — from the core tree.
 # schild_net_types is a spec-only package (compiled with its dependents).
-DRV_INC="-I$OBJ -I../../hal/t580 -I../../hal/common -Isrc -I../../src -I../../src/01_hardware -I../../src/03_crypto -I../../src/04_userland"
+DRV_INC="-I$OBJ -I../../arm64/ada -I../../hal/t580 -I../../hal/common -Isrc -I../../src -I../../src/01_hardware -I../../src/03_crypto -I../../src/04_userland"
 for spec in \
      ../../src/04_userland/schild_net_config \
      ../../src/schild_uart_driver \
