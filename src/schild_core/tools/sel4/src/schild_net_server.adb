@@ -33,12 +33,113 @@ package body Schild_Net_Server with SPARK_Mode => Off is
 
    procedure C_Putln (Addr : System.Address; Len : Integer);
    pragma Import (C, C_Putln, "schild_uart_putln");
+   procedure C_Log_Hex32 (V : Unsigned_32);
+   pragma Import (C, C_Log_Hex32, "schild_log_hex32");
+
+   --  RX diagnostic counter: dump the descriptor head/DD/RCTL roughly once a
+   --  second while the polling loop runs, so we can see whether the device is
+   --  actually writing frames into the ring.
+   Poll_Count : Unsigned_32 := 0;
 
    function Net_Poll return Unsigned_32 is
    begin
       -- Clear the device-level interrupt (ICR read-to-clear) before dispatching,
       -- so the Root Task can safely ack the seL4 IRQ afterwards.
       Schild_E1000e.Clear_IRQ;
+      --  Keepalive: gratuitous ARP every ~15 s (keeps the PHY out of LPI).
+      Schild_Net_Stack.Keepalive_Tick;
+      Poll_Count := Poll_Count + 1;
+      if (Poll_Count and 16#00FF_FFFF#) = 0 then
+         declare
+            M : constant String := "[RX] RDH=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_RDH);
+         end;
+         declare
+            M : constant String := " DD=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Rx_DD);
+         end;
+         declare
+            M : constant String := " RCTL=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_RCTL);
+         end;
+         declare
+            M : constant String := " STATUS=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_Status);
+         end;
+         declare
+            M : constant String := " GPRC=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_GPRC);
+         end;
+         declare
+            M : constant String := " RxIdx=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_Rx_Idx);
+         end;
+         declare
+            M : constant String := " RDT=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_RDT);
+         end;
+         declare
+            M : constant String := " S=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_Rx_Status);
+         end;
+         declare
+            M : constant String := " RDBAL=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_RDBAL);
+         end;
+         declare
+            M : constant String := " RingVA=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_Ring_VA);
+         end;
+         declare
+            M : constant String := " RxAddr=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_Rx_Addr);
+         end;
+         declare
+            M : constant String := " RxAtInit=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_Rx_Addr_At_Init);
+         end;
+         declare
+            M : constant String := " MPC=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_MPC);
+         end;
+         declare
+            M : constant String := " RNBC=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Schild_E1000e.Read_RNBC);
+         end;
+         declare
+            M : constant String := "" & ASCII.CR & ASCII.LF;
+         begin
+            C_Putln (M'Address, M'Length);
+         end;
+      end if;
       -- Full packet dispatch (EtherType -> ARP/IPv4/ICMP/TCP/HTTP) now runs
       -- inside NetServer; previously the received frame was discarded here.
       if Schild_Net_Stack.Poll_And_Process then
@@ -47,6 +148,13 @@ package body Schild_Net_Server with SPARK_Mode => Off is
          return 0;
       end if;
    end Net_Poll;
+
+   function Net_Link_Status return Unsigned_32 is
+   begin
+      -- Return the raw STATUS register: LU=bit1, GIO_MASTER_DISABLE=bit19,
+      -- DMoff(PCIM_STATE)=bit30 — the Root Task decodes/prints it.
+      return Schild_E1000e.Read_Status;
+   end Net_Link_Status;
 
    function Net_Tx_Shared (Len : Unsigned_16) return Unsigned_32 is
       Buf : Schild_E1000e.Unsigned_8_Array (0 .. 2047);

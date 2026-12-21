@@ -16,6 +16,7 @@ extern i64 schild_sel4_replyrecv(u64 src, u64 info, u64 reply);
 extern i64 schild_sel4_reply_only(u64 reply, u64 info);
 extern i64 schild_sel4_signal(u64 dest);
 extern void schild_set_dma_offset(unsigned long long off);
+extern void schild_set_dma_base(unsigned long long phys, unsigned long long vbase);
 extern unsigned int schild_mls_authorize_ipc_levels(unsigned int sender_level, unsigned int receiver_level);
 extern volatile u64 net_reply_cptr;
 extern volatile u64 schild_recv_mr[4];
@@ -29,6 +30,7 @@ extern unsigned int schild_net_init(void);
 extern unsigned int schild_net_poll(void);
 extern unsigned int schild_net_tx_shared(unsigned int len);
 extern unsigned int schild_net_rx_shared(void);
+extern unsigned int schild_net_link_status(void);
 
 void netserver_main(void) {
     /* H87 Stage 1: ep/reply live in the shared frame @0x560000 (root task
@@ -62,12 +64,13 @@ void netserver_main(void) {
         int fault_after_reply = 0;   /* set by the crash-containment op */
 
         if (op == 0) {
-            /* Init carries the netserver.elf physical base in MR[1]; derive the
-             * virtual->physical DMA offset for schild_dma_phys (the e1000e RX/TX
-             * descriptor rings must use physical addresses). */
+            /* Init carries the DMA window's physical base in MR[1] (the 9 x 4K
+             * frames mapped at 0x520000 by the Root Task).  schild_dma_phys
+             * then computes phys = DMA_base + (va - 0x520000), so the e1000e
+             * rings and buffers alias their exact physical frames. */
             u64 phys = schild_recv_mr[1];
             if (phys != 0) {
-                schild_set_dma_offset(phys - 0x400000ULL);
+                schild_set_dma_base(phys, 0x580000ULL);
             }
             result = schild_net_init();
         } else if (op == 1) {
@@ -93,6 +96,22 @@ void netserver_main(void) {
             /* bench noop: reply immediately (no NIC access) — IPC latency
              * probe for the seL4 Fastpath benchmark. */
             result = 0;
+        } else if (op == 5) {
+            /* link status: read STATUS.LU from the PHY (late diagnostic). */
+            result = schild_net_link_status();
+        } else if (op == 6) {
+            /* start serving: reply first (so the root task's Call returns),
+             * then busy-poll the RX ring forever.  The passive-server model
+             * has no timer yet, so drive RX by polling; the NetServer SC
+             * (50 ms budget/period) throttles the loop. */
+            schild_reply_mr[0] = 0;
+            schild_reply_mr[1] = 0;
+            schild_reply_mr[2] = 0;
+            schild_reply_mr[3] = 0;
+            schild_sel4_reply_only(reply, 2ULL);
+            for (;;) {
+                (void)schild_net_poll();
+            }
         }
 #ifdef SCHILD_SELFTEST
         else if (op == 99) {

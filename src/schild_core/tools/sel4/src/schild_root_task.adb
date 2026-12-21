@@ -199,6 +199,34 @@ procedure Schild_Root_Task with SPARK_Mode => On is
          end if;
       end;
 
+      --  R15 net-test: read the NetServer's PHY link status (STATUS.LU) late,
+      --  after the ~1 s auto-negotiation has had time to complete.
+      declare
+         Link : Word := 0;
+      begin
+         for K in 1 .. 5 loop
+            Link := Schild_Sel4_Syscall.Call_IPC
+                      (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 5, 0);
+            exit when (Link and 16#0002#) /= 0;
+            for D in 1 .. 400_000_000 loop null; end loop;  -- ~0.5 s @ 2 GHz
+         end loop;
+         if (Link and 16#0002#) /= 0 then
+            Put_Str ("[NET] link UP");
+         else
+            Put_Str ("[NET] link DOWN");
+         end if;
+         Put_Str (" STATUS="); Put_Hex (Link); Put_Str (ASCII.CR & ASCII.LF);
+      end;
+
+      --  R15 net-test: tell the NetServer to start its RX-serving polling loop
+      --  (op 6 replies, then busy-polls the e1000e RX ring forever).
+      declare
+         RR : Word := Schild_Sel4_Syscall.Call_IPC
+                        (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 6, 0);
+      begin
+         Put_Str ("[NET] serving started" & ASCII.CR & ASCII.LF);
+      end;
+
       --  Last active step: unbind the initial SC -> the thread is passive.
       R := Schild_Sel4_Syscall.SchedContext_Unbind (14);
       if R /= 0 then Put_Str ("[PASSIVE] init fail: SC unbind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
@@ -658,6 +686,24 @@ begin
       Put_Str (ASCII.CR & ASCII.LF);
    end;
 
+   -- R3: isolated Config Daemon process (own fault domain).  Moved BEFORE the
+   -- NetServer VSpace so its CNode (#4129) + untyped are claimed first; the
+   -- NetServer's DMA-window Retype_Object then cannot perturb its state.
+   Put_Str ("----- R3: Config Daemon -----" & ASCII.CR & ASCII.LF);
+   declare
+      CD_R : Word := Schild_Sel4_Syscall.Launch_Config_Daemon;
+   begin
+      if CD_R = 0 then
+         Put_Str ("[R3] Config Daemon: OK" & ASCII.CR & ASCII.LF);
+         Record_Heartbeat (Last_Seen, 3, RDTSC);  -- C9 grace period
+         Set_Grace (Grace_Until, 3, RDTSC + Grace_Ms (3) * Schild_Sel4_Syscall.Get_Cycles_Per_Us);
+      else
+         Put_Str ("[R3] Config Daemon: FAILED (code=");
+         Put_Dec (CD_R);
+         Put_Str (")" & ASCII.CR & ASCII.LF);
+      end if;
+   end;
+
    -- Stage 8.1B: map e1000e BAR0 MMIO into VSpace for NetServer (0x600000)
    Put_Str ("----- Stage 8.2: NetServer VSpace isolation -----" & ASCII.CR & ASCII.LF);
    declare
@@ -747,22 +793,6 @@ begin
       else
          Put_Str ("[R4] MLS rings: FAILED (code=");
          Put_Dec (Ring_R);
-         Put_Str (")" & ASCII.CR & ASCII.LF);
-      end if;
-   end;
-
-   -- R3: isolated Config Daemon process (own fault domain).
-   Put_Str ("----- R3: Config Daemon -----" & ASCII.CR & ASCII.LF);
-   declare
-      CD_R : Word := Schild_Sel4_Syscall.Launch_Config_Daemon;
-   begin
-      if CD_R = 0 then
-         Put_Str ("[R3] Config Daemon: OK" & ASCII.CR & ASCII.LF);
-         Record_Heartbeat (Last_Seen, 3, RDTSC);  -- C9 grace period
-         Set_Grace (Grace_Until, 3, RDTSC + Grace_Ms (3) * Schild_Sel4_Syscall.Get_Cycles_Per_Us);
-      else
-         Put_Str ("[R3] Config Daemon: FAILED (code=");
-         Put_Dec (CD_R);
          Put_Str (")" & ASCII.CR & ASCII.LF);
       end if;
    end;
@@ -1046,6 +1076,38 @@ begin
       Put_Str (" — temporal isolation enforced" & ASCII.CR & ASCII.LF);
    end;
    end if;
+
+   --  Diagnostic: dump the RAM untyped >= 64 KB (the DMA-window candidates),
+   --  then HALT so the operator can read the table (framebuffer has no
+   --  scrollback).  Remove this block after the DMA_UT selection is fixed.
+   Put_Str ("----- RAM untyped (>=64KB) -----" & ASCII.CR & ASCII.LF);
+   declare
+      Cnt : Word := 0;
+   begin
+      for I in 1 .. N_UNTYPED loop
+         exit when Cnt >= 40;
+         if I <= BI.Untyped_List'Last
+           and then BI.Untyped_List (I).Size_Bits >= 16
+           and then BI.Untyped_List (I).Is_Device = 0
+         then
+            declare
+               SB : constant Natural := Natural (BI.Untyped_List (I).Size_Bits);
+               Mb : Word := (if SB >= 20 and then SB < 84
+                             then Shift_Left (Word (1), SB - 20) else 0);
+            begin
+               Put_Str ("  #"); Put_Dec (Word (I)); Put_Str (": 0x");
+               Put_Hex (BI.Untyped_List (I).PAddr);
+               Put_Str ("  "); Put_Dec (Mb); Put_Str (" MB  bits=");
+               Put_Dec (Word (BI.Untyped_List (I).Size_Bits));
+               Put_Str (ASCII.CR & ASCII.LF);
+            end;
+            Cnt := Cnt + 1;
+         end if;
+      end loop;
+   end;
+   Put_Str ("[S8.2] DMA phys=0x");
+   Put_Hex (Schild_Sel4_Syscall.Get_Net_DMA_Phys);
+   Put_Str (ASCII.CR & ASCII.LF);
 
    Put_Str ("==== Root Task ready ====" & ASCII.CR & ASCII.LF);
 

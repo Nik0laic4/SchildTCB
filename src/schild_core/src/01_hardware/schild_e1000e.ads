@@ -23,9 +23,34 @@ package Schild_E1000e with SPARK_Mode => Off is
    procedure Clear_IRQ;
    -- Read the Interrupt Cause Register (0xC0, read-to-clear).  Diagnostic.
    function Read_ICR return Interfaces.Unsigned_32;
+   -- Read the Good Packets Received Count (0x4074): increments even when DMA
+   -- is blocked, proving the packet physically reached the MAC.  Diagnostic.
+   function Read_GPRC return Interfaces.Unsigned_32;
+   -- Read RDBAL (0x2800): the low 32 bits of the RX ring's physical base.
+   function Read_RDBAL return Interfaces.Unsigned_32;
+   -- Actual virtual address of Rx_Ring(0) (should be 0x520080 after the
+   -- for'Address use clause).  Diagnostic to verify the address clause took
+   -- effect in the NetServer VSpace.
+   function Read_Ring_VA return Interfaces.Unsigned_32;
+   -- Rx_Ring(0).Addr (the buffer physical address the CPU wrote during init).
+   -- If this reads back 0, the CPU's own 0x520000 mapping is broken; if it reads
+   -- back the buffer PA but Status stays 0, the divergence is RDBAH/cache/DMA.
+   function Read_Rx_Addr return Interfaces.Unsigned_32;
+   -- Snapshot of Rx_Ring(0).Addr taken right after the init write (see body).
+   function Read_Rx_Addr_At_Init return Interfaces.Unsigned_32;
+   -- Missed Packets Count (0x4010) + Receive No Buffers Count (0x40A0):
+   -- distinguish "no RX buffers" (RNBC grows) from "DMA went elsewhere" (MPC grows).
+   function Read_MPC return Interfaces.Unsigned_32;
+   function Read_RNBC return Interfaces.Unsigned_32;
    -- Read the RX Descriptor Head register (0x2810): how many descriptors the
    -- device has DMA-written.  Diagnostic (0 => no frames arrived).
    function Read_RDH return Interfaces.Unsigned_32;
+   -- Software RX cursor (Rx_Idx) + RDT + the status of the descriptor the
+   -- software cursor points at.  Diagnostic: show whether the poll is looking
+   -- at the right descriptor and whether its DD bit is set.
+   function Read_Rx_Idx return Interfaces.Unsigned_32;
+   function Read_RDT return Interfaces.Unsigned_32;
+   function Read_Rx_Status return Interfaces.Unsigned_32;
    -- DD bit of RX descriptor 0 (1 => the device received a frame).  Diagnostic.
    function Rx_DD return Interfaces.Unsigned_32;
    -- STATUS register (0x0008).  Diagnostic: bit 1 = link up (LU).

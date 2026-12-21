@@ -48,9 +48,18 @@ unsigned long long schild_ptr_to_u64(void *ptr) {
  * initial value is UT_ELF_PAddr - 0x400000 (0x18000000 - 0x400000, QEMU).
  * TODO(H87): compute + pass this per-daemon instead of a hardcoded initial. */
 static unsigned long long dma_offset = 0x17C00000;
+static unsigned long long dma_base = 0;
+static unsigned long long dma_vbase = 0x580000ULL;
 void schild_set_dma_offset(unsigned long long off) { dma_offset = off; }
+void schild_set_dma_base(unsigned long long phys, unsigned long long vbase) {
+    dma_base = phys; dma_vbase = vbase;
+}
 unsigned long long schild_dma_phys(void *ptr) {
-    return (unsigned long long)(unsigned long)ptr + dma_offset;
+    unsigned long long va = (unsigned long long)(unsigned long)ptr;
+    if (dma_base != 0 && va >= dma_vbase && va < dma_vbase + 0x20000ULL) {
+        return dma_base + (va - dma_vbase);
+    }
+    return va + dma_offset;
 }
 
 /* CLFLUSH is unprivileged — keep it real for DMA coherence. */
@@ -185,5 +194,8 @@ volatile unsigned int e1000e_irq_count = 0;
 void schild_hlt(void) { __asm__ volatile("pause"); }
 void schild_sti(void) { }
 void schild_cli(void) { }
-void schild_log_hex32(unsigned int v) { (void)v; }
-
+void schild_log_hex32(unsigned int v) {
+    char buf[8];
+    for (int i = 7; i >= 0; i--) { buf[i] = "0123456789ABCDEF"[v & 0xF]; v >>= 4; }
+    for (int i = 0; i < 8; i++) schild_sel4_debug_putchar((unsigned char)buf[i]);
+}

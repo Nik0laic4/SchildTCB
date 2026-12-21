@@ -9,6 +9,7 @@ with Schild_Sel4_BootInfo; use Schild_Sel4_BootInfo;
 with Schild_HM_Model;      use type Schild_HM_Model.HM_Action;
 with Schild_Launch_Model;
 with Schild_Elf_Loader;    use Schild_Elf_Loader;
+with Schild_Platform_Config;
 
 package body Schild_Sel4_Syscall
   with SPARK_Mode => Off
@@ -985,7 +986,13 @@ is
        Put_String ("[H112] Config CNode@4129... ");
        R := Retype_Object (UT4, Object_CNode, Config_CSpace_Bits, CNode_Slot, 0, Config_CSpace_Slot, 1);
        Put_Hex (R); Put_String (ASCII.CR & ASCII.LF);
-       if R /= 0 then return 2; end if;
+       if R /= 0 then
+          --  Fail closed: a null Config CNode later surfaces as a confusing
+          --  "invoke null cap #4129" in the R15 mint.  Catch the untyped
+          --  exhaustion here, at the call site.
+          Put_String ("[H112] Config CNode retype FAIL (untyped exhausted?)" & ASCII.CR & ASCII.LF);
+          loop null; end loop;
+       end if;
        R := CNode_Mint (Config_CSpace_Slot, Config_EP_Cn, Config_CSpace_Bits,
                         CNode_Slot, EP_Slot, Root_CNode_Depth, 16#F#, 0);
        if R /= 0 then Put_String ("[H112] mint config ep FAIL" & ASCII.CR & ASCII.LF); return 2; end if;
@@ -1053,6 +1060,12 @@ is
    Nvme_BAR0   : Word := 0;
    -- H87: physical base of the netserver.elf image (for its own DMA offset).
    Net_Image_Phys : Word := 0;
+   Net_DMA_Phys   : Word := 0;
+
+   function Get_Net_DMA_Phys return Word is
+   begin
+      return Net_DMA_Phys;
+   end Get_Net_DMA_Phys;
 
    -- H86: what is left of the NIC device-untyped once the NIC frames are
    -- retyped.  The FS daemon maps its NVMe frames from the same capability,
@@ -1382,6 +1395,79 @@ is
       R := Page_Map (Net_IPC_Slot, PML4_Slot, IPC_VAddr);
       if R /= 0 then Put_String ("[S8.2] IpcMap FAIL"); Put_Hex (R); Put_String (ASCII.CR & ASCII.LF); return 2; end if;
 
+      -- 6.5: allocate + map the DMA window (9 x 4K @ 0x580000) for the e1000e
+      -- RX/TX rings + buffers.  The exact physical address comes from
+      -- Page_Get_Address, so the DMA descriptors and the CPU's virtual view
+      -- are guaranteed to alias the same physical frames (fixes the ELF .bss
+      -- non-contiguity bug where va + fixed_offset pointed at the wrong frame).
+      declare
+         DMA_VAddr  : constant Word := Schild_Platform_Config.Scratch_VA;
+         DMA_Frames : constant Word := 9;
+         DMA_UT     : Cap_Ref := 0;
+         DMA_PAddr  : Word := 0;
+         DMA_Bits   : Word := 0;
+         Phys : Word := 0;
+      begin
+         --  Use the isolated 32-bit RAM tail (0x7E800000..0x7FFFFFFF, i.e.
+         --  #127/#128 from the boot memory map) for the DMA window.  These
+         --  chunks sit just below the PCIe MMIO window (0x80000000) and are
+         --  untouched by Root Task / NVMe / Config Daemon, and their physical
+         --  address is below 4 GB so the 32-bit RDBAL/TDBAH handles it.
+         for Idx in 1 .. N_UNTYPED loop
+            if BI.all.Untyped_List (Idx).Size_Bits >= 16
+              and then BI.all.Untyped_List (Idx).Is_Device = 0
+              and then BI.all.Untyped_List (Idx).PAddr >= 16#7E80_0000#
+              and then BI.all.Untyped_List (Idx).PAddr <  16#8000_0000#
+            then
+               DMA_UT := BI.all.Untyped_Start + Word (Idx - 1);
+               DMA_PAddr := BI.all.Untyped_List (Idx).PAddr;
+               DMA_Bits := Word (BI.all.Untyped_List (Idx).Size_Bits);
+               exit;
+            end if;
+         end loop;
+         if DMA_UT = 0 then
+            Put_String ("[S8.2] DMA: no separate untyped" & ASCII.CR & ASCII.LF);
+            return 2;
+         end if;
+         Put_String ("[S8.2] DMA UT paddr=0x"); Put_Hex (DMA_PAddr);
+         Put_String (" bits="); Put_Dec (DMA_Bits);
+         Put_String (ASCII.CR & ASCII.LF);
+         R := Retype_Object (DMA_UT, Object_Frame, 0, CNode_Slot, 0,
+                             Net_DMA_Frame_Base, DMA_Frames);
+         if R /= 0 then
+            Put_String ("[S8.2] DMA retype FAIL"); Put_Hex (R);
+            Put_String (ASCII.CR & ASCII.LF); return 2;
+         end if;
+         for J in 0 .. DMA_Frames - 1 loop
+            R := Page_Map (Net_DMA_Frame_Base + Word (J), PML4_Slot,
+                           DMA_VAddr + Word (J) * 16#1000#);
+            if R /= 0 then
+               Put_String ("[S8.2] DMA map FAIL"); Put_Hex (R);
+               Put_String (ASCII.CR & ASCII.LF); return 2;
+            end if;
+         end loop;
+         R := Page_Get_Address (Net_DMA_Frame_Base);
+         if R >= 16#1000# then
+            Put_String ("[S8.2] DMA getaddr FAIL"); Put_Hex (R);
+            Put_String (ASCII.CR & ASCII.LF); return 2;
+         end if;
+         Phys := Read_IPC_MR0;
+         Net_DMA_Phys := Phys;
+         Put_String ("[S8.2] DMA window @0x580000 phys 0x");
+         Put_Hex (Phys); Put_String (ASCII.CR & ASCII.LF);
+         --  Step 1: verify every frame's PA is consecutive (0x7E800000, 0x7E801000, ...).
+         for J in 1 .. DMA_Frames - 1 loop
+            R := Page_Get_Address (Net_DMA_Frame_Base + Word (J));
+            if R >= 16#1000# then
+               Put_String ("[S8.2] DMA getaddr FAIL"); Put_Hex (R);
+               Put_String (ASCII.CR & ASCII.LF); return 2;
+            end if;
+            Put_String ("[S8.2] DMA frame "); Put_Dec (Word (J));
+            Put_String (" phys 0x"); Put_Hex (Read_IPC_MR0);
+            Put_String (ASCII.CR & ASCII.LF);
+         end loop;
+      end;
+
       -- 7. Locate the device-untyped for BAR0, retype + map the MMIO frames.
       for Idx in 1 .. N_UNTYPED loop
          if BI.all.Untyped_List (Idx).Size_Bits > 0
@@ -1695,7 +1781,7 @@ is
 
        -- 11. IPC test: Call op=0 (init) -> expect reply status 0
        Put_String ("[S8.1D] IPC Call (init)... ");
-       R := Call_IPC (Net_EP_Slot, 0, Net_Image_Phys);
+       R := Call_IPC (Net_EP_Slot, 0, Net_DMA_Phys);
        Put_Hex (R); Put_String (ASCII.CR & ASCII.LF);
        Put_String ("[S8.1D] Reply status: ");
        Put_Hex (Read_IPC_MR0); Put_String (ASCII.CR & ASCII.LF);

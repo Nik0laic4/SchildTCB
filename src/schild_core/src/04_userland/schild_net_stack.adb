@@ -30,10 +30,26 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
    pragma Volatile (C_Irq_Count);
    procedure C_Log_Hex32 (V : Unsigned_32);
    pragma Import (C, C_Log_Hex32, "schild_log_hex32");
+   function C_Rdtsc return Unsigned_64;
+   pragma Import (C, C_Rdtsc, "schild_rdtsc");
+
+   Keepalive_Interval_Cycles : constant Unsigned_64 := 30_000_000_000;  -- ~15 s @ 2 GHz
+   Last_Keepalive_Tsc : Unsigned_64 := 0;
 
    Arp_Table : Schild_Arp_Handler.Arp_Table :=
      (others => (IP => 0, MAC => (others => 0), Valid => False));
    Tcp_Table : Schild_Tcp_Handler.Tcp_Conn_Table;
+
+   --  Static TX/reply buffers (off the 16KB stack): Handle_Tcp's ~13KB of
+   --  locals overflow the small NetServer stack (which lives inside .text),
+   --  silently faulting the thread. Keep the big buffers at package scope.
+   Tcp_Reply_Buf  : B (0 .. 1499);
+   Tcp_Frame_Buf  : B (0 .. 1500);
+   Tcp_Tx_Buf     : E (0 .. 1500);
+   Http_Reply_Buf : B (0 .. 4095);
+   Http_Tcp_Out   : B (0 .. 1500);
+   Http_Frame_Buf : B (0 .. 1500);
+   Http_Tx_Buf    : E (0 .. 1500);
 
    Msg_Rx_Arp : constant String := "[NET] RX ARP";
    Msg_Rx_Ipv : constant String := "[NET] RX IPv4";
@@ -142,6 +158,11 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
             Schild_Arp_Handler.Build_Arp_Reply (Arp_Pkt, Our_MAC, Reply_Buf, Reply_Len);
          end;
          B_to_E (Reply_Buf, Tx_Buf, Integer (Reply_Len));
+         declare
+            M : constant String := "[NET] TX ARP" & ASCII.CR & ASCII.LF;
+         begin
+            C_Putln (M'Address, M'Length);
+         end;
          Schild_E1000e.Send_Packet (Tx_Buf, Reply_Len);
       end if;
    end Handle_Arp;
@@ -160,6 +181,11 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
       if Ipv4_Res.Header.Protocol = Schild_Ipv4_Handler.Proto_ICMP then
          Handle_Icmp (Rx_Buf, Ipv4_Res, Ipv4_Raw);
       elsif Ipv4_Res.Header.Protocol = Schild_Ipv4_Handler.Proto_TCP then
+         declare
+            M : constant String := "[NET] RX TCP" & ASCII.CR & ASCII.LF;
+         begin
+            C_Putln (M'Address, M'Length);
+         end;
          Handle_Tcp (Rx_Buf, Ipv4_Res, Ipv4_Raw);
       end if;
    end Handle_Ipv4;
@@ -184,6 +210,11 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
            Schild_Ipv4_Handler.Proto_ICMP, Ipv4_Res.Header.Src_IP,
            Icmp_Reply (34 .. 34 + PLen - 1), Icmp_Reply, Icmp_Len);
          B_to_E (Icmp_Reply, Tx_Buf, Integer (Icmp_Len));
+         declare
+            M : constant String := "[NET] TX ICMP" & ASCII.CR & ASCII.LF;
+         begin
+            C_Putln (M'Address, M'Length);
+         end;
          Schild_E1000e.Send_Packet (Tx_Buf, Icmp_Len);
       end;
    end Handle_Icmp;
@@ -196,25 +227,43 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
       Tcp_Raw : B (0 .. PLen - 1);
       Tcp_Hdr : Schild_Tcp_Handler.Tcp_Header;
       Tcp_OK  : Boolean;
-      Reply_Buf : B (0 .. 1499);
       Reply_Len : Unsigned_16;
       Has_Data  : Boolean;
-      Frame_Buf : B (0 .. 1500);
       Frame_Len : Unsigned_16;
-      Tx_Buf    : E (0 .. 1500);
       Data_Off  : Integer;
       Conn_Idx  : Integer;
    begin
+      declare
+         M : constant String := "[TCP] enter";
+      begin
+         C_Putln (M'Address, M'Length);
+      end;
       for J in Tcp_Raw'Range loop Tcp_Raw (J) := Ipv4_Raw (POff + J); end loop;
       -- Reply: Dst = sender's MAC (Rx_Buf 6..11), Src = our MAC (Rx_Buf 0..5).
       for J in 0 .. 5 loop Dst_MAC (J) := Rx_Buf (6 + J); Src_MAC (J) := Rx_Buf (J); end loop;
       Schild_Tcp_Handler.Parse_Tcp (Tcp_Raw, Tcp_Hdr, Tcp_OK);
-      if not Tcp_OK then return; end if;
+      if not Tcp_OK then
+         declare
+            M : constant String := "[TCP] parse FAIL len=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Unsigned_32 (Tcp_Raw'Length));
+         end;
+         return;
+      end if;
       Data_Off := (Integer (Tcp_Hdr.Data_Off) / 16) * 4;
       if Data_Off < 20 then Data_Off := 20; end if;
       --  Upper-bound guard: reject segments whose header offset exceeds the
       --  received payload, so the payload slice can never run off the buffer.
-      if Data_Off > Tcp_Raw'Length then return; end if;
+      if Data_Off > Tcp_Raw'Length then
+         declare
+            M : constant String := "[TCP] bad data-off=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Unsigned_32 (Data_Off));
+         end;
+         return;
+      end if;
       -- Validate the TCP checksum (pseudo-header + header + payload) before
       -- touching connection state, so corrupted segments are dropped.
       if not Schild_Tcp_Handler.Validate_Tcp_Checksum
@@ -242,29 +291,45 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
          end;
          return;
       end if;
+      declare
+         M : constant String := "[TCP] proc port=";
+      begin
+         C_Putln (M'Address, M'Length);
+         C_Log_Hex32 (Unsigned_32 (Tcp_Hdr.Dst_Port));
+      end;
       Schild_Tcp_Handler.Process_Tcp (Tcp_Table (Conn_Idx), Tcp_Hdr, Ipv4_Res.Header.Src_IP,
         Dst_MAC, Tcp_Raw (Data_Off .. Tcp_Raw'Last),
-        Reply_Buf, Reply_Len, Has_Data);
+        Tcp_Reply_Buf, Reply_Len, Has_Data);
+      if Reply_Len = 0 and then not Has_Data then
+         declare
+            M : constant String := "[TCP] no-reply flags=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Unsigned_32 (Tcp_Hdr.Flags));
+         end;
+      end if;
       if Reply_Len > 0 then
          Schild_Ipv4_Handler.Build_Ipv4_Frame (Dst_MAC, Src_MAC,
            Schild_Ipv4_Handler.Proto_TCP, Ipv4_Res.Header.Src_IP,
-           Reply_Buf (0 .. Integer (Reply_Len) - 1), Frame_Buf, Frame_Len);
-         B_to_E (Frame_Buf, Tx_Buf, Integer (Frame_Len));
-         Schild_E1000e.Send_Packet (Tx_Buf, Frame_Len);
+           Tcp_Reply_Buf (0 .. Integer (Reply_Len) - 1), Tcp_Frame_Buf, Frame_Len);
+         B_to_E (Tcp_Frame_Buf, Tcp_Tx_Buf, Integer (Frame_Len));
+         declare
+            M : constant String := "[NET] TX TCP" & ASCII.CR & ASCII.LF;
+         begin
+            C_Putln (M'Address, M'Length);
+         end;
+         Schild_E1000e.Send_Packet (Tcp_Tx_Buf, Frame_Len);
       end if;
       if Has_Data then
          declare
             Http_Payload : B (0 .. Tcp_Raw'Last - Data_Off);
-            Http_Reply   : B (0 .. 4095);
             Http_Len, Tcp_DLen : Unsigned_16;
             Http_OK : Boolean;
-            Tcp_Out, Http_Frame : B (0 .. 1500);
             Http_FLen : Unsigned_16;
-            Http_Tx   : E (0 .. 1500);
          begin
             for J in Http_Payload'Range loop
                Http_Payload (J) := Tcp_Raw (Data_Off + J); end loop;
-            Schild_Http_Server.Handle_Request (Http_Payload, Http_Reply, Http_Len, Http_OK);
+            Schild_Http_Server.Handle_Request (Http_Payload, Http_Reply_Buf, Http_Len, Http_OK);
             declare
                M : constant String := "[HTTP] req handled";
             begin
@@ -290,12 +355,12 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
                Schild_Tcp_Handler.Build_Tcp_Reply (Tcp_Table (Conn_Idx),
                  Schild_Tcp_Handler.Flag_PSH or Schild_Tcp_Handler.Flag_ACK,
                  Tcp_Table (Conn_Idx).Our_Seq, Tcp_Table (Conn_Idx).Client_Seq,
-                 Http_Reply (0 .. Integer (Http_Len) - 1), Tcp_Out, Tcp_DLen);
+                  Http_Reply_Buf (0 .. Integer (Http_Len) - 1), Http_Tcp_Out, Tcp_DLen);
                Schild_Ipv4_Handler.Build_Ipv4_Frame (Dst_MAC, Src_MAC,
                  Schild_Ipv4_Handler.Proto_TCP, Ipv4_Res.Header.Src_IP,
-                 Tcp_Out (0 .. Integer (Tcp_DLen) - 1), Http_Frame, Http_FLen);
-               B_to_E (Http_Frame, Http_Tx, Integer (Http_FLen));
-               Schild_E1000e.Send_Packet (Http_Tx, Http_FLen);
+                 Http_Tcp_Out (0 .. Integer (Tcp_DLen) - 1), Http_Frame_Buf, Http_FLen);
+               B_to_E (Http_Frame_Buf, Http_Tx_Buf, Integer (Http_FLen));
+               Schild_E1000e.Send_Packet (Http_Tx_Buf, Http_FLen);
                declare
                   M : constant String := "[HTTP] reply sent";
                begin
@@ -308,13 +373,13 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
                --  HTTP/1.0 always answers "Connection: close": send FIN so the
                --  peer (a mobile browser) sees the connection closed and
                --  renders instead of spinning forever.
-               Schild_Tcp_Handler.Initiate_Close (Tcp_Table (Conn_Idx), Tcp_Out, Tcp_DLen);
+               Schild_Tcp_Handler.Initiate_Close (Tcp_Table (Conn_Idx), Http_Tcp_Out, Tcp_DLen);
                if Tcp_DLen > 0 then
                   Schild_Ipv4_Handler.Build_Ipv4_Frame (Dst_MAC, Src_MAC,
                     Schild_Ipv4_Handler.Proto_TCP, Ipv4_Res.Header.Src_IP,
-                    Tcp_Out (0 .. Integer (Tcp_DLen) - 1), Http_Frame, Http_FLen);
-                  B_to_E (Http_Frame, Http_Tx, Integer (Http_FLen));
-                  Schild_E1000e.Send_Packet (Http_Tx, Http_FLen);
+                    Http_Tcp_Out (0 .. Integer (Tcp_DLen) - 1), Http_Frame_Buf, Http_FLen);
+                  B_to_E (Http_Frame_Buf, Http_Tx_Buf, Integer (Http_FLen));
+                  Schild_E1000e.Send_Packet (Http_Tx_Buf, Http_FLen);
                   declare
                      M : constant String := "[TCP] FIN sent";
                   begin
@@ -332,5 +397,49 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
          end;
       end if;
    end Handle_Tcp;
+
+   --  Gratuitous ARP (broadcast ARP request for our own IP) + padding to the
+   --  60-byte minimum Ethernet frame.  Used as a keepalive: transmits a small
+   --  broadcast so the PHY never goes idle long enough to enter LPI.
+   procedure Send_Keepalive is
+      Frame  : E (0 .. 59) := (others => 0);
+      Drv_MAC : constant Schild_E1000e.Mac_Addr := Schild_E1000e.Get_MAC;
+      Our_MAC : Schild_Arp_Handler.Mac_Addr;
+      IP      : constant Unsigned_32 := Schild_Arp_Handler.Our_IP;
+   begin
+      for J in 0 .. 5 loop Our_MAC (J) := Drv_MAC (J); end loop;
+      --  Ethernet: Dst = FF×6, Src = our MAC, EtherType = ARP (0x0806).
+      for J in 0 .. 5 loop Frame (J) := 16#FF#; end loop;
+      for J in 0 .. 5 loop Frame (6 + J) := Our_MAC (J); end loop;
+      Frame (12) := 16#08#; Frame (13) := 16#06#;
+      --  ARP: HW=1, Proto=0x0800, HWlen=6, Plen=4, Op=1 (request).
+      Frame (14) := 16#00#; Frame (15) := 16#01#;
+      Frame (16) := 16#08#; Frame (17) := 16#00#;
+      Frame (18) := 16#06#; Frame (19) := 16#04#;
+      Frame (20) := 16#00#; Frame (21) := 16#01#;
+      --  Sender MAC = our MAC, Sender IP = our IP.
+      for J in 0 .. 5 loop Frame (22 + J) := Our_MAC (J); end loop;
+      Frame (28) := Unsigned_8 (Shift_Right (IP, 24) and 16#FF#);
+      Frame (29) := Unsigned_8 (Shift_Right (IP, 16) and 16#FF#);
+      Frame (30) := Unsigned_8 (Shift_Right (IP, 8) and 16#FF#);
+      Frame (31) := Unsigned_8 (IP and 16#FF#);
+      --  Target MAC = 0 (bytes 32..37 stay 0), Target IP = our IP.
+      Frame (38) := Unsigned_8 (Shift_Right (IP, 24) and 16#FF#);
+      Frame (39) := Unsigned_8 (Shift_Right (IP, 16) and 16#FF#);
+      Frame (40) := Unsigned_8 (Shift_Right (IP, 8) and 16#FF#);
+      Frame (41) := Unsigned_8 (IP and 16#FF#);
+      Schild_E1000e.Send_Packet (Frame, 60);
+   end Send_Keepalive;
+
+   procedure Keepalive_Tick is
+      Now : constant Unsigned_64 := C_Rdtsc;
+   begin
+      if Last_Keepalive_Tsc = 0
+        or else Now - Last_Keepalive_Tsc >= Keepalive_Interval_Cycles
+      then
+         Send_Keepalive;
+         Last_Keepalive_Tsc := Now;
+      end if;
+   end Keepalive_Tick;
 
 end Schild_Net_Stack;

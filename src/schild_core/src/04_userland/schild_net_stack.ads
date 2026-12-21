@@ -14,4 +14,8 @@ package Schild_Net_Stack with SPARK_Mode => Off is
    -- Poll RX once and dispatch a received frame (single-shot, non-blocking).
    -- Returns True if a frame was received and processed.
    function Poll_And_Process return Boolean;
+   --  Periodic keepalive: send a gratuitous ARP every ~15 s so the transceiver
+   --  never sits idle long enough to enter LPI — keeps the link up and the
+   --  peer's ARP cache fresh (fixes the intermittent HTTP=000 t≈3s).
+   procedure Keepalive_Tick;
 end Schild_Net_Stack;

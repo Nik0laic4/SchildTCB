@@ -408,6 +408,10 @@ is
      with Import, Convention => C, External_Name => "schild_set_dma_offset",
           Global => null;
 
+   --  Physical base of the NetServer's dedicated DMA window (9 x 4K @ 0x520000),
+   --  chosen by Map_NetServer_VSpace via Page_Get_Address.  Diagnostic.
+   function Get_Net_DMA_Phys return Word;
+
    -- Compute the virtual->physical offset of the root task image and install
    -- it for the DMA helpers (schild_dma_phys).  Returns 0 on success.
    function Init_NetServer_DMA return Word
@@ -687,6 +691,12 @@ is
    Net_Image_Frame_Base      : constant Cap_Ref := Slot_Base + 316;  -- 4412
    Net_Shared_Frame_Slot     : constant Cap_Ref := Slot_Base + 356;  -- 4452
    Net_Shared_Frame_Copy_Slot : constant Cap_Ref := Slot_Base + 357; -- 4453
+   --  9 x 4K DMA window (e1000e RX/TX rings + buffers) @ VA 0x520000.
+   --  #5596..5604 — ABOVE the MMIO window.  MMIO's Slot_Cur runs 4608 + Big_B(64)
+   --  + Small_R(504) + Net_Pages(32) = up to #5208, so anything below ~#5217
+   --  collides (#4454=Config, #4546=FS, #4616/#5096=MMIO).  #5596 is below
+   --  Service_EP_Slot (#6144).
+   Net_DMA_Frame_Base         : constant Cap_Ref := Slot_Base + 1500; -- 5596..5604
    Net_Mint_Offset           : constant Cap_Ref := 3200;
 
    --  H87-L (Phase B): mini-bootstrap slots for the root task's own VSpace.

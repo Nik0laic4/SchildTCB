@@ -1,7 +1,7 @@
 -- Schild TCB e1000e Driver — TX + RX rings, packet send
-with System; with System.Machine_Code; with Interfaces;
+with System; with System.Storage_Elements; with System.Machine_Code; with Interfaces;
 
-with Schild_Uart_Driver; with Schild_Pci_Scanner;
+with Schild_Uart_Driver; with Schild_Pci_Scanner; with Schild_Platform_Config;
 
 package body Schild_E1000e with SPARK_Mode => Off is
    use Interfaces;
@@ -33,8 +33,6 @@ package body Schild_E1000e with SPARK_Mode => Off is
    pragma Import (C, C_WbInvd, "schild_wbinvd");
    procedure C_ClFlush (Addr : System.Address);
    pragma Import (C, C_ClFlush, "schild_clflush");
-   function C_Rdtsc return Unsigned_64;
-   pragma Import (C, C_Rdtsc, "schild_rdtsc");
 
 
    MMIO  : Unsigned_64 := 0;
@@ -47,28 +45,55 @@ package body Schild_E1000e with SPARK_Mode => Off is
    TX_BUF_SIZE : constant := 2048;
    RX_BUF_SIZE : constant := 2048;
 
+   --  DMA window VA (trusted constant from hal/<plat>/): the e1000e rings and
+   --  buffers live in a 9x4K window at this base, mapped by Map_NetServer_VSpace.
+   DMA_VA : constant Unsigned_64 := Schild_Platform_Config.Scratch_VA;
+
    -- TX descriptor (16 bytes, e1000e legacy format)
    type Tx_Desc is record
-      Addr   : Unsigned_64 := 0;
-      Len    : Unsigned_16 := 0;
-      Cso    : Unsigned_8  := 0;   -- byte 10: checksum offset
-      Cmd    : Unsigned_8  := 0;   -- byte 11: command (EOP/IFCS/RS)
-      Status : Unsigned_8  := 0;
-      Css    : Unsigned_8  := 0;
-      Spec   : Unsigned_16 := 0;
+      --  No default init: these live at a fixed VA in the DMA window (0x520000)
+      --  and must NOT be zeroed by Ada elaboration AFTER the device owns the
+      --  ring — that wipes Rx_Ring(0).Addr/Status to zero.
+      Addr   : Unsigned_64;
+      Len    : Unsigned_16;
+      Cso    : Unsigned_8;   -- byte 10: checksum offset
+      Cmd    : Unsigned_8;   -- byte 11: command (EOP/IFCS/RS)
+      Status : Unsigned_8;
+      Css    : Unsigned_8;
+      Spec   : Unsigned_16;
    end record;
    --  e1000 requires the descriptor ring base to be 16-byte aligned (the
    --  default Unsigned_64 alignment is only 8).
    for Tx_Desc'Alignment use 16;
 
    Tx_Ring : array (0 .. NUM_DESC - 1) of Tx_Desc;
+   for Tx_Ring'Address use System.Storage_Elements.To_Address
+     (System.Storage_Elements.Integer_Address (DMA_VA));
+   pragma Volatile (Tx_Ring);
+   pragma Relaxed_Initialization (Tx_Ring);
    Tx_Buf  : array (0 .. NUM_DESC - 1, 0 .. TX_BUF_SIZE - 1) of Unsigned_8;
+   for Tx_Buf'Address use System.Storage_Elements.To_Address
+     (System.Storage_Elements.Integer_Address (DMA_VA + 16#100#));
+   pragma Volatile (Tx_Buf);
+   pragma Relaxed_Initialization (Tx_Buf);
    Tx_Idx  : Unsigned_32 := 0;
 
    -- RX descriptor ring + buffers (one buffer per descriptor)
    Rx_Ring : array (0 .. NUM_DESC - 1) of Tx_Desc;
+   for Rx_Ring'Address use System.Storage_Elements.To_Address
+     (System.Storage_Elements.Integer_Address (DMA_VA + 16#080#));
+   pragma Volatile (Rx_Ring);
+   pragma Relaxed_Initialization (Rx_Ring);
    Rx_Buf  : array (0 .. NUM_DESC - 1, 0 .. RX_BUF_SIZE - 1) of Unsigned_8;
+   for Rx_Buf'Address use System.Storage_Elements.To_Address
+     (System.Storage_Elements.Integer_Address (DMA_VA + 16#4100#));
+   pragma Volatile (Rx_Buf);
+   pragma Relaxed_Initialization (Rx_Buf);
    Rx_Idx  : Unsigned_32 := 0;
+   --  Snapshot of Rx_Ring(0).Addr captured IMMEDIATELY after the init write;
+   --  compared against the later live read to tell "Read-Only mapping" from
+   --  "zeroed after init".
+   Rx_Addr_Snapshot : Unsigned_32 := 0;
 
    procedure Mmio_Write (Off, Val : Unsigned_32) is
       A : constant Unsigned_64 := MMIO + Unsigned_64 (Off);
@@ -132,6 +157,11 @@ package body Schild_E1000e with SPARK_Mode => Off is
          exit when (Mmio_Read (16#0000#) and 16#04000000#) = 0;
          for J in 1..1000 loop null; end loop;
       end loop;
+      declare
+         M : constant String := "[E1000E] reset done";
+      begin
+         C_Putln (M'Address, M'Length);
+      end;
       Flush_Log_To_Nvme;
 
       -- Wait for the EEPROM auto-read to complete (EEC.EE_DONE bit 1): the
@@ -140,15 +170,35 @@ package body Schild_E1000e with SPARK_Mode => Off is
          exit when (Mmio_Read (16#0014#) and 16#00000002#) /= 0;
          for J in 1 .. 1000 loop null; end loop;
       end loop;
+      declare
+         M : constant String := "[E1000E] EEPROM done";
+      begin
+         C_Putln (M'Address, M'Length);
+      end;
       Flush_Log_To_Nvme;
 
-      -- Set SLU + clear FRCSPD/FRCDPX (allow auto-negotiation), matching Linux
-      -- e1000_setup_copper_link_ich8lan.
+      -- Set SLU + clear FRCSPD/FRCDPX/GIO_M_D (allow auto-negotiation + re-enable
+      -- the DMA master), matching Linux e1000_setup_copper_link_ich8lan.  On the
+      -- I219 (PCH-LP) after CTRL.RST the PHY stays in DMoff until SLU=1 and
+      -- CTRL.GIO_M_D (bit 2) is cleared.
       declare
          Ctrl1 : Unsigned_32 := Mmio_Read (16#0000#);
       begin
-         Ctrl1 := (Ctrl1 or 16#00000040#) and not (16#00000800# or 16#00001000#);
+         --  SLU + clear FRCSPD/FRCDPX/GIO_M_D: keep standard auto-negotiation
+         --  (1000BASE-T needs AN to distribute Master/Slave clock).  Forcing
+         --  FRCSPD/FRCDPX against a peer in AN makes STATUS show LU but no
+         --  symbols sync at PCS/PMA — packets never reach the MAC.
+         Ctrl1 := (Ctrl1 or 16#00000040#)
+                  and not (16#00000800# or 16#00001000# or 16#00000004#);
          Mmio_Write (16#0000#, Ctrl1);
+      end;
+
+      -- Assert DRV_LOAD (CTRL_EXT 0x18 bit 28): tell the controller + Intel ME
+      -- the OS driver owns the NIC, releasing the PHY from ULP/DMoff.
+      declare
+         Ext : Unsigned_32 := Mmio_Read (16#0018#);
+      begin
+         Mmio_Write (16#0018#, Ext or 16#1000_0000#);
       end;
 
       -- KMRN config (Linux e1000_setup_copper_link_ich8lan): the kumeran
@@ -169,30 +219,30 @@ package body Schild_E1000e with SPARK_Mode => Off is
       end;
 
       -- PHY reset pulse (Linux e1000e_phy_hw_reset_generic): explicit reset to
-      -- start auto-negotiation.
+      -- start auto-negotiation.  On I219 (PCH-LP) the BIOS leaves the PHY in
+      -- ULP (FEXTNVM11/EXTCNF_CTRL) without PXE; hold the reset ~10 ms to
+      -- actually power the PHY back up.
       declare
          Ctrl0 : Unsigned_32 := Mmio_Read (16#0000#);
       begin
          Mmio_Write (16#0000#, Ctrl0 or 16#80000000#);  -- assert PHY_RST (bit 31)
-         declare X : Unsigned_32 := Mmio_Read (16#0000#); begin null; end;  -- delay
+         for I in 1 .. 20_000_000 loop null; end loop;   -- ~10 ms @ 2 GHz
          Mmio_Write (16#0000#, Ctrl0);                   -- deassert PHY_RST
       end;
 
-      -- Wait for link-up (STATUS.LU bit 1) AND DMoff exit (PCIM_STATE bit 30
-      -- clears).  LU alone is forced by SLU and is not proof the DMA engine is
-      -- alive; DMoff keeps DMA off so RX descriptors never get written.
-      declare
-         use type Interfaces.Unsigned_64;
-         T0 : constant Unsigned_64 := C_Rdtsc;
-         St : Unsigned_32;
-      begin
-         loop
-            St := Mmio_Read (16#0008#);
-            exit when (St and 16#00000002#) /= 0
-              and then (St and 16#40000000#) = 0;
-            exit when C_Rdtsc - T0 > 8_000_000_000;  -- ~4 s @ 2 GHz
-         end loop;
-      end;
+      -- Disable EEE (Energy Efficient Ethernet): when the link is quiet the
+      -- I219 transceiver can enter LPI (low-power idle), so the first frame
+      -- after ~60 s idle wakes it with a ~3 s re-negotiation (observed as
+      -- intermittent HTTP=000 t≈3s).  Clearing EEER (0x0E30) keeps it awake.
+      -- MUST run after CTRL.RST + PHY_RST, else the reset restores the default.
+      Mmio_Write (16#0E30#, 0);
+
+      -- NOTE: do NOT block on STATUS.LU here.  The 1.5-3 s PHY auto-negotiation
+      -- exceeds the NetServer's 50 ms MCS budget, so a blocking link-up wait
+      -- preempts the thread before the rings are programmed (RX/TX never come
+      -- up).  Program the rings + RCTL/TCTL + the LSC interrupt now; the link
+      -- comes up asynchronously (LSC IRQ) or is checked before the first
+      -- ARP/DHCP send.  Linux e1000e does the same: rings first, LSC after.
       Flush_Log_To_Nvme;
 
       -- Setup TX descriptor ring: mark all descriptors as done
@@ -207,6 +257,15 @@ package body Schild_E1000e with SPARK_Mode => Off is
          Rx_Ring (I).Addr   := C_Dma_Phys (Rx_Buf (I, 0)'Address);
          Rx_Ring (I).Status := 0;  -- owned by hardware (ready to receive)
       end loop;
+      Rx_Addr_Snapshot := Unsigned_32 (Rx_Ring (0).Addr and 16#FFFF_FFFF#);
+      --  Flush the RX descriptors to RAM before the device reads them: the
+      --  CPU's writes may still sit in the L1 write-back cache, and the e1000e
+      --  DMA fetches the ring from RAM.  The TX path already does C_ClFlush for
+      --  the same reason; without it the card sees buffer_addr=0 (stale RAM),
+      --  writes frames to phys 0, and the CPU's later read back is also 0.
+      for I in 0 .. NUM_DESC - 1 loop
+         C_ClFlush (Rx_Ring (I)'Address);
+      end loop;
 
       -- Point card to TX descriptor ring
       declare
@@ -214,7 +273,7 @@ package body Schild_E1000e with SPARK_Mode => Off is
          Msg_Ring : constant String := "[E1000E] Ring addr programmed";
       begin
          Mmio_Write (16#3800#, Unsigned_32 (Ring_Addr and 16#FFFFFFFF#));
-         Mmio_Write (16#3804#, 0);
+         Mmio_Write (16#3804#, Unsigned_32 (Interfaces.Shift_Right (Ring_Addr, 32)));
          Mmio_Write (16#3808#, Unsigned_32 (NUM_DESC * 16));
          Mmio_Write (16#3810#, 0);
          Mmio_Write (16#3818#, 0);
@@ -226,7 +285,7 @@ package body Schild_E1000e with SPARK_Mode => Off is
          Rx_Addr : constant Unsigned_64 := C_Dma_Phys (Rx_Ring'Address);
       begin
          Mmio_Write (16#2800#, Unsigned_32 (Rx_Addr and 16#FFFFFFFF#));
-         Mmio_Write (16#2804#, 0);
+         Mmio_Write (16#2804#, Unsigned_32 (Interfaces.Shift_Right (Rx_Addr, 32)));
          Mmio_Write (16#2808#, Unsigned_32 (NUM_DESC * 16));
          Mmio_Write (16#2810#, 0);
          Mmio_Write (16#2818#, Unsigned_32 (NUM_DESC - 1));
@@ -241,8 +300,9 @@ package body Schild_E1000e with SPARK_Mode => Off is
 
       -- Enable TX (TCTL: EN | PSP | RTLC | CT=0x0F | COLD=0x40)
       Mmio_Write (16#0400#, 16#10400FA#);
-      -- Enable RX (RCTL: EN | UPE | MPE | BAM | SBP=promisc | BSIZE=2048)
-      Mmio_Write (16#0100#, 16#0000C00E#);
+      -- Enable RX (RCTL: EN | UPE | MPE | BAM | SBP=promisc | BSIZE=2048 |
+      -- SECRC=strip CRC)
+      Mmio_Write (16#0100#, 16#0400C00E#);
       -- Interrupt mask: TXDW | TXQE | LSC | RXT0 | RXDMT0 | RXO
       Mmio_Write (16#00D0#, 16#00000087# or 16#000000D0#);
       -- Interrupt Throttling (ITR): coalesce bursts at the source so a packet
@@ -378,6 +438,70 @@ package body Schild_E1000e with SPARK_Mode => Off is
       end if;
       return Mmio_Read (16#00C0#);  -- ICR: read-to-clear (diagnostic)
    end Read_ICR;
+
+   function Read_GPRC return Unsigned_32 is
+   begin
+      if not Ready then
+         return 0;
+      end if;
+      return Mmio_Read (16#4074#);  -- GPRC: Good Packets Received Count
+   end Read_GPRC;
+
+   function Read_RDBAL return Unsigned_32 is
+   begin
+      if not Ready then
+         return 0;
+      end if;
+      return Mmio_Read (16#2800#);  -- RDBAL: RX Descriptor Base Address Low
+   end Read_RDBAL;
+
+   function Read_Ring_VA return Unsigned_32 is
+   begin
+      return Unsigned_32 (System.Storage_Elements.To_Integer (Rx_Ring (0)'Address));
+   end Read_Ring_VA;
+
+   function Read_Rx_Addr return Unsigned_32 is
+   begin
+      return Unsigned_32 (Rx_Ring (0).Addr and 16#FFFF_FFFF#);
+   end Read_Rx_Addr;
+
+   function Read_Rx_Addr_At_Init return Unsigned_32 is
+   begin
+      return Rx_Addr_Snapshot;
+   end Read_Rx_Addr_At_Init;
+
+   function Read_MPC return Unsigned_32 is
+   begin
+      if not Ready then return 0; end if;
+      return Mmio_Read (16#4010#);  -- MPC: Missed Packets Count
+   end Read_MPC;
+
+   function Read_RNBC return Unsigned_32 is
+   begin
+      if not Ready then return 0; end if;
+      return Mmio_Read (16#40A0#);  -- RNBC: Receive No Buffers Count
+   end Read_RNBC;
+
+   function Read_Rx_Idx return Unsigned_32 is
+   begin
+      return Rx_Idx;
+   end Read_Rx_Idx;
+
+   function Read_RDT return Unsigned_32 is
+   begin
+      if not Ready then
+         return 0;
+      end if;
+      return Mmio_Read (16#2818#);  -- RDT: RX Descriptor Tail
+   end Read_RDT;
+
+   function Read_Rx_Status return Unsigned_32 is
+   begin
+      if not Ready then
+         return 0;
+      end if;
+      return Unsigned_32 (Rx_Ring (Integer (Rx_Idx mod Unsigned_32 (NUM_DESC))).Status);
+   end Read_Rx_Status;
 
    function Read_RDH return Unsigned_32 is
    begin

@@ -17,6 +17,12 @@ package Schild_Net_Server with SPARK_Mode => Off is
    function Net_Poll return Interfaces.Unsigned_32;
    pragma Export (C, Net_Poll, "schild_net_poll");
 
+   --  Read the PHY link status (STATUS.LU, bit 1).  Returns 1 = link up,
+   --  0 = link down.  Late diagnostic: the Root Task calls it after the PHY
+   --  auto-negotiation has completed.
+   function Net_Link_Status return Interfaces.Unsigned_32;
+   pragma Export (C, Net_Link_Status, "schild_net_link_status");
+
    -- TX a frame already placed in the shared DMA frame (0x520000) by the
    -- caller (Root Task).  Len is the frame length in bytes.  Returns the first
    -- byte of the frame as an echo (shared-frame round-trip verification), or
