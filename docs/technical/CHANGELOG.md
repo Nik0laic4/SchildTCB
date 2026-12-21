@@ -12,6 +12,17 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.85 (2026-12-21) — T580 e1000e network full cycle restored + LPI keepalive
+
+**The T580 e1000e (Intel I219-V) network is back end-to-end: `RX ARP→TX ARP`, `RX IPv4→TX ICMP`, TCP handshake + `[HTTP] req handled`/`reply sent`/`FIN sent`, and the Pi's `curl` returns `HTTP=200` reliably (`t≈0.003s`).**
+
+- Six independent root causes fixed together (each alone gave "network down"): init blocked on the link-up wait (MCS 50 ms budget vs 1.5–3 s PHY AN) → `SLU`+`DRV_LOAD`+`PHY_RST`; PHY left in ULP; passive NetServer never polled RX → op-6 busy-poll serving; DMA VA/PA desync → dedicated 9×4K window; slot conflicts → `#5596..5604`; `Handle_Tcp` ~13 KB of stack on a 16 KB thread → package-level buffers.
+- **LPI keepalive** — the I219 transceiver enters LPI after ~60 s of wire silence and the first frame wakes it with a ~3 s re-negotiation (intermittent `HTTP=000 t≈3s`). Fix: auto-negotiation + a gratuitous-ARP keepalive every ~15 s (`Keepalive_Tick`→`Send_Keepalive`); validated with 4 consecutive `HTTP=200`.
+
+**gates:** `build.sh` PASS; hardware PASS on T580 (`HTTP=200` consecutive).
+
+> *pending* — IRQ-driven RX (`e9af132`): op-6 busy-poll removed, op-1 poll on e1000e IRQ + HPET tick, RX-ring drain, first `IRQHandler_Ack`, PCI MSI Interrupt Disable, Intel PCH HPET periodic sequence. Hardware validation pending.
+
 ## v0.84 (2026-12-20) — R15 maintenance loop on Pi 4 (Step 1) validated end-to-end
 
 **The R15 passive-server maintenance loop runs on real Raspberry Pi 4: the ARM generic timer (PPI 30) fires, the child completes the folder-exchange (HTTP GET `/backup.tar` → passive serve on 8080 → SHA-256), signals badge 42, and the root's `sel4_nbwait` polls it — `maint: badge 000000000000002a` → `genet child: OK (own VSpace)`.**
