@@ -43,6 +43,8 @@
 - [Chapter 21. The UART that never became ready: mini-UART TX-idle and the one-line serial swap](#chapter-21-the-uart-that-never-became-ready-mini-uart-tx-idle-and-the-one-line-serial-swap)
 - [Chapter 22. The silent timer export: one kernel flag, and the delay loop died as a cap fault](#chapter-22-the-silent-timer-export-one-kernel-flag-and-the-delay-loop-died-as-a-cap-fault)
 - [Chapter 23. The silent label shift, reversed: assuming SMP and turning Mint into Move, Set into Clear](#chapter-23-the-silent-label-shift-reversed-assuming-smp-and-turning-mint-into-move-set-into-clear)
+- [Chapter 24. The DMA window overwritten by the MLS rings](#chapter-24-the-dma-window-overwritten-by-the-mls-rings)
+- [Chapter 25. Thirteen kilobytes of locals on a sixteen-kilobyte thread](#chapter-25-thirteen-kilobytes-of-locals-on-a-sixteen-kilobyte-thread)
 - [Appendix A. The verified basis of this collection: where every number comes from](#appendix-a-the-verified-basis-of-this-collection-where-every-number-comes-from)
 - [Appendix B. How to reproduce what you read](#appendix-b-how-to-reproduce-what-you-read)
 
@@ -710,6 +712,30 @@ schild_set_label_shift(0);   /* kernel built SMP=OFF */
 Why read this chapter: it is the exact mirror of Chapter 17. Chapter 17 is the shift happening *in the kernel* (SMP ON inserts `TCBSetAffinity` and moves every label after 14 by `+1`); this chapter is the shift assumed *in the client* while the kernel did not move. Both are silent: a shifted label is still a valid syscall, so the return code stays `0` and only the semantics change — a Mint becomes a Move, a Set becomes a Clear.
 
 > **Lesson.** A syscall-label shift never raises an error by itself — it re-points your call at a neighbouring, equally valid operation. When a setup sequence prints "all syscalls returned 0" and the feature is still absent, diff the label the client believes against the label the kernel actually enumerates; on AArch64 the deciding fact is whether the kernel was built with `SMP` (Chapter 17), and the honest signal is the kernel-side effect (`Undelivered IRQ`, a dropped badge), not the client's return code.
+
+## Chapter 24. The DMA window overwritten by the MLS rings
+
+The NetServer's e1000e driver placed its 9×4K DMA window (TX/RX descriptor rings + buffers) at the fixed virtual address `0x520000`, mapped into the NetServer VSpace. `Page_Map` returned 0, `Page_Get_Address` returned the right physical base, and the driver's init write to `Rx_Ring(0).Addr` read back correctly (`RxAtInit=7E804100`). Yet by the time the poll loop ran, `Rx_Ring(0).Addr` was `00000000` — the device saw `buffer_addr=0`, wrote frames to physical zero, and `RDH` advanced while the CPU read nothing.
+
+The reason was a second mapping at the *same* VA, applied later. The R4 stage (`Init_Mls_Rings`) mapped the per-level MLS SPSC rings into the NetServer VSpace with `Data_Base = 0x520000`, after the NetServer had already been launched. Two different physical frames claimed `0x520000`; the later `Page_Map` won, so the driver's descriptors were silently overlaid by an unrelated page. No Page Fault, no `Page_Map` error — just a VA alias.
+
+The fix moved the DMA window to the platform's `Scratch_VA` (`0x580000`) and, more importantly, the address stopped being a magic literal: it became `Schild_Platform_Config.Scratch_VA`, a single trusted constant in `hal/` that the pre-commit gate enforces.
+
+Why read this chapter: the symptom ("the init write reads back, then later reads zero") looks like a cache-coherency or elaboration bug — the two classic suspects. It is actually a VA alias: two `Page_Map`s into the same VSpace at the same address. The distinguishing evidence was that the value stayed correct *at init* and turned zero *by the first poll tick*, even with zero packets on the wire — pure software, no DMA involved.
+
+> **Lesson.** When a mapped page changes content between two points in the same thread with no device activity, list every `Page_Map` into that VSpace and their VAs, not just the one you wrote. A later map silently wins; seL4 returns 0 for both. Fixed VAs are a resource — allocate them once, from a single platform-constant file, and let a generator or gate check for aliases.
+
+## Chapter 25. Thirteen kilobytes of locals on a sixteen-kilobyte thread
+
+After the DMA-window fix, ARP and ICMP worked but the first TCP segment died silently: `[NET] RX TCP` printed, then nothing — not the parse-fail marker, not the bad-data-offset marker, not the checksum marker. Every marker the code *should* have reached was absent, which usually means the thread faulted before the marker.
+
+The NetServer's stack was `Net_Stack = 0x404018` — inside the ELF `.text` segment (image 0x400000–0x40e4c0), leaving roughly 16 KB of room. `Handle_Tcp` declared ~13 KB of local buffers (`Reply_Buf`, `Frame_Buf`, `Tx_Buf`, `Http_Reply`, `Tcp_Out`, `Http_Frame`, `Http_Tx`) on top of the ~2 KB of caller frames. The frame allocation plus the first write into the buffers walked the stack pointer into the code segment, corrupting the very function that was running — no exception, no marker, just a silent thread death.
+
+The fix did not enlarge the thread. It moved the large TX/reply buffers to package scope (static), shrinking `Handle_Tcp` to a few hundred bytes of locals. ARP and ICMP had worked because their buffers were tiny; TCP failed because it was the first caller with multi-kilobyte locals.
+
+Why read this chapter: "the marker before the failure prints, the marker after does not" is normally read as a logic bug in between. Here the in-between code was fine; the stack frame itself overran the address space. The tell was the stack pointer (`0x404018`) sitting inside `.text`, and the size of the local arrays (≈13 KB) being of the same order as the remaining stack (≈16 KB).
+
+> **Lesson.** When a function dies with no marker and no fault, add up its locals and check the thread's stack pointer against the image layout. A stack that lives inside `.text` is a bug waiting for the first multi-kilobyte frame; big per-packet buffers belong at package scope, not on the stack.
 
 ## Appendix A. The verified basis of this collection: where every number comes from
 

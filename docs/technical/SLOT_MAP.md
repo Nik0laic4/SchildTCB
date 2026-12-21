@@ -26,6 +26,7 @@
 | **C9 ping ntfn (v0.54)** | 4173/4174/4175/4185 | по одному notification на домен (Net/MLS/Config/FS), badge-OR safe |
 | C9 MLS/Config badged ping | 4186/4187 | badged копии (badge=1) для MLS/Config (root CNode) |
 | **C9 HPET frame** | 4188 | device frame 0xFED00000 → 0x4C2000 (калибровка TSC) |
+| **DMA window (e1000e rings+buf)** | +1500 (5596..5604) | NetServer DMA-окно 9×4КБ (`Net_DMA_Frame_Base`), VA = `Scratch_VA` (0x580000) |
 
 ## 3. Примечания
 
@@ -33,6 +34,15 @@
   свободное окно (не в root image, не в MMIO, не в другой даемон).
 - NetServer — единственный с большим mint-offset (3200), т.к. его 40-кадровый mint
   не влезал в низкое окно (коллизии «Slot #N non-empty»: `+90→+55`, Config `+259→+300`).
+- **Цепочка подбора DMA-окна** (живой пример «слоты назначаются, а не выбираются»):
+  #4454 (Config mint #4460) → #4546 (FS image) → #4616 (NVMe-before retype) →
+  #5096 (MMIO `Slot_Cur`) → **#5596** (свободно). Четыре промаха — аргумент за
+  генератор карты слотов (план `system_manifest.toml`), чтобы номера считались, а не
+  угадывались.
+- **DMA-окно (доверенные величины)**: слот `Net_DMA_Frame_Base = +1500` (#5596..5604,
+  в `schild_sel4_syscall.ads`); VA = `Schild_Platform_Config.Scratch_VA` (0x580000, в
+  `hal/t580/schild_platform_config.ads`); PA — RAM-untyped **#126 (0x7E800000, 4 МБ)**,
+  выбирается динамически через `Page_Get_Address` (`Net_DMA_Phys` в `Map_NetServer_VSpace`).
 - `Image_Frame_Base` (+128) — остаток от старого mint-цикла NetServer'а, не используется
   после v0.51 (оставлена как историческая константа, не удалять без ревизии).
 - При добавлении нового даемона: выбери Image_Base + mint так, чтобы окна не пересекались;

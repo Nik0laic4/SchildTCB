@@ -206,6 +206,17 @@ These are the risks that remain even when every §7 check is green:
    monotonic per-slot PID generation (`PID = Slot + Generation × Max_Processes`)
    closes the immediate reuse; capability-based identity remains the long-term
    preference.
+9. **e1000e LPI (transceiver low-power idle).** The I219-V transceiver enters
+   LPI after ~60 s of wire silence, so the first frame wakes it with a ~3 s
+   re-negotiation (observed as intermittent `HTTP=000 t≈3s`). Mitigated by a
+   gratuitous-ARP keepalive every ~15 s (`Keepalive_Tick` → `Send_Keepalive`);
+   a remote attacker can still force the ~3 s gap by going silent, so it is a
+   soft availability edge, not a security boundary (containment is unaffected).
+10. **Busy-poll RX is a temporary state.** NetServer op 6 runs `for(;;) poll()`
+    instead of the IRQ-driven `seL4_Wait` + `IRQHandler_Ack`; it burns its MCS
+    budget continuously and is a placeholder until the IRQ path lands. No
+    security implication, but an availability/efficiency debt (a hung poll loop
+    is bounded only by the MCS timeout fault).
 
 ---
 
