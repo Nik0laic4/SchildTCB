@@ -1128,6 +1128,15 @@ is
                   Ecam_Write (Bus, Dev, Func, Cap_Off + 8, Vector);
                end if;
                Ecam_Write (Bus, Dev, Func, Cap_Off, Hdr or 16#0001_0000#);
+               --  Set PCI Command Interrupt Disable (bit 10) so the device stops
+               --  asserting legacy INTx and actually uses the MSI it was given.
+               --  (The I219 otherwise keeps driving INTA#, which seL4 is not
+               --  listening to — so no interrupt ever reaches the ntfn.)
+               declare
+                  Pci_Cmd : Word := Ecam_Read (Bus, Dev, Func, 16#04#);
+               begin
+                  Ecam_Write (Bus, Dev, Func, 16#04#, Pci_Cmd or 16#0400#);
+               end;
                return True;
             end;
          end if;
@@ -1900,10 +1909,18 @@ is
           Put_String (ASCII.CR & ASCII.LF); return 5;
        end if;
 
-       Put_String ("[S8.3] e1000e IRQ wired: ntfn@4118 (badge 0x0001), handler@4117, GSI=");
-       Put_Dec (Net_GSI);
-       Put_String (ASCII.CR & ASCII.LF);
-       return 0;
+        Put_String ("[S8.3] e1000e IRQ wired: ntfn@4118 (badge 0x0001), handler@4117, GSI=");
+        Put_Dec (Net_GSI);
+        Put_String (ASCII.CR & ASCII.LF);
+        --  First Ack: unmask the IRQ before the passive loop.  seL4 masks the
+        --  IRQ on delivery, but the initial state after GetMSI/GetIOAPIC +
+        --  SetNotification is also masked, so without this first Ack neither
+        --  MSI nor INTx ever reaches the bound notification (the passive loop
+        --  sees silence).  Mirrors Init_Timer_IRQ's "First Ack after wiring".
+        declare
+           A : Word := IRQ_Handler_Ack (IRQ_Handler_Slot);
+        begin null; end;
+        return 0;
    end Init_NetServer_IRQ;
 
    -- ==========================================================================
@@ -1967,12 +1984,20 @@ is
       MMIO_Write32 (Hpet_VAddr + 16#20#, 1);               -- clear stale Timer 0 INT_STS
       MMIO_Write32 (Hpet_VAddr + 16#114#, 16#FEE00000#);   -- FSB_INT_ADDR = LAPIC MSI address (first)
       MMIO_Write32 (Hpet_VAddr + 16#110#, 16#31#);         -- FSB_INT_VAL (data) = vector 49 (second)
-      MMIO_Write32 (Hpet_VAddr + 16#100#, 16#4048#);       -- FSB_EN|VAL_SET|PERIODIC (arm)
-      MMIO_Write32 (Hpet_VAddr + 16#108#, Ticks);          -- 1st: absolute fire time (0 + Ticks)
-      MMIO_Write32 (Hpet_VAddr + 16#10C#, 0);
-      MMIO_Write32 (Hpet_VAddr + 16#108#, Ticks);          -- 2nd: period
-      MMIO_Write32 (Hpet_VAddr + 16#10C#, 0);
-      MMIO_Write32 (Hpet_VAddr + 16#100#, 16#400C#);       -- FSB_EN|PERIODIC|INT_ENB (start)
+      --  Config written ONCE with FSB_EN(bit14)|VAL_SET(bit6)|TYPE periodic(bit3)
+      --  |INT_ENB(bit2) so VAL_SET_CNF is still set when the comparator is written.
+      --  The previous two-step (0x4048 then 0x400C) cleared VAL_SET with the second
+      --  write, so the hardware re-wrote the period instead of arming the initial
+      --  value — the accumulator never fired (Intel PCH periodic sequence).
+      MMIO_Write32 (Hpet_VAddr + 16#100#, 16#404C#);
+      --  Comparator (64-bit): write the LOW word FIRST, then the HIGH word (the
+      --  HIGH write latches the 64-bit value on this PCH — the HIGH-first order
+      --  left the comparator at a garbage value ~742M ticks ahead).  Initial fire
+      --  time = MAIN_CNT + period (0 + Ticks), then the period itself (accumulator).
+      MMIO_Write32 (Hpet_VAddr + 16#108#, Ticks);          -- initial (0 + Ticks)
+      MMIO_Write32 (Hpet_VAddr + 16#10C#, 0);              -- comparator high = 0
+      MMIO_Write32 (Hpet_VAddr + 16#108#, Ticks);          -- period
+      MMIO_Write32 (Hpet_VAddr + 16#10C#, 0);              -- comparator high = 0
       MMIO_Write32 (Hpet_VAddr + 16#10#, 1);               -- ENABLE_CNF (start)
 
       --  Diagnostic: busy-wait ~50 ms, then read back the timer 0 config and the

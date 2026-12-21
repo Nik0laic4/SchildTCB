@@ -218,14 +218,10 @@ procedure Schild_Root_Task with SPARK_Mode => On is
          Put_Str (" STATUS="); Put_Hex (Link); Put_Str (ASCII.CR & ASCII.LF);
       end;
 
-      --  R15 net-test: tell the NetServer to start its RX-serving polling loop
-      --  (op 6 replies, then busy-polls the e1000e RX ring forever).
-      declare
-         RR : Word := Schild_Sel4_Syscall.Call_IPC
-                        (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 6, 0);
-      begin
-         Put_Str ("[NET] serving started" & ASCII.CR & ASCII.LF);
-      end;
+      --  NetServer is IRQ-driven now: the passive loop calls op 1 (poll_rx) on
+      --  the e1000e IRQ (badge 0x0001) and on the HPET tick for the keepalive.
+      --  The op-6 busy-poll (for(;;) poll()) is gone — it burned the MCS budget.
+      Put_Str ("[NET] IRQ-driven serving" & ASCII.CR & ASCII.LF);
 
       --  Last active step: unbind the initial SC -> the thread is passive.
       R := Schild_Sel4_Syscall.SchedContext_Unbind (14);
@@ -260,6 +256,16 @@ procedure Schild_Root_Task with SPARK_Mode => On is
             if (Badge and 2) /= 0 then
                Put_Str ("[TIMER] tick" & ASCII.CR & ASCII.LF);
                Schild_Sel4_Syscall.Clear_Timer_ISR;
+               --  Drive the keepalive (gratuitous ARP ~15 s) even when the wire
+               --  is idle: poll_rx runs Keepalive_Tick (self-throttled), so a
+               --  cheap call on every tick is enough and the NetServer stays
+               --  blocked in ReplyRecv between calls.
+               if Health_Ok (1) then
+                  declare
+                     RR : Word := Schild_Sel4_Syscall.Call_IPC
+                       (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 1, 0);
+                  begin null; end;
+               end if;
                declare
                   RR : Word := Schild_Sel4_Syscall.IRQ_Handler_Ack
                     (Schild_Sel4_Syscall.Timer_IRQ_Handler_Slot);

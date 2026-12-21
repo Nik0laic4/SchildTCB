@@ -142,11 +142,17 @@ package body Schild_Net_Server with SPARK_Mode => Off is
       end if;
       -- Full packet dispatch (EtherType -> ARP/IPv4/ICMP/TCP/HTTP) now runs
       -- inside NetServer; previously the received frame was discarded here.
-      if Schild_Net_Stack.Poll_And_Process then
-         return 1;
-      else
-         return 0;
-      end if;
+      --  Drain the whole RX ring per interrupt: a burst (SYN -> ACK -> HTTP
+      --  GET) must not be split across IRQs.  Process until the ring is empty
+      --  or a cap is hit (bounds the work, prevents starvation).
+      declare
+         N : Unsigned_32 := 0;
+      begin
+         while Schild_Net_Stack.Poll_And_Process and then N < 64 loop
+            N := N + 1;
+         end loop;
+         return (if N > 0 then 1 else 0);
+      end;
    end Net_Poll;
 
    function Net_Link_Status return Unsigned_32 is
