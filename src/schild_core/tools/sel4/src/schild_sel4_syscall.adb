@@ -1426,6 +1426,21 @@ is
             end if;
          end loop;
          if DMA_UT = 0 then
+            --  Fallback (QEMU / small-RAM platforms): any RAM untyped below
+            --  4 GB large enough for 9 frames.
+            for Idx in 1 .. N_UNTYPED loop
+               if BI.all.Untyped_List (Idx).Size_Bits >= 16
+                 and then BI.all.Untyped_List (Idx).Is_Device = 0
+                 and then BI.all.Untyped_List (Idx).PAddr < 16#1_0000_0000#
+               then
+                  DMA_UT := BI.all.Untyped_Start + Word (Idx - 1);
+                  DMA_PAddr := BI.all.Untyped_List (Idx).PAddr;
+                  DMA_Bits := Word (BI.all.Untyped_List (Idx).Size_Bits);
+                  exit;
+               end if;
+            end loop;
+         end if;
+         if DMA_UT = 0 then
             Put_String ("[S8.2] DMA: no separate untyped" & ASCII.CR & ASCII.LF);
             return 2;
          end if;
