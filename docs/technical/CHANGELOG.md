@@ -23,6 +23,8 @@
 
 > *pending* — IRQ-driven RX (`e9af132`): op-6 busy-poll removed, op-1 poll on e1000e IRQ + HPET tick, RX-ring drain, first `IRQHandler_Ack`, PCI MSI Interrupt Disable, Intel PCH HPET periodic sequence. Hardware validation pending.
 
+> *pending* — IRQ validation blocked by a VT-d/BIOS regression: disabling Intel VT-d shifts the ACPI/DMAR untyped table (`untyped_start` 77→449) and the C9 heartbeat's `UntypedRetype` hangs regardless of the selected region; the fault handler parks the root task silently. Diagnosed down to the IPC-buffer/context between Stage 6 and C9; under investigation.
+
 ## v0.84 (2026-12-20) — R15 maintenance loop on Pi 4 (Step 1) validated end-to-end
 
 **The R15 passive-server maintenance loop runs on real Raspberry Pi 4: the ARM generic timer (PPI 30) fires, the child completes the folder-exchange (HTTP GET `/backup.tar` → passive serve on 8080 → SHA-256), signals badge 42, and the root's `sel4_nbwait` polls it — `maint: badge 000000000000002a` → `genet child: OK (own VSpace)`.**

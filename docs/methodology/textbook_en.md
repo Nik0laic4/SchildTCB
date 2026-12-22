@@ -45,6 +45,7 @@
 - [Chapter 23. The silent label shift, reversed: assuming SMP and turning Mint into Move, Set into Clear](#chapter-23-the-silent-label-shift-reversed-assuming-smp-and-turning-mint-into-move-set-into-clear)
 - [Chapter 24. The DMA window overwritten by the MLS rings](#chapter-24-the-dma-window-overwritten-by-the-mls-rings)
 - [Chapter 25. Thirteen kilobytes of locals on a sixteen-kilobyte thread](#chapter-25-thirteen-kilobytes-of-locals-on-a-sixteen-kilobyte-thread)
+- [Chapter 26. A BIOS flag moves the whole CSpace](#chapter-26-a-bios-flag-moves-the-whole-cspace)
 - [Appendix A. The verified basis of this collection: where every number comes from](#appendix-a-the-verified-basis-of-this-collection-where-every-number-comes-from)
 - [Appendix B. How to reproduce what you read](#appendix-b-how-to-reproduce-what-you-read)
 
@@ -736,6 +737,16 @@ The fix did not enlarge the thread. It moved the large TX/reply buffers to packa
 Why read this chapter: "the marker before the failure prints, the marker after does not" is normally read as a logic bug in between. Here the in-between code was fine; the stack frame itself overran the address space. The tell was the stack pointer (`0x404018`) sitting inside `.text`, and the size of the local arrays (≈13 KB) being of the same order as the remaining stack (≈16 KB).
 
 > **Lesson.** When a function dies with no marker and no fault, add up its locals and check the thread's stack pointer against the image layout. A stack that lives inside `.text` is a bug waiting for the first multi-kilobyte frame; big per-packet buffers belong at package scope, not on the stack.
+
+## Chapter 26. A BIOS flag moves the whole CSpace
+
+The network test had been running for a week when someone toggled one BIOS setting — Intel VT-d — to debug an MSI silence. The next boot stopped dead at `----- C9: Init heartbeat -----`, with none of the three expected markers (`raw=`, an exception catch, or `OK`). The same `UntypedRetype` had returned `0` a few hundred lines earlier on Stage 6.
+
+Disabling VT-d changed the ACPI/DMAR table, which changed the seL4 bootinfo: the reserved IOMMU region became free RAM, a new untyped descriptor appeared, and `untyped_start` moved from 77 to 449. The heartbeat and the NetServer IRQ setup both picked their untyped by a *hard-coded physical-address band* (`PAddr < 0x20000000` / `PAddr >= 0x800000`). After the shift that band pointed at a region Stage 6 had already carved, then at the low 16 MB. Raising the thresholds moved the selection (`idx` 92 → 93 → 97) but the retype still hung — because the real fault was no longer about *which* region, but about the syscall's own context (the IPC buffer being clobbered by the fault-handler / HPET-mapping path that runs between Stage 6 and C9).
+
+Why read this chapter: the symptom was a silent stop at a syscall that *used to work*. The natural reading is "the region is bad", so you change the region and it still fails. The region was a red herring; the invariant that broke was "the bootinfo layout is stable across BIOS changes" — a trusted constant that the firmware is free to move.
+
+> **Lesson.** When a boot stops at the first syscall after some earlier stage, diff the *stage order*, not just the arguments. A BIOS flag (VT-d, memory remap, SMT) changes the bootinfo CSpace layout, so any hard-coded physical-address or slot bound becomes a time bomb. And make the fault handler print its `badge`/`RIP`/`FaultAddr` — a silent fault handler parks threads and hides the only clue.
 
 ## Appendix A. The verified basis of this collection: where every number comes from
 
