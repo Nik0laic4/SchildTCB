@@ -23,6 +23,8 @@
 
 > *pending* — IRQ-driven RX (`e9af132`): op-6 busy-poll removed, op-1 poll on e1000e IRQ + HPET tick, RX-ring drain, first `IRQHandler_Ack`, PCI MSI Interrupt Disable, Intel PCH HPET periodic sequence. Hardware validation pending.
 
+> *pending* — IRQ validation blocked by two T580-only findings (2026-12-22): (1) disabling VT-d shifts the ACPI/DMAR untyped table (`untyped_start` 77→449) — hard-coded PAddr bands for untyped selection are fragile (THREAT_MODEL AS6); (2) the fault-handler/HPET path clobbers the BootInfo IPC-buffer pointer between Stage 6 and C9, hanging C9's `UntypedRetype` — worked around by `Saved_IPC_Buf` (snapshot right after Stage 6; the fault handler must be investigated — the save is a workaround, not a fix). MSI dispatch still open: I219/HPET MSI registers are perfect but the bound notification never wakes the passive loop (TPR / IDT / bind path under investigation).
+
 ## v0.84 (2026-12-20) — R15 maintenance loop on Pi 4 (Step 1) validated end-to-end
 
 **The R15 passive-server maintenance loop runs on real Raspberry Pi 4: the ARM generic timer (PPI 30) fires, the child completes the folder-exchange (HTTP GET `/backup.tar` → passive serve on 8080 → SHA-256), signals badge 42, and the root's `sel4_nbwait` polls it — `maint: badge 000000000000002a` → `genet child: OK (own VSpace)`.**

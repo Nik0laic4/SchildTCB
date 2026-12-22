@@ -127,6 +127,7 @@ including the kernel and the root task.
 | **AS3** | The toolchain (GNAT, GCC) and the provers (Alt-Ergo/CVC5/Z3) are sound. | The SPARK proof is void. |
 | **AS4** | The boot chain before the kernel (Multiboot2 loader / firmware) is not attacker-controlled. | An attacker replaces the kernel or root task before boot — nothing can recover. |
 | **AS5** | The syscall seam (`Schild_Sel4_Syscall` + C shims) correctly encodes the seL4 ABI (syscall numbers, message-info encoding, MR/cap slots). | A seam bug lets a domain escape its CSpace/VSpace. Runtime-tested, not proven (§9). |
+| **AS6** | The bootinfo untyped/slot layout is selected by manifest or computed bounds, not hard-coded physical-address ranges. | A firmware change (e.g. disabling VT-d shifts ACPI/DMAR) moves the untyped table (`untyped_start` 77→449 observed) and the hard-coded band selects an occupied/wrong region → `UntypedRetype` hangs. |
 
 Each assumption is the *price* of the corresponding claim. If one is violated,
 the claims of §7 that depend on it are void — this is stated, not hidden.
