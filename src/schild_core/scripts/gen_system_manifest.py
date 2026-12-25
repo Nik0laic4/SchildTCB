@@ -23,6 +23,7 @@ TIER = os.path.join(ROOT, "src", "tier_manifest.toml")
 
 # source dir -> (platform, kind)
 DIRS = [
+    (os.path.join(ROOT, "src"), "t580", "core"),
     (os.path.join(ROOT, "src", "01_hardware"), "t580", "platform"),
     (os.path.join(ROOT, "src", "02_security"), "t580", "core"),
     (os.path.join(ROOT, "src", "03_crypto"), "t580", "core"),
@@ -105,6 +106,14 @@ def main() -> None:
                 continue
             content = open(os.path.join(d, fn), "rb").read()
             units.append((norm(unit), unit, d, plat, "main", [fn], spark_of(os.path.join(d, fn)), content))
+
+        # C / ASM shims (raw C/assembly; kind = "shim", spark n/a)
+        for fn in sorted(os.listdir(d)):
+            if not fn.endswith((".c", ".S")):
+                continue
+            unit = fn[:-2]
+            content = open(os.path.join(d, fn), "rb").read()
+            units.append((norm(unit), unit, d, plat, "shim", [fn], "—", content))
 
     counts = Counter(n for n, *_ in units)
 

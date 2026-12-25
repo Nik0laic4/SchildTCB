@@ -4,6 +4,192 @@
 # twin = same name, byte-identical; counterpart = same name, different content; role = shared logical role
 
 [[module]]
+name = "schild_boot_runtime"
+kind = "core"
+tier = "C"
+platform = "t580"
+spark = "On"
+dir = "src"
+files = ["schild_boot_runtime.ads", "schild_boot_runtime.adb"]
+
+[[module]]
+name = "schild_boot_state"
+kind = "core"
+tier = "C"
+platform = "t580"
+spark = "On"
+dir = "src"
+files = ["schild_boot_state.ads", "schild_boot_state.adb"]
+
+[[module]]
+name = "schild_boot_state_machine"
+kind = "core"
+tier = "C"
+platform = "t580"
+spark = "On"
+dir = "src"
+files = ["schild_boot_state_machine.ads", "schild_boot_state_machine.adb"]
+
+[[module]]
+name = "schild_core"
+kind = "core"
+tier = "C"
+platform = "t580"
+spark = "On"
+dir = "src"
+files = ["schild_core.ads", "schild_core.adb"]
+
+[[module]]
+name = "schild_early_init"
+kind = "core"
+tier = "C"
+platform = "t580"
+spark = "On"
+dir = "src"
+files = ["schild_early_init.ads", "schild_early_init.adb"]
+
+[[module]]
+name = "schild_kernel_entry"
+kind = "core"
+tier = "C"
+platform = "t580"
+spark = "?"
+dir = "src"
+files = ["schild_kernel_entry.ads", "schild_kernel_entry.adb"]
+
+[[module]]
+name = "schild_kernel_state"
+kind = "core"
+tier = "C"
+platform = "t580"
+spark = "Off (spec) / ? (body)"
+dir = "src"
+files = ["schild_kernel_state.ads", "schild_kernel_state.adb"]
+
+[[module]]
+name = "schild_log"
+kind = "core"
+tier = "B"
+body = "off_ledgered"
+platform = "t580"
+spark = "Off"
+witness = "run_uart_smoke.sh"
+dir = "src"
+files = ["schild_log.ads", "schild_log.adb"]
+
+[[module]]
+name = "schild_server_init"
+kind = "core"
+tier = "C"
+platform = "t580"
+spark = "?"
+dir = "src"
+files = ["schild_server_init.ads", "schild_server_init.adb"]
+
+[[module]]
+name = "schild_text"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "t580"
+spark = "On"
+dir = "src"
+files = ["schild_text.ads", "schild_text.adb"]
+
+[[module]]
+name = "schild_uart_driver"
+kind = "core"
+tier = "C"
+platform = "t580"
+spark = "On (spec) / Off (body)"
+dir = "src"
+files = ["schild_uart_driver.ads", "schild_uart_driver.adb"]
+
+[[module]]
+name = "schild_main"
+kind = "main"
+tier = "C"
+platform = "t580"
+spark = "?"
+dir = "src"
+files = ["schild_main.adb"]
+
+[[module]]
+name = "chainloader"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "src"
+files = ["chainloader.S"]
+
+[[module]]
+name = "chainloader"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "src"
+files = ["chainloader.c"]
+
+[[module]]
+name = "hw_io"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "src"
+files = ["hw_io.c"]
+
+[[module]]
+name = "interrupt_handlers"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "src"
+files = ["interrupt_handlers.c"]
+
+[[module]]
+name = "outb"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "src"
+files = ["outb.c"]
+
+[[module]]
+name = "runtime_stubs"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "src"
+files = ["runtime_stubs.c"]
+
+[[module]]
+name = "schild_sel4_boot"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "src"
+files = ["schild_sel4_boot.c"]
+
+[[module]]
+name = "schild_sel4_loader"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "src"
+files = ["schild_sel4_loader.c"]
+
+[[module]]
 name = "schild_acpi_tables"
 kind = "platform"
 tier = "C"
@@ -772,6 +958,15 @@ dir = "src/01_hardware"
 files = ["schild_uart_core.ads", "schild_uart_core.adb"]
 
 [[module]]
+name = "smp_trampoline"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "src/01_hardware"
+files = ["smp_trampoline.S"]
+
+[[module]]
 name = "schild_badge_epoch"
 kind = "core"
 tier = "B"
@@ -1067,6 +1262,7 @@ kind = "core"
 tier = "B"
 body = "off_ledgered"
 platform = "t580"
+counterpart = true
 spark = "Off"
 witness = "tools/sel4/fuzz"
 dir = "src/02_security"
@@ -2121,6 +2317,181 @@ dir = "tools/sel4/src"
 files = ["schild_root_task.adb"]
 
 [[module]]
+name = "audit_stub"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "tools/sel4/src"
+files = ["audit_stub.c"]
+
+[[module]]
+name = "bootstrap"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "tools/sel4/src"
+files = ["bootstrap.S"]
+
+[[module]]
+name = "bootstrap"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "tools/sel4/src"
+files = ["bootstrap.c"]
+
+[[module]]
+name = "config_daemon"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "tools/sel4/src"
+files = ["config_daemon.S"]
+
+[[module]]
+name = "config_daemon"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "tools/sel4/src"
+files = ["config_daemon.c"]
+
+[[module]]
+name = "daemon_stubs"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "tools/sel4/src"
+files = ["daemon_stubs.c"]
+
+[[module]]
+name = "elf_blobs"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "tools/sel4/src"
+files = ["elf_blobs.c"]
+
+[[module]]
+name = "fs_daemon"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "tools/sel4/src"
+files = ["fs_daemon.S"]
+
+[[module]]
+name = "fs_daemon"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "tools/sel4/src"
+files = ["fs_daemon.c"]
+
+[[module]]
+name = "message_info"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "tools/sel4/src"
+files = ["message_info.c"]
+
+[[module]]
+name = "mls_server"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "tools/sel4/src"
+files = ["mls_server.S"]
+
+[[module]]
+name = "mls_server"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "tools/sel4/src"
+files = ["mls_server.c"]
+
+[[module]]
+name = "netserver"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "tools/sel4/src"
+files = ["netserver.S"]
+
+[[module]]
+name = "netserver"
+kind = "shim"
+tier = "C"
+platform = "t580"
+counterpart = true
+spark = "—"
+dir = "tools/sel4/src"
+files = ["netserver.c"]
+
+[[module]]
+name = "rt_start"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "tools/sel4/src"
+files = ["rt_start.S"]
+
+[[module]]
+name = "schild_net_runtime"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "tools/sel4/src"
+files = ["schild_net_runtime.c"]
+
+[[module]]
+name = "schild_sel4_ipc"
+kind = "shim"
+tier = "B"
+body = "off_ledgered"
+platform = "t580"
+counterpart = true
+spark = "—"
+witness = "tools/sel4/fuzz"
+dir = "tools/sel4/src"
+files = ["schild_sel4_ipc.c"]
+
+[[module]]
+name = "schild_sel4_syscalls"
+kind = "shim"
+tier = "C"
+platform = "t580"
+spark = "—"
+dir = "tools/sel4/src"
+files = ["schild_sel4_syscalls.S"]
+
+[[module]]
 name = "schild_boot_math"
 kind = "platform"
 tier = "C"
@@ -2350,3 +2721,94 @@ platform = "pi4"
 spark = "On"
 dir = "arm64/ada"
 files = ["virtio_probe.adb"]
+
+[[module]]
+name = "child_start"
+kind = "shim"
+tier = "C"
+platform = "pi4"
+spark = "—"
+dir = "arm64/ada"
+files = ["child_start.S"]
+
+[[module]]
+name = "genet"
+kind = "shim"
+tier = "C"
+platform = "pi4"
+spark = "—"
+dir = "arm64/ada"
+files = ["genet.c"]
+
+[[module]]
+name = "net_test"
+kind = "shim"
+tier = "C"
+platform = "pi4"
+spark = "—"
+dir = "arm64/ada"
+files = ["net_test.c"]
+
+[[module]]
+name = "proto_test"
+kind = "shim"
+tier = "C"
+platform = "pi4"
+spark = "—"
+dir = "arm64/ada"
+files = ["proto_test.c"]
+
+[[module]]
+name = "root_start"
+kind = "shim"
+tier = "C"
+platform = "pi4"
+spark = "—"
+dir = "arm64/ada"
+files = ["root_start.S"]
+
+[[module]]
+name = "runtime_stubs"
+kind = "shim"
+tier = "C"
+platform = "pi4"
+counterpart = true
+spark = "—"
+dir = "arm64/ada"
+files = ["runtime_stubs.c"]
+
+[[module]]
+name = "sel4_mmio"
+kind = "shim"
+tier = "C"
+platform = "pi4"
+spark = "—"
+dir = "arm64/ada"
+files = ["sel4_mmio.c"]
+
+[[module]]
+name = "sel4_stubs"
+kind = "shim"
+tier = "C"
+platform = "pi4"
+spark = "—"
+dir = "arm64/ada"
+files = ["sel4_stubs.c"]
+
+[[module]]
+name = "start"
+kind = "shim"
+tier = "C"
+platform = "pi4"
+spark = "—"
+dir = "arm64/ada"
+files = ["start.S"]
+
+[[module]]
+name = "virtio_start"
+kind = "shim"
+tier = "C"
+platform = "pi4"
+spark = "—"
+dir = "arm64/ada"
+files = ["virtio_start.S"]
