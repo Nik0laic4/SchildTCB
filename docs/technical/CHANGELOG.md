@@ -12,6 +12,18 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.86 (2026-12-25) — T580 IRQ-driven RX + MCS passive server validated end-to-end
+
+**The passive server runs on real T580 driven purely by interrupts: HPET Timer 0 (FSB/MSI 0x31) `[TIMER] tick x100` and e1000e `[IRQ] e1000e interrupt` wake the bound notification, the full TCP/HTTP cycle (`[HTTP] req handled → reply sent → FIN`) returns `HTTP=200` to the Pi, and timeout recovery (`[MM] NetServer fault → RESTART`) re-launches the NetServer.**
+
+- **Root cause (bound=0/drain=0)** — the root task runs in `Bootstrap_TCB_Slot` (7656), not the initial thread (slot 1), so `TCB_Bind_Notification(1, …)` bound the ntfn to the sleeping bootstrap TCB. MSI/vectors/IRQHandler were all correct. Fix: bind to 7656.
+- **MCS passive server** — a thread cannot unbind its own SC (`SchedContext_Unbind` → «cannot unbind sc of current thread»). The root task signals the bootstrap via `Bootstrap_Unbind_Ntfn_Slot` (9496); the bootstrap `Wait`s then `SchedContext_Unbind(Bootstrap_SC_Slot)` while the root task blocks on `Recv(Service_EP)`. Raised `Bootstrap_TCB_Slot` to prio 255 (equal to the bootstrap) so it reaches `Recv` before the unbind — SC donation fires only on `BlockedOnReceive`.
+- **Cleanup** — removed the `.bss`/`printf` IRQ diagnostics; throttled `[TIMER] tick` to x100; lifted `Net_DMA_Phys` to the spec (+`Global`) so `verify.sh` has 0 unproved VCs.
+
+**gates:** `build.sh` PASS; `verify.sh` PASS (0 unproved VCs); hardware PASS on T580 (`[TIMER] tick x100` + `HTTP=200`).
+
+> *open* — NetServer timeout-fault recovery (`[MM] NetServer fault → RESTART`) re-launches the TCB but the HTTP listener does not come back (`HTTP=000` after restart). Tracked separately.
+
 ## v0.85 (2026-12-21) — T580 e1000e network full cycle restored + LPI keepalive
 
 **The T580 e1000e (Intel I219-V) network is back end-to-end: `RX ARP→TX ARP`, `RX IPv4→TX ICMP`, TCP handshake + `[HTTP] req handled`/`reply sent`/`FIN sent`, and the Pi's `curl` returns `HTTP=200` reliably (`t≈0.003s`).**
