@@ -1,0 +1,31 @@
+-- Copyright (C) 2026 Aleksandr Irganov
+-- SPDX-License-Identifier: GPL-2.0-only
+
+-- =============================================================================
+-- Schild TCB — thin proved glue over Schild_Net_Core (HAL Stage 3, Option A).
+--
+-- Schild_Net_Core proves byte-level raw parsing (Post => Proto = Frame(23));
+-- the *substantive* validation (numeric checksums, Is_For_Us, IHL/total-len)
+-- lives here, on top of the byte-level results.  This package is the only
+-- place that re-combines the big-endian byte pairs into Unsigned_16/32, so the
+-- combination itself is a proved, single-source-of-truth operation.
+-- =============================================================================
+
+with Schild_Net_Core; use Schild_Net_Core;
+with Interfaces;      use Interfaces;
+
+package Schild_Net_Glue with SPARK_Mode => On is
+
+   --  Combine two big-endian bytes into a 16-bit value.
+   function To_U16 (B : U16_Bytes) return Unsigned_16
+     with Post => To_U16'Result = Shift_Left (Unsigned_16 (B (0)), 8)
+                                  or Unsigned_16 (B (1));
+
+   --  Combine a 4-byte IPv4 address (big-endian octets) into a 32-bit value.
+   function To_U32 (B : IPv4_Address) return Unsigned_32
+     with Post => To_U32'Result = Shift_Left (Unsigned_32 (B (0)), 24)
+                                  or Shift_Left (Unsigned_32 (B (1)), 16)
+                                  or Shift_Left (Unsigned_32 (B (2)), 8)
+                                  or Unsigned_32 (B (3));
+
+end Schild_Net_Glue;
