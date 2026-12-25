@@ -1,7 +1,7 @@
 # Schild TCB — ELF Child Loader (H87) — дизайн
 
 **Version:** v0.1 (draft) | **Date:** 2026-11-08
-**Статус:** дизайн Блока 3, не реализован. Реализация — 4×Tier A (escalation).
+**Статус:** реализовано (H87 code isolation — 4/4 daemons на своих ELF, v0.42+).
 
 ---
 

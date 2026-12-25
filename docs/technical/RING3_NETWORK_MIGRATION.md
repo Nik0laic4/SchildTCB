@@ -111,8 +111,8 @@ Stack (`src/04_userland/schild_net_stack.adb`):
    at 0x510000). Contract: MR[0]=op (0=init, 1=poll_rx), Reply MR[0]=status.
    Root Task `Call`(op=init) → NetServer `Recv` → `schild_net_init` (Init_MMIO +
    Net_Stack.Init) → `Reply status=0`. Verified in QEMU: 0 faults.
-   Remaining: IRQ via seL4 Notification (currently polling) + large-frame
-   transfer via a shared DMA frame (not via MR).
+   ✅ Done (v0.85/v0.86): IRQ-driven RX via seL4 Notification + large-frame transfer
+   via a shared DMA frame (`Net_DMA_Phys`).
 
 ## 6. IPC contract (preliminary)
 
@@ -194,10 +194,8 @@ Verification (QEMU, `sel4_primary.iso`): `IPC Call... 1`,
   1 PD + 2 PT): image (mint-duplicated frames, 36 pages), IPC buffer and MMIO are mapped.
 
 ### Steps (remaining)
-1. **IRQ via seL4 Notification** (replacing polling). The Root Task retypes
-   an IRQ handler for e1000e and binds it to a Notification.
-2. **Large frames via a shared DMA frame.** MR[0..3] live in registers,
-   so large frames go through a shared Frame (ring+buffers).
+1. ✅ **IRQ via seL4 Notification** — done (v0.85/v0.86 IRQ-driven RX).
+2. ✅ **Large frames via a shared DMA frame** — done (`Net_DMA_Phys`, 9×4K window).
 3. ✅ **RX validation on real hardware (W2, DONE).** The root task discovers
    the I219-V (`8086:15d8`) via ECAM, programs MSI, maps BAR0 (`0xE8200000`);
    the NetServer serves end-to-end TCP/HTTP on the T580 (IRQ-driven RX, badge

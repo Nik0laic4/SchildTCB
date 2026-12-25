@@ -1,7 +1,8 @@
 # Schild TCB — Root task как ELF-child (дизайн, L-работа)
 
 **Версия:** v0.1 (draft) | **Дата:** 2026-11-15
-**Статус:** дизайн первой фазы L-работы (Блок 3 L). Консолидирует `SEL4_PATCHES_ANALYSIS.md` §5.1.
+**Статус:** реализовано — Phase A/B (`schild_bootstrap.adb`, root task в `Bootstrap_TCB_Slot` 7656,
+GRUB грузит `bootstrap.elf`). Консолидирует `SEL4_PATCHES_ANALYSIS.md` §5.1.
 
 ## 1. Зачем
 

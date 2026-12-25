@@ -87,4 +87,4 @@ Firewall: blocklist портов + лимитер (`schild_firewall`, `schild_ne
 
 ## 8. Что ещё не валидировано (не входит в пилот)
 
-- GENET-драйвер на Pi 4 (заблокирован отсутствием железа), DMA-изоляция, signed boot.
+- GENET-драйвер на Pi 4 (валидирован end-to-end, v0.64–v0.86), DMA-изоляция, signed boot.

@@ -165,7 +165,8 @@ MLS-политика валидна. Иначе — `Failover` (слот не к
   иначе — `Failover`. Постконтракт: при здоровье `Boot_Count = Old + 1 and Verified`,
   иначе `Failed_Boot_Count = Old + 1 and not Verified` (доказано).
 
-Реальные пробы (что именно «сеть поднята», что «MLS валидна») отложены до железа:
+Реальные пробы (что именно «сеть поднята», что «MLS валидна») — реализовано в
+`Schild_Health_Monitor` (C9, v0.86):
 
 - **сеть** — `Schild_E1000e.Read_Status` bit 1 (link up) / `Is_Ready`;
 - **MLS** — валидация политики (`Schild_MLS_Policy` / `Validate_Config`).

@@ -1,13 +1,13 @@
 # Schild TCB — Дизайн драйвера GENET (Raspberry Pi 4) — конспект
 
 **Version:** v1.0 | **Date:** 2026-10-25
-**Status:** конспект дизайна (без кода) — подготовка к приходу железа Pi 4.
+**Status:** реализован и валидирован end-to-end — `schild-genet-core` v1.0.0 (Pi 4).
 **Референсы:** Linux `drivers/net/ethernet/broadcom/genet/bcmgenet.{c,h}` (GPL-2.0),
 `arch/arm/boot/dts/broadcom/bcm2711.dtsi`, паттерн DDE из L4Re.
 **Связь:** `ROADMAP.md` §6.2, `DEVELOPMENT_VECTORS.md`.
 
 > GENET — сетевая карта Pi 4. QEMU её **не эмулирует**, поэтому код пишем после получения
-> железа; этот документ — скелет драйвера, чтобы к тому моменту остался только порт под seL4.
+> железа; порт под seL4 выполнен — см. `ARM64_GENET.md` и крейт `schild-genet-core`.
 
 ---
 
@@ -132,4 +132,3 @@ link-up** (`UMAC_CMD |= CMD_RMT_LOOP_EN` на 100 мс и снять), кото�
 `GENET_TX_DEBUG_NOTES.md` §5a.
 
 Подробный журнал отладки: `docs/technical/GENET_TX_DEBUG_NOTES.md`.
-

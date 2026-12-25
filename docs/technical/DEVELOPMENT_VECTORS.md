@@ -102,7 +102,7 @@
 | 2 | Покрытие кода (gcov/gnatcov) в CI | high-assurance | `[сейчас]` |
 | 3 | Конспект дизайна GENET ✅ `GENET_DRIVER_DESIGN.md` | референтные базы | `[сейчас]` |
 | 4 | Сверка нашего virtio-net с L4Re ✅ `VIRTIO_NET_L4RE_COMPARISON.md` | референтные базы | `[сейчас]` |
-| 5 | Драйвер GENET (порт под seL4) | референтные базы | `[позже]` — ждём Pi 4 |
+| 5 | Драйвер GENET (порт под seL4) | референтные базы | ✅ done — `schild-genet-core` v1.0.0 |
 | 6 | Контрактный аудит Tier-A ✅ + модель угроз ✅ | high-assurance | `[сделано]` (`THREAT_MODEL.md`, `CHANGELOG.md` W8); расширение на сеть ✅ (arp/icmp/ipv4/udp/tcp доказаны), осталось крипто/ядро — `[в работе]` |
 | 7 | Фаза надёжности: boot counter ✅ (W9.1) + health check ✅ (W9.2) + watchdog логика ✅ (W9.3) → таймер/tryboot (железо) | boot/update/recovery | `[железо]` — next: хардварный таймер + bootloader |
 | 8 | Гипервизор Type-1: VMM в Ring 3 + virtio-эмуляция + Linux guest (ИИ-агенты) | гипервизор | `[позже]` — после Точки С и H87, см. §4 |

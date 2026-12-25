@@ -1,6 +1,6 @@
 # Schild TCB — C9 Health Probe Design (IPC liveness)
 
-> Статус: дизайн на ревью (перед кодом). М-работа (3–5 дней).
+> Статус: реализовано — `Schild_Health_Monitor` + `Schild_Watchdog` (C9, v0.86).
 
 ## 1. Проблема
 
@@ -40,7 +40,7 @@ Idle loop root task уже делает `NBWait(IRQ_Ntfn_Slot) → Call_IPC → 
 - Новый `Health_Ntfn_Slot` (badged) — таймер health независим от IRQ (нет инверсии
   приоритета).
 
-## 6. Реализация (план)
+## 6. Реализация (выполнено — `Schild_Health_Monitor` + `Schild_Watchdog`, v0.86)
 
 1. `schild_sel4_syscall.ads`: добавить `Health_Ntfn_Slot` + `Ping_Op`.
 2. `netserver.c`: op=4 уже есть; добавить no-op в `mls_server.c`/`config_daemon.c`/

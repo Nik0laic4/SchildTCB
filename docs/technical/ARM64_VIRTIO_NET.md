@@ -133,7 +133,6 @@ python3 run_net_test.py --sel4-build-dir /path/to/sel4proj/build # свой пу
 
 1. **Процесс:** решить судьбу `master`, зафиксировать `libarchive-c` в
    окружении сборки. CI ✅ (`.github/workflows/arm64-net.yml`).
-2. **Целевое железо:** драйвер **GENET** (Pi 4) — **блокирован железом**: QEMU
-   `raspi4b` не эмулирует GENET; seL4 `bcm2711` собирается, но валидировать
-   драйвер без «Малинки» негде.
-
+2. **Целевое железо:** драйвер **GENET** (Pi 4) — ✅ **валидирован end-to-end**
+   (v0.64–v0.86: ARP/ICMP/DHCP/TCP/HTTP/DNS; `schild-genet-core` v1.0.0). QEMU
+   `raspi4b` не эмулирует GENET; seL4 `bcm2711` валидирован на реальной Pi 4.
