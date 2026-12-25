@@ -32,7 +32,7 @@ rm -rf obj && mkdir -p obj
 
 # 1. Compile the Ada closure (virtio_probe + Virtio_MMIO + UART + runtime units).
 "$GNATMAKE" -c --RTS="$RTS" -gnat2022 -gnatwa -O0 -g \
-    -fno-pie -fno-pic -I. -D obj virtio_probe.adb
+    -fno-pie -fno-pic -I../../hal/pi4 -I. -D obj virtio_probe.adb
 
 # 2. Assemble the entry point.
 "$GCC" -c -fno-pie -fno-pic -o obj/virtio_start.o virtio_start.S

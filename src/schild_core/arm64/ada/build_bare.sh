@@ -34,7 +34,7 @@ rm -rf obj && mkdir -p obj
 # 1. Compile the Ada closure (hello_world + UART + the needed runtime units).
 #    -fno-pie/-fno-pic: bare-metal image at a fixed address (no GOT/relocs).
 "$GNATMAKE" -c --RTS="$RTS" -gnat2022 -gnatwa -O0 -g \
-    -fno-pie -fno-pic -I. -D obj hello_world.adb
+    -fno-pie -fno-pic -I../../hal/pi4 -I. -D obj hello_world.adb
 
 # 2. Assemble the entry point.
 "$GCC" -c -fno-pie -fno-pic -o obj/start.o start.S
