@@ -2,7 +2,7 @@
 
 > Language: English (this file) | [Русский](./ASSURANCE.ru.md)
 
-**Version:** v0.6  |  **Date:** 2026-11-15  |  **Status:** the assurance case and TCB are frozen (Tier A/B/C); "what's next" is in `ROADMAP.md`. §5 (phases) and §7 (log) are historical.
+**Version:** v0.7  |  **Date:** 2026-12-25  |  **Status:** the assurance case and TCB are frozen (Tier A/B/C); "what's next" is in `ROADMAP.md`. §5 (phases) and §7 (log) are historical. §2.2 METRICS snapshot — regenerate (`scripts/generate_metrics.py`) before publishing claims.
 **Owner:** Ирганов А.Н.
 
 ---
@@ -393,5 +393,4 @@ bash scripts/prove_kernel.sh                                # full SPARK sweep �
 - **C4 (syscall seam):** Tier A security properties hold conditional on seam correctness, which is trusted, not proven (2806 lines SPARK_Off + C shims). This is the main residual of the Tier A claims.
 - **AS8 (local seL4 patches):** 7 patches modify the formally verified kernel (SMAP, object-zeroing, framebuffer ×3, bootinfo-8k, max-num-drhu, load-image). Each is reviewed but not re-proven; the upstream verification guarantee transfers only partially. The full analysis, risk classification, and the architectural path to a clean upstream kernel are in [`SEL4_PATCHES_ANALYSIS.md`](SEL4_PATCHES_ANALYSIS.md). Accepted as a documented residual; minimization is tracked in `ROADMAP.md`.
 - **H112 (MLS/Config CSpace not isolated) — mitigated (2026-11-19):** the MLS and Config daemons previously ran in the root CNode (`CNode_Slot=2`), not their own CSpace, so a compromised MLS/Config could `seL4_Signal` any notification in the root CSpace — `IRQ_Ntfn` (fake IRQ), `Timeout_EP` (fake budget overrun), `Root_Fault_EP` (fake domain fault). Fixed: each now has a 4-radix CNode (4128/4129) holding only the minted ep/reply/ping caps, and `TCB_Set_Fault_Handler` uses the own CSpace. The fake-fault vector is closed.
-
 

@@ -1,6 +1,6 @@
 # Schild TCB — Technical data sheet
 
-**Version:** v1.0.0-pre (Stage 12)  |  **Date:** 2026-08-16 (обновлено 2026-11-01)
+**Version:** v0.86  |  **Date:** 2026-12-25 (обновлено)
 **Developer:** Ирганов А.Н.
 **NetServer isolation:** CSpace ✅ (own CNode) · VSpace ✅ (own ASID-bound PML4) · IRQ ✅ · DMA frame ✅ · crash-containment ✅
 **Build:** 215 объектов (public, bare-metal) + C + ASM → 0 ошибок

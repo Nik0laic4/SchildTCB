@@ -8,7 +8,7 @@
 >
 > Versioning: entries are listed **newest-first**. `v1.0.0-pre` (Aug–Nov 1)
 > was the original x86_64/T580 line; the project then re-based to a fresh
-> `v0.x` milestone series (`v0.8`→`v0.9`→`v1.0.0-pre`→`v0.23`→…→`v0.64`).
+> `v0.x` milestone series (`v0.8`→`v0.9`→`v1.0.0-pre`→`v0.23`→…→`v0.86`; `v0.24` пропущен).
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 

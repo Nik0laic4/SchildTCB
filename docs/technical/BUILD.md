@@ -67,6 +67,9 @@ sudo dd if=schildfs_gap.img of=/dev/nvme0n1 bs=512 seek=2016 conv=notrunc
 qemu-system-x86_64 ... -trace 'pci_nvme_*' -trace 'nvme_*' 2>trace.log
 ```
 
+> ⚠️ **Superseded** — ручной блок ниже устарел; канон — `./build.sh` (собирает
+> `chainloader.elf`, `smp_trampoline.o`, `grub.cfg`). Оставлен для исторической справки.
+
 ### 2. C (4 files)
 
 ```bash

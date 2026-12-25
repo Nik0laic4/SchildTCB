@@ -1,6 +1,6 @@
 # Schild TCB — Security model
 
-> **Обновлено 2026-10-31:** статусные маркеры приведены в соответствие с текущим кодом;
+> **Обновлено 2026-12-25:** статусные маркеры приведены в соответствие с текущим кодом;
 > каноничные утверждения — в [`ASSURANCE.md`](ASSURANCE.md) и [`ROADMAP.md`](ROADMAP.md).
 
 ## 🔒 Security audit (2026-08-11) — all 12 vulnerabilities fixed
@@ -106,7 +106,7 @@ Root_Task(5) → Init_Manager(4) → Crypto_Engine(4) → KDF_Service(4)
 
 | CVE | Date | Vulnerabilities | Status |
 |-----|------|-------------|--------|
-| [CVE-2026-SCHILD-01](security/CVE-2026-SCHILD-01.md) | 2026-08-09 | 8 | ✅ Fixed |
+| [CVE-2026-SCHILD-01](security/CVE-2026-SCHILD-01.md) | 2026-08-05 | 8 | ✅ Fixed |
 | [CVE-2026-SCHILD-02](security/CVE-2026-SCHILD-02.md) | 2026-08-09 | 5 (5 fixed — #005 PID reuse closed in M1) | ✅ |
 
 ## Hardware countermeasures (x86_64 seL4 kernel)
