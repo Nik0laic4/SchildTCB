@@ -130,6 +130,17 @@ is
                   Put_String ("[HM]   TCBResume="); Put_Hex (R);
                   Put_String (ASCII.CR & ASCII.LF);
                end;
+               -- NetServer: re-send the init (op=0) after restart.  TCB_Resume
+               -- re-runs netserver_main which blocks on Recv, but the NIC/stack
+               -- init is NOT re-run unless the root task sends op=0 again.
+               if Domain = HM_NetServer then
+                  declare
+                     R : Word := Call_IPC (Net_EP_Slot, 0, Net_DMA_Phys);
+                  begin
+                     Put_String ("[HM]   Net re-init="); Put_Hex (R);
+                     Put_String (ASCII.CR & ASCII.LF);
+                  end;
+               end if;
             end if;
          when Schild_HM_Model.Stop |
               Schild_HM_Model.Module_Idle =>

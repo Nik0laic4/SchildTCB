@@ -22,7 +22,7 @@
 
 **gates:** `build.sh` PASS; `verify.sh` PASS (0 unproved VCs); hardware PASS on T580 (`[TIMER] tick x100` + `HTTP=200`).
 
-> *open* — NetServer timeout-fault recovery (`[MM] NetServer fault → RESTART`) re-launches the TCB but the HTTP listener does not come back (`HTTP=000` after restart). Tracked separately.
+> *fixed (2026-12-25)* — NetServer timeout-fault recovery: `Health_Monitor` re-sends `op=0` (`Call_IPC(Net_EP_Slot, 0, Net_DMA_Phys)`) after `TCB_Resume`. Validated on T580: full e1000e re-reset (`[E1000E] Init OK`) + `[NET] Stack ready. Listening on :80` + `[HM] Net re-init=0x2`.
 
 ## v0.85 (2026-12-21) — T580 e1000e network full cycle restored + LPI keepalive
 
