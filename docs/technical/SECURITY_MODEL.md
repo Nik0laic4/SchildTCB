@@ -94,9 +94,10 @@ Root_Task(5) → Init_Manager(4) → Crypto_Engine(4) → KDF_Service(4)
 | Schild_Watchdog | Level 4 | 5 подпрограмм (Initialize/Kick/Tick/Expired) — proved |
 | Schild_Root_Task | Level 4 | 76 checks — proved |
 
-`verify.gpr` (run by `scripts/verify.sh`) proves these **8** root-task daemons
-plus `src/03_crypto` (`schild_hmac_sha256`). Полные (private) тела тех же
-демонов доказывает `scripts/verify_private.sh` (`not-proved: 0`), кроме
+`verify.gpr` (run by `scripts/verify.sh`) proves these **8** root-task units
+(root task + 7 library/model units) plus `src/03_crypto` (`schild_hmac_sha256`).
+Полные (private) тела трёх из них доказывает `scripts/verify_private.sh`
+(`not-proved: 0`; `audit_logger`/`config_daemon`/`boot_manager`), кроме
 `Persist_Audit_Log` (`Off`, I/O) и C-шимса `schild_net_runtime.c` — см.
 `docs/README.md` §6. Прочие модули ядра — либо `SPARK_Mode => Off`
 (HW/driver/crypto), либо вне proof-скоупа (см. `ASSURANCE.md`).

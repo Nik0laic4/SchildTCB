@@ -44,10 +44,10 @@ remaining gaps are closed** (§10 contract strengthening).
 | Asset | What it is | Security property that matters | Tier |
 |-------|-----------|-------------------------------|------|
 | **A1 — Proven core** | MLS policy, capability model, process table, firewall verdicts | confidentiality + integrity (mathematically enforced) | A |
-| **A2 — Isolated periphery** | NetServer: e1000e / NVMe / TCP-IP stack (ARP, IPv4, TCP, HTTP) | availability via *containment* — its compromise must not propagate | B |
+| **A2 — Isolated periphery** | NetServer: e1000e / TCP-IP stack (ARP, IPv4, TCP, HTTP); NVMe → FS daemon | availability via *containment* — its compromise must not propagate | B |
 | **A3 — TCB runtime** | seL4 kernel + Ada root task + trusted seams (syscall shim, C runtime, `boot.S`) | integrity of the whole system | ring 0 + root |
 | **A4 — Audit log** | `Schild_Audit_Logger` ring buffer with severity filter | integrity + non-repudiation | A |
-| **A5 — Boot & update path** | A/B images, `Schild_Boot_Manager`, boot counter, rescue slot | integrity + availability | lockout ✅ (W9.1); integrity gap — no signed boot (§8) |
+| **A5 — Boot & update path** | A/B images, `Schild_Boot_Manager`, boot counter, rescue slot | integrity + availability | lockout ✅ (W9.1 logic proved; NVMe/CMOS persistence deferred — C8); integrity gap — no signed boot (§8) |
 | **A6 — Platform & devices** | CPU, MMU, APIC/GIC, NIC, NVMe, DMA engines | availability + integrity | (DMA out of scope) |
 
 Each asset is the *reason* an adversary class exists in §3. The mapping
@@ -327,12 +327,12 @@ for Pi 4 is a separate profile (§6 corrected).
 
 **C-§5 AS4.** Scope clarified: applies to P1-P3, void against P4.
 
-**AS6 — syscall seam (new).** `Schild_Sel4_Syscall` body is
+**AS10 — syscall seam (new).** `Schild_Sel4_Syscall` body is
 `SPARK_Mode => Off` (2806 lines, audit C10), plus C shims
 (`schild_sel4_ipc.c`, `schild_sel4_syscalls.S`, `message_info.c`). Trusted,
 not proven. Maps Ada contracts to seL4 ABI. A bug here lets a domain escape
-CSpace/VSpace. Per §3.2 (AI-axis), AS6 is **assumed exploitable**; under P2
-the containment story fails unless AS6 holds.
+CSpace/VSpace. Per §3.2 (AI-axis), AS10 is **assumed exploitable**; under P2
+the containment story fails unless AS10 holds.
 
 **AS7 — spec Tier B (new).** Tier A depends on spec (contracts) of Tier B
 services it calls. Those spec are trusted axioms, listed in §9 (corrected).
@@ -387,7 +387,7 @@ availability protection against a persistently bad slot is bypassed. Tier A
 claim (boot reliability) dependent on Tier B truthfulness. Audit C9.
 
 **T13 — Shared DMA frame cross-trust (new).** The 4 KB shared frame at
-`0x520000` is mapped into both root task and NetServer. If root task reads
+`0x52A000` is mapped into three VSpaces (root task, NetServer, FS daemon). If root task reads
 data written by NetServer (RX log path currently does) and NetServer is
 compromised (P2), root task trusts fake data. Design rule: root task writes
 for TX (safe), reads for RX-log only with explicit trust acknowledgment, or
@@ -449,7 +449,7 @@ Expand to include:
   The `seL4-object-zeroing.patch` is therefore off by default
   (`SCHILD_HARDEN_ZEROING=1` re-enables it as defense-in-depth).
 - **Syscall seam** — `Schild_Sel4_Syscall` body (2806 lines Off), C shims.
-  AS6 above.
+  AS10 above.
 - **Spec Tier B** — contracts of Tier B services called from Tier A. AS7 above.
 - **Ring-0 trusted C** — `runtime_stubs.c`, `interrupt_handlers.c`,
   `hw_io.c`, `boot.S`. Runtime-tested only.
@@ -489,11 +489,11 @@ with status "documented in TM §12" until either (a) code mitigates or
 
 **C-§8 R17 (path traversal — architectural mitigation).** `SchildFS.Open` searches by name in a flat `Root_Dir (0..15)` table; there is no hierarchy. `GET /../../etc/passwd` yields a name that matches nothing → 404. Architecturally closed, not mathematically proven. If the FS ever gains directory hierarchy, re-analyze. Audit H20 → CLOSED (architectural).
 
-**C-§8 R18 (FS metadata tamper).** See T15. CRC32 detects corruption, not tampering. Accepted until HMAC key placement is decided.
+**C-§8 R18 (FS metadata tamper).** See T15. CRC32 detects corruption, not tampering. Resolved (H61): HMAC-SHA256 key/tag landed (variant a).
 
 **C-§9 (patches scope).** Clarify §9's local patches: they do NOT touch the capability model or the scheduler. They DO touch object lifecycle (`seL4-object-zeroing.patch`, security-relevant: uninit memory disclosure) and kernel memory layout (`seL4-bootinfo-8k-untyped.patch`). AS8 applies: if `object-zeroing` or `bootinfo-8k` introduces a defect, kernel memory disclosure is possible; containment depends on seL4's capability model remaining intact (which patches do not touch). Audit H10 remains open, but its scope is narrowed: patches affect object lifecycle and memory layout, not capability model or scheduler.
 
-**C-§9 AS6 refinement.** `Schild_Sel4_Syscall` body is Off (2806 lines). The syscall seam is the largest single trusted component. Mitigations in queue (audit C4): memory-safe C shim, fuzzing of ABI mapping, formal ABI specification. Not fixed in v0.1.0.
+**C-§9 AS10 refinement.** `Schild_Sel4_Syscall` body is Off (2806 lines). The syscall seam is the largest single trusted component. Mitigations in queue (audit C4): memory-safe C shim, fuzzing of ABI mapping, formal ABI specification. Not fixed in v0.1.0.
 
 ### 12.11 FS daemon: NVMe ownership + MLS + Persist via IPC (audit v0.23–v0.30, 2026-11-04)
 

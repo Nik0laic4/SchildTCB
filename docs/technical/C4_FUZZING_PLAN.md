@@ -34,8 +34,7 @@ C4 (syscall seam) — главный residual Tier A: 2806 строк SPARK_Off 
 
 - Сам `syscall` (seL4-инструкция) — не host-fuzzable, в харнесе опущен.
 - `schild_sel4_recv`/`replyrecv` (ассемблерные Recv/Reply stubs) — отдельный харнес.
-- Даемонные dispatch (`fs_daemon.c`/`mls_server.c`) — читают `schild_recv_mr[0..3]`
-  + shared frame; fuzz через Ada-клампы (M-работа).
+- ~~Даемонные dispatch (`fs_daemon.c`/`mls_server.c`)~~ ✅ сделано: `fs_dispatch_fuzz`/`mls_dispatch_fuzz` (п.3 ниже).
 
 ## Дальше (по приоритету)
 
