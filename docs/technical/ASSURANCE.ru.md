@@ -88,6 +88,31 @@ FS-демон — Tier B, **не** часть Верифицированного
 Схема учёта: `swept` = все модули; `in_proof` = `swept` − `scaffold_excluded`; `proved + skipped + no_output + not_proved` = `in_proof`. Источник: `obj/proof/metrics.json`.
 <!-- METRICS:END -->
 
+> **2 юнита no-output.** `schild_kernel_entry` (bare-metal точка входа, экспортирована в C через `pragma Export`, с inline-asm и внешними вызовами) и `schild_main` (главная программа) — top-level процедуры, а не proof-юниты пакета, поэтому gnatprove не выдаёт для них вердикт-блок. Их тела проверяются boot/containment-тестами, а не SPARK-доказательством.
+
+> **Свидетели невакуумности.** Критические Post имеют исполняемые свидетели, а не только
+> снятую цель прувера: аудит-цепь `Is_Chain_Valid` (двухуровневый KAT в
+> `tools/sel4/tests/run_two_level_kat.sh`), крипто-KAT (AES-128 в `run_aes_kat.sh`,
+> SHA-256 compress, HMAC-SHA256, ML-KEM-768 в `run_mlkem_kat.sh` — плюс полный
+> 100-векторный NIST KAT в `tests/mlkem_kat/`). Аудит тавтологий — без
+> `Post => A or not A` — чист, а `Post => True` — pre-commit гейт (`forbidden_check.sh`).
+
+> **ML-KEM доверенные швы.** Постквантовый KEM разбит как AES: доказуемая арифметика
+> (`schild_mlkem_*_reduce`, `poly`, `ser`, `msg`, `compress`, `pvc`, `rej`, `sym`,
+> `noise`, `cbd`) — `SPARK_Mode => On`; proof-недружелюбные тела — NTT-цикл
+> (`schild_mlkem_ntt`), XOF rejection-retry (`schild_mlkem_uni`, `schild_mlkem_pv`),
+> PKE (`schild_mlkem_indcpa`) и KEM Фудзисаки–Окамото (`schild_mlkem_kem`) —
+> `SPARK_Mode => Off`. Их тела без SPARK-контрактов, поэтому числовые предусловия
+> вызываемых On-подпрограмм (напр. входы `Poly_Add` в −8192..8192) *не* сняты
+> gnatprove в точках вызова; они обеспечены только рантайм range-проверками Ada
+> (включены в production-сборке) и байт-в-байт NIST KAT — эффективным свидетелем
+> соответствия всего шва.
+
+> **PQC: доказано vs не заявлено.** **Доказано:** соответствие FIPS-спецификациям,
+> отсутствие out-of-bounds, байт-в-байт NIST KAT. **Не заявлено:** side-channel-стойкость,
+> constant-time, стойкость к физическим атакам. KAT проверяет функциональный вывод,
+> не безопасность реализации.
+
 > **Примечание (приблизительный счёт).** Разбивка `130 proved / 56 skipped`
 > (2026-11-01) приблизительна: параллельный прувер gnatprove (`-j8`)
 > перекидывает несколько модулей (например, `schild_execution_fabric`,
@@ -345,7 +370,7 @@ bash scripts/prove_kernel.sh                                # полный SPARK
 | Риск | Сценарий атаки | Митигация (сегодня) | Блокирующая зависимость |
 |---|---|---|---|
 | **C4** syscall-шов (2806 строк SPARK_Off + C-шимы) | баг шва ломает Tier-A изоляцию (корень доверия) | code review; шов — корень доверия каждого Tier-A claim | **C4 fuzzing** (планово, `C4_FUZZING_PLAN.md`) |
-| **AS8** 7 локальных патчей seL4 | патч регрессирует доказанное свойство ядра | per-patch review; полный анализ в `SEL4_PATCHES_ANALYSIS.md` | **апстрим-попытка** (framebuffer/bootinfo) |
+| **AS8** 9 локальных патчей seL4 | патч регрессирует доказанное свойство ядра | per-patch review; полный анализ в `SEL4_PATCHES_ANALYSIS.md` | **апстрим-попытка** (Tier 1: bootinfo, max-num-drhu, smap, load-image; Tier 2: framebuffer ×3) |
 | **C9** heartbeat detect-not-recover | ~~зависания демонов детектятся, но не авто-восстанавливаются~~ | `Health_Ok[D]=False` → failover boot-менеджера + **H90-A**: MCS timeout-fault → рестарт `Health_Monitor` | **митигировано (H90-A, 2026-11-20)** |
 | **H112** MLS/Config в root CNode | ~~скомпрометированные MLS/Config сигналят `IRQ_Ntfn`/`Timeout_EP`/`Root_Fault_EP` (fake-fault)~~ | **митигировано (2026-11-19):** MLS/Config получили свой CSpace (CNode 4128/4129) с минимальными caps | — (закрыто) |
 | **C8** boot-счётчик не персистентен | boot-счётчик ещё не читается/пишется (NVMe отложен) | отложен (не активен) | NVMe persistence + Tier-A хранилище счётчика |
