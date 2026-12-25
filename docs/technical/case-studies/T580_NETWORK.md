@@ -116,25 +116,21 @@ The chain that had to be verified, in order, before the real bug was visible:
   IRQ_Ntfn_Slot)`. **Marker:** `[TIMER] tick` (HPET FSB/MSI 0x31) and `[IRQ] e1000e interrupt`
   → `[NET] RX IPv4 → TX ICMP` in one event loop.
 
-**Two corollaries of the same bootstrap/T​CB model:**
-
-- *A thread cannot unbind its own scheduling context.* `SchedContext_Unbind` on the running
-  thread fails with «cannot unbind sc of current thread» (`schedcontext.c:285`). The passive
-  server is therefore entered via a bootstrap helper: the root task `Send`s an unbind
-  notification and blocks on `Recv(Service_EP)`, the bootstrap `Wait`s, un-binds
-  `Bootstrap_SC_Slot`, and blocks on `Recv(Fault_EP)`.
-- *A priority race.* The bootstrap (initial thread) has `tcbPriority = seL4_MaxPrio` (255) and
-  would pre-empt the root task (priority 0) before it reached `Recv`, leaving it `Restart` with
-  no SC — and SC donation fires **only** on `ThreadState_BlockedOnReceive` (`notification.c:71`).
-  Fix: `TCB_Set_Priority(Bootstrap_TCB_Slot, 1, 255)` so equal priority does not pre-empt.
+**The passive server is a bootstrap pattern.** The running thread cannot unbind its own
+scheduling context (`schedcontext.c:285`), and the bootstrap's higher priority (255) would
+pre-empt the root task before it blocks — so the passive server is entered via a helper
+(equalised to priority 255) that un-binds the SC and blocks on `Recv(Fault_EP)`. This is
+bootstrap plumbing, not part of the network bring-up proper; it is only noted because the
+final `Recv` lives there.
 
 **Timeout-fault recovery (follow-up).** After the passive server worked, a NetServer timeout
 fault (sporadic SC budget exhausted) triggered the health monitor's `TCB_Write_Registers` +
 `TCB_Resume` restart — but the HTTP listener never came back. Cause: `netserver_main` blocks on
 `Recv`, and the init (`op=0 → schild_net_init`) is sent by the root task **once at launch**; the
 restart never re-sent it. Fix: after `TCB_Resume`, the health monitor re-sends
-`Call_IPC(Net_EP_Slot, 0, Net_DMA_Phys)`. **Marker:** full e1000e re-reset (`[E1000E] Init OK`)
-+ `[NET] Stack ready. Listening on :80` + `[HM] Net re-init=0x2`.
+`Call_IPC(Net_EP_Slot, 0, Net_DMA_Phys)`. **Marker (commit `5a45822`, hardware-validated):**
+full e1000e re-reset (`[E1000E] Init OK`) + `[NET] Stack ready. Listening on :80` +
+`[HM] Net re-init=0x2`.
 
 ## Lessons (a checklist, ordered for the next person on the same path)
 
@@ -163,6 +159,7 @@ restart never re-sent it. Fix: after `TCB_Resume`, the health monitor re-sends
 11. **`TCB_Bind_Notification` must name the server's *working* TCB**, not `seL4_CapInitThreadTCB=1`.
     Under a bootstrap pattern the server runs in a child TCB (`Bootstrap_TCB_Slot`); binding to
     slot 1 gives `bound=0 / drain=0` with fully correct MSI/vectors/IRQHandler — check this first.
+    (Independent of #6: here the issue is *which* TCB, not the thread state.)
 
 ## Limitations / open
 
@@ -182,7 +179,8 @@ restart never re-sent it. Fix: after `TCB_Resume`, the health monitor re-sends
 - Engineering changelog: `docs/technical/CHANGELOG.md` — v0.85 (IRQ-driven RX) and v0.86
   (passive server + restart re-init).
 - Slot map: `docs/technical/SLOT_MAP.md`.
-- Alire crate: `schild-genet-core` (the ARM64 GENET twin of this stack).
+- Alire crate: `schild-genet-core` (the ARM64 GENET twin of this stack — it covers the ARM64
+  parsers/builders; the x86_64 e1000e stack is a separate implementation).
 - Preprint: see `docs/` (assurance case and threat model).
 - Full debug chronology (the working log this case study is distilled from): the internal
-  T580 network journal (`T580_NET_DEBUG_2026-12-20.md`), appendix in the local `START/` area.
+  T580 network journal — not published; available on request.
