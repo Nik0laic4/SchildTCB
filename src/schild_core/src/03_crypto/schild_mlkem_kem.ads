@@ -4,6 +4,14 @@
 -- Schild TCB — ML-KEM key encapsulation (FIPS 203 §3.4, Kyber kem.c).
 -- KeyGen / Encaps / Decaps (the FO transform over the INDCPA core).  The body
 -- is a trusted seam; conformance via the ML-KEM NIST KAT.
+--
+-- Side-channel note: this layer is proved for functional correctness and bounds
+-- only — it is NOT claimed to be constant-time or masked.  Do not add masking or
+-- constant-time countermeasures without measuring them on the target hardware
+-- (compiler flags -O2/-O3 and the target platform change the behaviour); record
+-- any such countermeasure as a trusted assumption, not a proof claim.  See the
+-- HQC case: codeword masking against a replay attack made a power attack *more*
+-- successful (secret-recovery probability ~10^-555 -> ~1.0).
 
 with Schild_Mlkem_Indcpa; use Schild_Mlkem_Indcpa;
 with Schild_Mlkem_Sym;    use Schild_Mlkem_Sym;

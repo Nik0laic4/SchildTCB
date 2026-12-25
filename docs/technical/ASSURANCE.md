@@ -111,6 +111,12 @@ Accounting: `swept` = all modules; `in_proof` = `swept` − `scaffold_excluded`;
 > production build) and by the byte-for-byte NIST KAT, which is the effective
 > conformance witness for the whole seam.
 
+> **PQC: proved vs not claimed.** **Proved:** conformance to the FIPS
+> specifications, absence of out-of-bounds accesses, and the byte-for-byte NIST
+> KAT. **Not claimed:** side-channel resistance, constant-time execution, and
+> resistance to physical attacks. KAT validates functional output, not
+> implementation security.
+
 > **Note (approximate count).** The `130 proved / 56 skipped` split (2026-11-01)
 > is approximate: gnatprove's parallel prover (`-j8`) flips a few modules (e.g.
 > `schild_execution_fabric`, `schild_sentinel`) between `PROVED` and
@@ -387,6 +393,5 @@ bash scripts/prove_kernel.sh                                # full SPARK sweep �
 - **C4 (syscall seam):** Tier A security properties hold conditional on seam correctness, which is trusted, not proven (1475 lines SPARK_Off + C shims). This is the main residual of the Tier A claims.
 - **AS8 (local seL4 patches):** 7 patches modify the formally verified kernel (SMAP, object-zeroing, framebuffer ×3, bootinfo-8k, max-num-drhu, load-image). Each is reviewed but not re-proven; the upstream verification guarantee transfers only partially. The full analysis, risk classification, and the architectural path to a clean upstream kernel are in [`SEL4_PATCHES_ANALYSIS.md`](SEL4_PATCHES_ANALYSIS.md). Accepted as a documented residual; minimization is tracked in `ROADMAP.md`.
 - **H112 (MLS/Config CSpace not isolated) — mitigated (2026-11-19):** the MLS and Config daemons previously ran in the root CNode (`CNode_Slot=2`), not their own CSpace, so a compromised MLS/Config could `seL4_Signal` any notification in the root CSpace — `IRQ_Ntfn` (fake IRQ), `Timeout_EP` (fake budget overrun), `Root_Fault_EP` (fake domain fault). Fixed: each now has a 4-radix CNode (4128/4129) holding only the minted ep/reply/ping caps, and `TCB_Set_Fault_Handler` uses the own CSpace. The fake-fault vector is closed.
-
 
 

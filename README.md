@@ -78,6 +78,8 @@ Accounting: `swept` = all modules; `in_proof` = `swept` − `scaffold_excluded`;
 
 Drivers (NVMe, e1000e, network stack) are **not proven** and are not claimed to be — hardware has no formal specification. They are isolated in separate domains instead.
 
+> **PQC layer:** proved for functional correctness and bounds; it is **not claimed** to be side-channel resistant (no constant-time/masking claim).
+
 > **Note on `schild_firewall`:** it is split across tiers — the packet **verdicts** (token-bucket rate limiter) are Tier A and proved, while the full **ruleset/crypto** is Tier C scaffold (not implemented). This is an intentional boundary, not a missing firewall.
 
 Known upstream limitations (none in this codebase):
@@ -97,6 +99,10 @@ The ARM64 port (on `master`) targets the **Raspberry Pi 4B** (BCM2711) — an se
 - Raspberry Pi has **no SMMU**, so DMA isolation stays out of scope on that platform.
 
 See [`src/schild_core/arm64/README.md`](src/schild_core/arm64/README.md).
+
+## Related work
+
+- **VioletOS** is an seL4-based mobile platform with AI-generated applications. It demonstrates seL4 as a base for user-facing platforms but does not provide a verified policy layer. SchildTCB is **complementary**: a proved policy/containment layer, not a competitor.
 
 ## Build (x86_64)
 

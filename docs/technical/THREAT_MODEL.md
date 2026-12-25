@@ -146,6 +146,17 @@ the claims of §7 that depend on it are void — this is stated, not hidden.
 | Availability/DoS of a Tier-B domain itself | by design, containment means the *core* survives — not that the isolated domain is always up. |
 | Full DO-178C safety certification | not a solo-developer target (see §1.1). |
 
+### 6.1 Side-channel and physical attacks (out of scope)
+
+- The SPARK proof covers **functional correctness and bounds**, not side-channels
+  (timing, power, EM, cache). No constant-time or masked execution is claimed.
+- The PQC layer is **not claimed** to be constant-time or masked.
+- Counterexample (HQC): codeword masking added to defeat a replay attack made a
+  power-analysis attack *more* successful — the probability of recovering the
+  secret rose from ~10⁻⁵⁵⁵ to ~1.0. "Protection" can make things worse.
+- Any countermeasure is added only after measurement on the target hardware, and
+  is recorded as a trusted assumption (not a proof claim).
+
 ---
 
 ## 7. Threat → mechanism → tier → mechanical check
@@ -413,6 +424,14 @@ returns `Success=False` without OOB.
 
 **R15 — IPC flood (audit H2).** MCS budgets do not gate IPC frequency.
 Liveness under P2 IPC flood is open.
+
+**SC1 — Side-channels not covered by the proof.** The SPARK proof establishes
+functional correctness and memory safety only; timing/power/EM/cache channels
+are unanalysed.
+
+**SC2 — Countermeasure behaviour depends on compiler and platform.** Constant-
+time and masking code is sensitive to `-O2`/`-O3` and to the target CPU; it can
+only be claimed after measurement on the specific target.
 
 ### 12.7 Corrections to §9 (Trusted list)
 
