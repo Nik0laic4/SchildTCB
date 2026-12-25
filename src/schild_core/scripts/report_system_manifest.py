@@ -93,6 +93,8 @@ def main() -> None:
     xu, xp = extract(BUILD_X86)
     au, ap = extract(BUILD_ARM)
     built = xu | au
+    # build artifacts under obj/ that are not source units (e.g. child_elf.S)
+    built -= {"childelf"}
     gpr_dirs = set()
     for g in GPRS:
         built |= extract_gpr(g)

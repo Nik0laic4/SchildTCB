@@ -75,6 +75,49 @@ witness = "run_hmac_kat.sh"
 [tier_b.units.Schild_Sha256_Compress]
 body = "on_proved"
 
+# C/ASM shims (second B pass) — off_ledgered seams, witnesses verified against
+# real artifacts (run_tests.sh containment markers; tools/sel4/fuzz manual harness;
+# arm64-net.yml). sel4_mmio is a coarse seam (2090 lines) — split deferred.
+[tier_b.units.NetServer]
+body = "off_ledgered"
+witness = "run_tests.sh (containment)"
+
+[tier_b.units.MLS_Server]
+body = "off_ledgered"
+witness = "run_tests.sh (containment)"
+
+[tier_b.units.Config_Daemon]
+body = "off_ledgered"
+witness = "run_tests.sh (containment)"
+
+[tier_b.units.FS_Daemon]
+body = "off_ledgered"
+witness = "run_tests.sh (containment)"
+
+[tier_b.units.Bootstrap]
+body = "off_ledgered"
+witness = "boot smoke test"
+
+[tier_b.units.Message_Info]
+body = "off_ledgered"
+witness = "tools/sel4/fuzz (manual)"
+
+[tier_b.units.Schild_Sel4_Syscalls]
+body = "off_ledgered"
+witness = "tools/sel4/fuzz (manual)"
+
+[tier_b.units.Sel4_Stubs]
+body = "off_ledgered"
+witness = "boot smoke test"
+
+[tier_b.units.Genet]
+body = "off_ledgered"
+witness = "arm64-net.yml"
+
+[tier_b.units.Sel4_Mmio]
+body = "off_ledgered"
+witness = "arm64-net.yml"
+
 [tier_b.units.UART]
 body = "off_ledgered"
 witness = "boot smoke"

@@ -2328,40 +2328,48 @@ files = ["audit_stub.c"]
 [[module]]
 name = "bootstrap"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 counterpart = true
 spark = "—"
+witness = "boot smoke test"
 dir = "tools/sel4/src"
 files = ["bootstrap.S"]
 
 [[module]]
 name = "bootstrap"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 counterpart = true
 spark = "—"
+witness = "boot smoke test"
 dir = "tools/sel4/src"
 files = ["bootstrap.c"]
 
 [[module]]
 name = "config_daemon"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 counterpart = true
 spark = "—"
+witness = "run_tests.sh (containment)"
 dir = "tools/sel4/src"
 files = ["config_daemon.S"]
 
 [[module]]
 name = "config_daemon"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 counterpart = true
 spark = "—"
+witness = "run_tests.sh (containment)"
 dir = "tools/sel4/src"
 files = ["config_daemon.c"]
 
@@ -2386,69 +2394,83 @@ files = ["elf_blobs.c"]
 [[module]]
 name = "fs_daemon"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 counterpart = true
 spark = "—"
+witness = "run_tests.sh (containment)"
 dir = "tools/sel4/src"
 files = ["fs_daemon.S"]
 
 [[module]]
 name = "fs_daemon"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 counterpart = true
 spark = "—"
+witness = "run_tests.sh (containment)"
 dir = "tools/sel4/src"
 files = ["fs_daemon.c"]
 
 [[module]]
 name = "message_info"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 spark = "—"
+witness = "tools/sel4/fuzz (manual)"
 dir = "tools/sel4/src"
 files = ["message_info.c"]
 
 [[module]]
 name = "mls_server"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 counterpart = true
 spark = "—"
+witness = "run_tests.sh (containment)"
 dir = "tools/sel4/src"
 files = ["mls_server.S"]
 
 [[module]]
 name = "mls_server"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 counterpart = true
 spark = "—"
+witness = "run_tests.sh (containment)"
 dir = "tools/sel4/src"
 files = ["mls_server.c"]
 
 [[module]]
 name = "netserver"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 counterpart = true
 spark = "—"
+witness = "run_tests.sh (containment)"
 dir = "tools/sel4/src"
 files = ["netserver.S"]
 
 [[module]]
 name = "netserver"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 counterpart = true
 spark = "—"
+witness = "run_tests.sh (containment)"
 dir = "tools/sel4/src"
 files = ["netserver.c"]
 
@@ -2485,9 +2507,11 @@ files = ["schild_sel4_ipc.c"]
 [[module]]
 name = "schild_sel4_syscalls"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 spark = "—"
+witness = "tools/sel4/fuzz (manual)"
 dir = "tools/sel4/src"
 files = ["schild_sel4_syscalls.S"]
 
@@ -2734,9 +2758,11 @@ files = ["child_start.S"]
 [[module]]
 name = "genet"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "pi4"
 spark = "—"
+witness = "arm64-net.yml"
 dir = "arm64/ada"
 files = ["genet.c"]
 
@@ -2780,18 +2806,22 @@ files = ["runtime_stubs.c"]
 [[module]]
 name = "sel4_mmio"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "pi4"
 spark = "—"
+witness = "arm64-net.yml"
 dir = "arm64/ada"
 files = ["sel4_mmio.c"]
 
 [[module]]
 name = "sel4_stubs"
 kind = "shim"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "pi4"
 spark = "—"
+witness = "boot smoke test"
 dir = "arm64/ada"
 files = ["sel4_stubs.c"]
 
