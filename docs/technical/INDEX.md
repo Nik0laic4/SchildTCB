@@ -59,6 +59,11 @@
 - `CHANGELOG.md` — история версий (v0.x → v0.86).
 - `DEVELOPMENT_VECTORS.md` — векторы разработки.
 
+### Case studies
+
+- `case-studies/T580_NETWORK.md` — T580 IRQ-driven I219-V bring-up: DMA/slots, stack/LPI,
+  BootInfo/BIOS, MSI/bound-notification — 4 root causes + lessons checklist.
+
 ### Прочее
 
 - `BOOT_COUNTER_DESIGN.md` — boot-counter (A/B-слоты).
