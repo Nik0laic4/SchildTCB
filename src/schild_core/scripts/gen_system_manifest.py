@@ -37,6 +37,16 @@ ROLE = {
     "schildarmroottask": "root_task",
 }
 
+# twin plan (Q3 review): canonical instance + where shared twins should live.
+# shared_target = None -> "dedup now" (drop the mirror); else "move to shared dir".
+TWIN_PLAN = {
+    "schildbadgeepoch":        {"canonical": "src/02_security", "shared_target": None},
+    "schildpassivedispatcher": {"canonical": "src/02_security", "shared_target": None},
+    "schildtokenbucket":       {"canonical": "src/02_security", "shared_target": None},
+    "schildipcmr":             {"canonical": "arm64/ada", "shared_target": "src/common"},
+    "schildipcmrc":            {"canonical": "arm64/ada", "shared_target": "src/common"},
+}
+
 
 def norm(name: str) -> str:
     return name.lower().replace("_", "").replace("-", "")
@@ -129,6 +139,7 @@ def main() -> None:
         rel = os.path.relpath(d, ROOT)
         dup = rel_of(n)
         role = ROLE.get(n)
+        plan = TWIN_PLAN.get(n)
 
         out.append("[[module]]")
         out.append(f'name = "{unit}"')
@@ -139,8 +150,17 @@ def main() -> None:
         if role:
             out.append(f'role = "{role}"')
         out.append(f'platform = "{p}"')
-        if dup:
-            out.append(f'{dup} = true')
+        if dup == "twin":
+            out.append("identical = true")
+            if plan:
+                if rel == plan["canonical"]:
+                    out.append("canonical = true")
+                else:
+                    out.append("mirror = true")
+                if plan.get("shared_target"):
+                    out.append(f'shared_target = "{plan["shared_target"]}"')
+        elif dup == "counterpart":
+            out.append("counterpart = true")
         out.append(f'spark = "{spark}"')
         if witness:
             out.append(f'witness = "{witness}"')
