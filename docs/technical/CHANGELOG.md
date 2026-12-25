@@ -1728,7 +1728,7 @@ passes all 18 markers. **IOMMU stays experimental/flaky; not a PASS.**
 
 ---
 
-### Verification snapshot (current, v0.64)
+### Verification snapshot (historical, v0.64 — see top for current)
 
 | Check | Result |
 |---|---|

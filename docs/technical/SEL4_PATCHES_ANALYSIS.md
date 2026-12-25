@@ -243,6 +243,9 @@ kernel (не модуль) и/или сократить `MaxNumBootinfoUntypedCa
 
 Rebase на seL4 **17.0.0** (вышел 30.10.2026): все **9/9 патчей** ложатся чисто
 (`git apply --check`; `max-num-drhu` перегенерирован — был бит hunk-счётчик).
+**Собираемая база — `355680d`** (master 2026-10-21, `scripts/build_sel4_kernel.sh`); патчи
+сверены на теге 17.0.0, но дерево собирается на `355680d`. План переезда на 17.0.0 —
+`START/DEFERRED_WORK.md` §4.
 Bootinfo-тест: в 4 КиБ (`seL4_BootInfoFrameSize`) влезает максимум **244** untyped-капа
 (`sizeof(seL4_BootInfo) = 184 + 16N`), поэтому `KernelMaxNumBootinfoUntypedCaps=500`
 требует рамки 8 КиБ — `seL4-bootinfo-8k-untyped.patch` **необходим**.
