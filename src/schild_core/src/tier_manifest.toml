@@ -55,7 +55,7 @@ witness = "net_build_oracle"
 
 [tier_b.units.Schild_Sha256_C]
 body = "off_ledgered"
-witness = "prove_kat.gpr"
+witness = "run_hmac_kat.sh"
 
 [tier_b.units.UART]
 body = "off_ledgered"
@@ -90,7 +90,8 @@ body = "on_proved"
 body = "on_proved"
 
 [tier_b.units.Schild_Elf_Loader]
-body = "on_proved"
+body = "off_ledgered"
+witness = "boot smoke test"
 
 [tier_b.units.Schild_Sel4_BootInfo]
 body = "off_ledgered"
@@ -98,15 +99,14 @@ witness = "boot smoke test"
 
 [tier_b.units.Schild_HMAC_SHA256]
 body = "off_ledgered"
-witness = "run_aes_kat.sh"
+witness = "run_hmac_kat.sh"
 
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"
 witness = "fs smoke test"
 
 [tier_b.units.Schild_Launch_Model]
-body = "off_ledgered"
-witness = "boot smoke test"
+body = "on_proved"
 
 [tier_b.units.Schild_Badge_Epoch]
 body = "on_proved"
