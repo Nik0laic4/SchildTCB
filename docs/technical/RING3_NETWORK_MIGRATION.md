@@ -86,8 +86,8 @@ Stack (`src/04_userland/schild_net_stack.adb`):
 4. NetServer uses MMIO at that vaddr.
    ✅ **Resolved** (Stage 8.1B) — `Map_NetServer_MMIO` in `schild_sel4_syscall.adb`:
    device-untyped localization (QEMU `0xFE800000`, offset 768 → BAR0 `0xFEB00000`),
-   retype 800×4K frames (in chunks of 256), `X86PageTableMap`(37) for the PT in
-   `[0x600000,0x800000)`, then `X86PageMap`(39) of 32 frames at `0x600000`.
+   retype 800×4K frames (in chunks of 256), `X86PageTableMap`(43) for the PT in
+   `[0x600000,0x800000)`, then `X86PageMap`(45) of 32 frames at `0x600000`.
    Driver: added `Init_MMIO (MMIO_VAddr)` (Ring 3 path, no PCI scan/`schild_map_mmio_2mb`/IOAPIC).
    Verified in QEMU: `NetServer MMIO map: OK`, 0 faults.
 
@@ -107,7 +107,7 @@ Stack (`src/04_userland/schild_net_stack.adb`):
 7. Endpoint `net_ep`; when a packet arrives the Root Task sends a "poll" request,
    NetServer replies with the processing result (or dumps the raw frame).
    ✅ **Resolved** (Stage 8.1D) — NetServer launched as a separate process
-   (`netserver.c` + `netserver.S`, endpoint `net_ep`@502, TCB@201, IPC buffer@204
+   (`netserver.c` + `netserver.S`, endpoint `net_ep`@4102 (Net_EP_Slot), TCB@4103 (Net_TCB_Slot), IPC buffer@4104 (Net_IPC_Slot)
    at 0x510000). Contract: MR[0]=op (0=init, 1=poll_rx), Reply MR[0]=status.
    Root Task `Call`(op=init) → NetServer `Recv` → `schild_net_init` (Init_MMIO +
    Net_Stack.Init) → `Reply status=0`. Verified in QEMU: 0 faults.
@@ -188,7 +188,7 @@ Verification (QEMU, `sel4_primary.iso`): `IPC Call... 1`,
 - ✅ **Parser in NetServer** (P1-8). `Schild_Net_Stack.Poll_And_Process` — the full
   EtherType dispatcher is called from `Net_Poll` instead of discarding the frame.
 - ✅ **CSpace isolation** (P0-1). Own CNode (`schild_sel4_cnode_mint`,
-  label 21): only `net_ep` and the fault cap. root-CNode depth = 64 (wordBits),
+  label 22): only `net_ep` and the fault cap. root-CNode depth = 64 (wordBits),
   the CPtr of a retyped CNode slot = `N << 60` (guardSize=0).
 - ✅ **VSpace isolation** (P0-1). Own ASID-bound PML4 (1 PDPT +
   1 PD + 2 PT): image (mint-duplicated frames, 36 pages), IPC buffer and MMIO are mapped.
@@ -203,4 +203,3 @@ Verification (QEMU, `sel4_primary.iso`): `IPC Call... 1`,
    the NetServer serves end-to-end TCP/HTTP on the T580 (IRQ-driven RX, badge
    `0xE1`).
 4. **Kernel**: ✅ `tcb-mdb` reverted (P0-2, root cause = object-zeroing RC1); IOMMU still to enable.
-

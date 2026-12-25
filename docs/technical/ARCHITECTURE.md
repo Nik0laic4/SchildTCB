@@ -3,8 +3,8 @@
 **Version:** v1.0.0-pre (Stage 12)  |  **Date:** 2026-08-16 (обновлено 2026-11-01)
 **Developer:** Ирганов А.Н.
 **NetServer isolation:** CSpace ✅ (own CNode) · VSpace ✅ (own ASID-bound PML4) · IRQ ✅ · DMA frame ✅ · crash-containment ✅
-**Build:** 184 объектов (public, bare-metal) + C + ASM → 0 ошибок
-**Root Task ELF:** ~239 KB (with NetServer)  |  **kernel.elf:** ~186 KB (nehalem, PRINTING=ON)
+**Build:** 215 объектов (public, bare-metal) + C + ASM → 0 ошибок
+**Root Task ELF:** ~951 KB (with NetServer)  |  **kernel.elf:** ~211 KB (nehalem, PRINTING=ON)
 
 ---
 
@@ -21,7 +21,7 @@ with an Ada/SPARK user-space environment (MLS policy formally verified; drivers 
 
 **Key characteristics:**
 - seL4 microkernel (GPL-2.0-only) — 186 KB; upstream-proofed, locally patched
-- Root Task in Ada/SPARK — ~239 KB (with NetServer)
+- Root Task in Ada/SPARK — ~951 KB (with NetServer)
 - Bell-LaPadula MLS (Multi-Level Security)
 - SPARK Level 4: MLS Bell-LaPadula policy proved (gnatprove 0 unproved)
 - Hardware platform: x86_64, QEMU, built on Linux
@@ -101,17 +101,17 @@ timeout 10 qemu-system-x86_64 -cdrom sel4_primary.iso \
 
 | Component | Size |
 |-----------|--------|
-| root_task.elf (Ada/SPARK, with NetServer) | ~239 000 bytes |
-| kernel.elf (seL4, C/ASM) | ~186 000 bytes |
+| root_task.elf (Ada/SPARK, with NetServer) | ~974 216 bytes |
+| kernel.elf (seL4, C/ASM) | ~216 568 bytes |
 | sel4_primary.iso | ~22 MB |
 
 ### 3.3. Source file stack
 
 | Language | Files | Purpose |
 |------|--------|------------|
-| Ada (.ads/.adb) | 189 | Kernel, drivers, SPARK modules (proof set; 183 compiled objects by default) |
-| C (.c) | 6 | seL4 IPC, runtime stubs, interrupts |
-| ASM (.S) | 3 | Entry point, syscall stubs, MLS server |
+| Ada (.ads/.adb) | 219 | Kernel, drivers, SPARK modules (proof set swept; 215 compiled objects) |
+| C (.c) | 11 | seL4 IPC, runtime stubs, interrupts |
+| ASM (.S) | 7 | Entry point, syscall stubs, MLS server |
 
 ---
 
@@ -207,16 +207,17 @@ Verified mandatory access control model (gnatprove, 0 unproved):
 
 ### 6.3. Cap slot map
 
+`Slot_Base = 4096` (выше boot-time untyped-региона). Канон — `SLOT_MAP.md`.
+
 | Slot | Purpose |
-|------|------------|
-| 1 | TCB (root task) |
-| 2 | CNode (12 bits = 4096 slots) |
-| 3 | VSpace (Page Directory) |
-| 10 | IPC Buffer Frame (seL4_CapInitThreadIPCBuffer) |
-| 100 | Fault Endpoint (root task) |
-| 199 | Fault Notification (MLS TCB) |
-| 200 | MLS TCB |
-| 501 | MLS Endpoint |
+|------|---------|
+| 1–10, 100 | boot-time initial-thread caps (kernel-created) |
+| 4096–4101 | MLS server (TCB/CSpace/VSpace/IPC buf/EP) |
+| 4102–4113 | NetServer (TCB/CSpace/VSpace/IPC buf/EP) |
+| 4114–4118 | fault/IRQ caps (IRQ_Ntfn 4116, IRQ_Handler 4117) |
+| 4119–4124 | Config daemon |
+| 6144–6157 | passive server (Service_EP 6144, IRQ_SC 6146, Timer_IRQ_Handler 6155, Ntfn_Timer_Badged 6156, Drop_Reply 6157) |
+| 9496 | Bootstrap_Unbind_Ntfn |
 
 ---
 
@@ -240,7 +241,7 @@ Verified mandatory access control model (gnatprove, 0 unproved):
 ```
 ==== Schild TCB Root Task (Ada/SPARK 2022) ====
 Node: 0 / 1
-CSpace: 2^12 slots
+CSpace: 2^14 slots
 Untyped: 50 caps
 ----- Memory Map -----
   #0: 0x00000000 .. 0x0009FC00  [RAM]
@@ -273,7 +274,7 @@ Total RAM: 510 MB
 | 8 | ICMP Handler | `Raw_Len in 8..65507` | ✅ |
 | 9 | Mount Manager | `Point.Ctx_Id = Target` | ✅ |
 
-**MLS Bell-LaPadula policy: 0 unproved (gnatprove). Root-task orchestration (W4): `schild_root_task.adb` `SPARK_Mode => On` (76 checks); `Schild_Launch_Model` / `Schild_HM_Model` (Level 4). Storage isolation (H86): NVMe + SchildFS run in the Ring 3 FS daemon (own PML4/CSpace, `[NVFS] Read-back VERIFY OK`, QEMU 25/25). HW/driver/crypto: `SPARK_Mode => Off`.**
+**MLS Bell-LaPadula policy: 0 unproved (gnatprove). Root-task orchestration (W4): `schild_root_task.adb` `SPARK_Mode => On` (76 checks); `Schild_Launch_Model` / `Schild_HM_Model` (Level 4). Storage isolation (H86): NVMe + SchildFS run in the Ring 3 FS daemon (own PML4/CSpace, `[NVFS] Read-back VERIFY OK`, QEMU 32/32). HW/driver/crypto: `SPARK_Mode => Off`.**
 
 ---
 
@@ -322,7 +323,7 @@ GPL-2.0-only. Третьесторонние компоненты — под с�
 2. **IOMMU/VT-d (DMA isolation)**: ⛔ upstream experimental/flaky (sporadic SC race,
    см. ROADMAP §4). PCI-scan + MSI-detect для устройств — уже ✅ W2 (I219-V через
    ECAM, MSI).
-3. **seL4 MCS**: ✅ QEMU-валидирован (temporal isolation: CPU budgets, timeouts —
+3. **seL4 MCS**: ✅ QEMU + T580 (v0.86 passive server) — temporal isolation: CPU budgets, timeouts —
    `Setup_MCS_Thread`, sporadic Config Daemon, `seL4_Fault_Timeout` via shared
    timeout endpoint). Формально верифицирован слабее ARM MCS (отражено в
    assurance-кейсе).

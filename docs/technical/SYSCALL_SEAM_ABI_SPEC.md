@@ -10,7 +10,7 @@
 
 Формально зафиксировать ABI «сшива» (`Schild_Sel4_Syscall`) — единственного
 места, где Ada/SPARK root task разговаривает с seL4-ядром. Сшив — **наибольший
-доверенный компонент** (тело `SPARK_Mode => Off`, 1767 строк; аудит C4/C10,
+доверенный компонент** (тело `SPARK_Mode => Off`, 2806 строк; аудит C4/C10,
 THREAT_MODEL AS6/R10). Баг здесь = побег из CSpace/VSpace.
 
 Порядок работ (по HANDOFF): **не переписывать**, а (1) зафиксировать ABI,
@@ -60,11 +60,12 @@ THREAT_MODEL AS6/R10). Баг здесь = побег из CSpace/VSpace.
 IOMMU: три доп. label'а вставляются перед `X86PageMap` → сдвиг +3 поздних
 (см. `LBL_X86*` в `schild_sel4_ipc.c`).
 
-## 5. Cap-slot map (root CNode 2^19)
+## 5. Cap-slot map (root CNode 2^14)
 
 `Slot_Base = 4096` (выше boot-time untyped-региона). См. `.ads` §слоты:
 MLS 4096–4101, NetServer 4102–4113, fault/IRQ 4114–4118, Config 4119–4124,
-shared/ECAM 4125–4127, MLS-rings 4130–4149, image frames 4224+, MMIO 4608+.
+shared/ECAM 4125–4127, MLS-rings 4130–4149, image frames 4224+, MMIO 4608+,
+passive server 6144–6157, Bootstrap_Unbind 9496.
 
 ## 6. Контрактованный интерфейс (выборка)
 

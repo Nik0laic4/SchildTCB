@@ -12,7 +12,7 @@
   214), MLS=199, Config=526. Crash-containment (`op=99`, reply then fault on
   unmapped `0xFFFFF000`) is demonstrated for **all four** domains (MLS, Config, NetServer, FS daemon), with the
   root task catching the fault via **blocking `Wait`** and restarting via
-  `Health_Monitor`. Markers enforced by `run_tests.sh` (23 markers).
+  `Health_Monitor`. Markers enforced by `run_tests.sh` (32 markers).
 - **`sel4_primary.iso` boots on the T580** (32 GB) as of 2026-10-04 (framebuffer
   console); the seL4 NetServer drives the real I219-V via ECAM+MSI (W2). See
   `CHANGELOG.md` / `ROADMAP.md` for the canonical current state.
@@ -90,6 +90,10 @@ Root Task (Ring 3)
 ```
 
 ## seL4 Invocation Labels (Stage 7.7 verified)
+
+> ⚠️ **Non-MCS labels (историческое, Stage 7.7).** Текущие MCS-метки (`schild_sel4_ipc.c`):
+> UntypedRetype=1, TCBWriteRegisters=3, TCBSetIPCBuffer=10, TCBSetSpace=11, TCBResume=13,
+> CNodeMint=22, X86PageTableMap=43, X86PageMap=45.
 
 | Label | Method | Extra Caps | Notes |
 |-------|--------|------------|-------|
@@ -174,7 +178,7 @@ Booting all finished, dropped to user space
 ==== Schild TCB Root Task (Ada/SPARK 2022) ====
 ==== seL4 BootInfo Resource Parser ====
 Node: 0 / 1                          ← single node
-CSpace: 2^19 slots                   ← 524288 capability slots
+CSpace: 2^14 slots                   ← 16384 capability slots
 Untyped: 50 caps                     ← 50 untyped memory regions
 ----- Memory Map -----
   #0: 0x0000000000000000 .. 0x00100000  1 MB   [dev]
@@ -228,17 +232,17 @@ qemu-system-x86_64 -cdrom sel4_primary.iso -nographic -m 512M -cpu max
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `tools/sel4/src/schild_sel4_syscalls.S` | 89 | Assembly syscall stubs (6 functions + NBRecv) |
-| `tools/sel4/src/schild_sel4_syscall.ads` | 94 | Ada spec — 7 syscall + Retype + TCBSetSpace |
-| `tools/sel4/src/schild_sel4_syscall.adb` | 105 | Ada body — Put_String + Init_Fault_Handler |
-| `tools/sel4/src/schild_sel4_bootinfo.ads` | 67 | BootInfo record (exact C layout, 50 untyped) |
-| `tools/sel4/src/schild_sel4_bootinfo.adb` | 50 | Put_Hex, Put_Dec, Put_Str |
-| `tools/sel4/src/schild_root_task.adb` | 93 | Root task — BootInfo + Stage 5 NBRecv loop |
-| `tools/sel4/src/rt_start.S` | 28 | Entry: RDI→global, 8KB stack, → Ada |
+| `tools/sel4/src/schild_sel4_syscalls.S` | 220 | Assembly syscall stubs |
+| `tools/sel4/src/schild_sel4_syscall.ads` | 765 | Ada spec — syscalls, slots, launch-* |
+| `tools/sel4/src/schild_sel4_syscall.adb` | 2806 | Ada body — launch, fault, passive |
+| `tools/sel4/src/schild_sel4_bootinfo.ads` | 70 | BootInfo record |
+| `tools/sel4/src/schild_sel4_bootinfo.adb` | 43 | Put_Hex, Put_Dec, Put_Str |
+| `tools/sel4/src/schild_root_task.adb` | 1149 | Root task |
+| `tools/sel4/src/rt_start.S` | 39 | Entry |
 | `tools/sel4/src/rt_linker.ld` | 7 | Linker: 0x400000, DISCARD .note |
-| `tools/sel4/src/message_info.c` | 7 | C: BootInfo ptr + __gnat_rcheck_* stubs |
-| `tools/sel4/src/schild_sel4_ipc.c` | 93 | C: IPC buffer ops, MR+extra caps, raw_send |
-| `tools/sel4/build_rt.sh` | 46 | User-space ELF build (Ada + C + ASM) |
+| `tools/sel4/src/message_info.c` | 132 | C: BootInfo ptr + __gnat_rcheck_* stubs |
+| `tools/sel4/src/schild_sel4_ipc.c` | 568 | C: IPC buffer ops, MR+extra caps, raw_send |
+| `tools/sel4/build_rt.sh` | 375 | User-space ELF build (Ada + C + ASM) |
 
 ## Stage 6: TCBSetSpace + Fault Handler (COMPLETED ✅)
 

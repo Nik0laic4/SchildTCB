@@ -56,7 +56,7 @@
 ### Roadmap и история
 
 - `ROADMAP.md` — дорожная карта (Блоки 2→3→4).
-- `CHANGELOG.md` — история версий (v0.x → v0.75).
+- `CHANGELOG.md` — история версий (v0.x → v0.86).
 - `DEVELOPMENT_VECTORS.md` — векторы разработки.
 
 ### Прочее

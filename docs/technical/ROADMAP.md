@@ -333,7 +333,7 @@ SchildFS I/O). Далее: крипто (`aes_*`/`sha_*`/`hmac_sha256`).
    - ✅ (8) **R15 maintenance-цикл на Pi 4 (Step 1) — валидирован** (2026-12-20): ARM generic timer PPI 30 → `schild_maintenance_advance` → `genet_signal` (badge 42) → `sel4_nbwait` → re-arm, `Deadline_Ticks=3000`. Найден + исправлен баг `sel4_nbwait` (`-6` Reply → `-8` NBRecv); ABI: badge в x0, info в x1; CPtr ребёнка = raw-индекс; DNS-фаза из `genet_net_run_attached` убрана. Железо: `maint: badge 2a` → `genet child: OK`.
 
 Детали и gotchas — `docs/technical/ARM64_VIRTIO_NET.md`; журнал GENET —
-`docs/technical/CHANGELOG.md` (v0.60–v0.75); трассируемость — `REQUIREMENTS_ARM64_NET.md` §6.
+`docs/technical/CHANGELOG.md` (v0.60–v0.86); трассируемость — `REQUIREMENTS_ARM64_NET.md` §6.
 
 ---
 

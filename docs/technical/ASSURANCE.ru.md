@@ -76,7 +76,7 @@ FS-демон — Tier B, **не** часть Верифицированного
 |-------|-----------------------|------------------------|
 | Tier-A модули не имеют unproved VCs | `bash scripts/prove_kernel.sh` | `not-proved: 0` (канонические метрики — сгенерированный блок ниже) |
 | Level-4 proof-юниты root-задачи доказаны (8: 1 демон + 7 библиотек/моделей) | `bash scripts/verify.sh` | "all verification conditions proved" (`not-proved: 0`) |
-| Ядро собирается чисто | `SCHILD_PROFILE=public ./build.sh` | 184 объекта, 0 ошибок |
+| Ядро собирается чисто | `SCHILD_PROFILE=public ./build.sh` | 215 объектов, 0 ошибок |
 | Цепочка загрузки работает | `SKIP_BUILD=1 SEL4_PRIMARY=0 bash scripts/run_tests.sh` | PASS (Long Mode → e1000e → SMP → MLS → :80) |
 | Сетевой стек раздаёт HTTP | QEMU + ThinkPad T580 | end-to-end (ARP → IPv4 → TCP → HTTP) |
 | Фатальный фолт перезагружает, не зависает | `runtime_stubs.c` / `interrupt_handlers.c` | сброс i8042 на всех фатальных обработчиках |
@@ -332,7 +332,7 @@ UART через `Schild_Log` убирает оставшийся шов набл
 
 ```bash
 cd src/schild_core
-SCHILD_PROFILE=public ./build.sh                          # сборка (184 объекта, 0 ошибок)
+SCHILD_PROFILE=public ./build.sh                          # сборка (215 объектов, 0 ошибок)
 SKIP_BUILD=1 SEL4_PRIMARY=0 bash scripts/run_tests.sh      # boot smoke-тест
 bash scripts/verify.sh                                      # Level-4 gnatprove (падает на unproved)
 bash scripts/prove_kernel.sh                                # полный SPARK-проход → not-proved: 0
@@ -344,7 +344,7 @@ bash scripts/prove_kernel.sh                                # полный SPARK
 
 | Риск | Сценарий атаки | Митигация (сегодня) | Блокирующая зависимость |
 |---|---|---|---|
-| **C4** syscall-шов (1475 строк SPARK_Off + C-шимы) | баг шва ломает Tier-A изоляцию (корень доверия) | code review; шов — корень доверия каждого Tier-A claim | **C4 fuzzing** (планово, `C4_FUZZING_PLAN.md`) |
+| **C4** syscall-шов (2806 строк SPARK_Off + C-шимы) | баг шва ломает Tier-A изоляцию (корень доверия) | code review; шов — корень доверия каждого Tier-A claim | **C4 fuzzing** (планово, `C4_FUZZING_PLAN.md`) |
 | **AS8** 7 локальных патчей seL4 | патч регрессирует доказанное свойство ядра | per-patch review; полный анализ в `SEL4_PATCHES_ANALYSIS.md` | **апстрим-попытка** (framebuffer/bootinfo) |
 | **C9** heartbeat detect-not-recover | ~~зависания демонов детектятся, но не авто-восстанавливаются~~ | `Health_Ok[D]=False` → failover boot-менеджера + **H90-A**: MCS timeout-fault → рестарт `Health_Monitor` | **митигировано (H90-A, 2026-11-20)** |
 | **H112** MLS/Config в root CNode | ~~скомпрометированные MLS/Config сигналят `IRQ_Ntfn`/`Timeout_EP`/`Root_Fault_EP` (fake-fault)~~ | **митигировано (2026-11-19):** MLS/Config получили свой CSpace (CNode 4128/4129) с минимальными caps | — (закрыто) |
@@ -360,6 +360,6 @@ bash scripts/prove_kernel.sh                                # полный SPARK
 - **M20 (test-only fault injection) — закрыто:** `op=98`/`op=99` вынесено за `#ifdef SCHILD_SELFTEST` (default off; `run_tests` ставит `=1` для selftest). Демонные обработчики и fault-write вырезаны препроцессором; Ada-драйвер гейтится `schild_selftest_enabled()`. Production boot — без fault-инжекции.
 - **C8 (персистентность boot-счётчика, латентно):** NVMe I/O отложен (нет `Read_Block`/`Write_Block` — `BOOT_COUNTER_DESIGN` §5), так что C8 не активен. Когда NVMe persistence появится, boot-счётчик должен читаться Tier A напрямую (вариант a), не через Tier-B NVMe-драйвер — иначе золотое правило ломается. Отложен бессрочно до IOMMU или Tier-A-контролируемого хранилища счётчика.
 - **C9 heartbeat (liveness-detect + H90-A recover):** root-задача поллит 4 per-domain ping-notification (badge-OR-безопасно — один объект на домен, demux по слоту) и обновляет `Last_Seen[D]` через RDTSC (HPET-калиброванный `cycles/us`). Детектит зависание (`Health_Ok[D]=False`) и, начиная с H90-A, восстанавливает: FS-демон после init-mount работает на sporadic SC (budget < period), поэтому зависший busy-wait перерасходует бюджет и поднимает `seL4_Fault_Timeout`; root поллит общий `Timeout_EP` и вызывает `Health_Monitor` по таймауту (рестарт). Порог RDTSC предполагает single-core / синхронизированный TSC; на SMP с несинхронизированным TSC возможны ложные срабатывания (текущий таргет — 1 ядро). `Health_Status` boot-менеджера переименован в `NetServer_Alive`/`MLS_Alive`: «alive» = heartbeat-liveness, **не** functional; MLS functional probe (`Call_IPC(MLS_EP, op=2, target=4) → 1`) гейтится по heartbeat + throttled 5 с, но блокирующий (H90 покрывает FS persist-путь; MLS-probe остаётся гейтед, не обёрнут таймаутом). Сетевой functional probe (NIC link/RX/TX) остаётся pending. **Residual Д3:** сам поток detect — runtime (тестируется run_tests), не доказан формально — SPARK помечает записи `Last_Seen`/`Health_Ok` как unused assignment в бесконечном главном цикле; вынести health-цикл в доказуемый пакет `schild_health_monitor` — запланировано.
-- **C4 (syscall-шов):** Tier-A security-свойства держатся условно на корректности шва, который доверяется, не доказывается (1475 строк SPARK_Off + C-шимы). Это главный residual Tier-A claims.
+- **C4 (syscall-шов):** Tier-A security-свойства держатся условно на корректности шва, который доверяется, не доказывается (2806 строк SPARK_Off + C-шимы). Это главный residual Tier-A claims.
 - **AS8 (локальные патчи seL4):** 7 патчей изменяют формально верифицированное ядро (SMAP, object-zeroing, framebuffer ×3, bootinfo-8k, max-num-drhu, load-image). Каждый reviewed, но не re-proven; апстрим-гарантия верификации переносится лишь частично. Полный анализ, классификация рисков и архитектурный путь к чистому апстрим-ядру — в [`SEL4_PATCHES_ANALYSIS.md`](SEL4_PATCHES_ANALYSIS.md). Принято как задокументированный residual; минимизация ведётся в `ROADMAP.md`.
 - **H112 (MLS/Config CSpace не изолирован) — митигировано (2026-11-19):** MLS и Config-демоны раньше работали в root CNode (`CNode_Slot=2`), а не в собственном CSpace, поэтому скомпрометированные MLS/Config могли `seL4_Signal` любую notification в root CSpace — `IRQ_Ntfn` (фейковый IRQ), `Timeout_EP` (фейковый budget overrun), `Root_Fault_EP` (фейковый domain fault). Исправлено: каждый получил 4-радиксный CNode (4128/4129) только с mint'нутыми ep/reply/ping caps, `TCB_Set_Fault_Handler` использует свой CSpace. Вектор fake-fault закрыт.
