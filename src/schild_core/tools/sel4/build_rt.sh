@@ -114,7 +114,7 @@ for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boo
     SF="src/${src}.adb"
     [ -f "$OVERLAY/${src}.adb" ] && SF="$OVERLAY/${src}.adb"
     if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
-        -I"$OBJ" -I../../arm64/ada -aI../../hal/t580 -I../../hal/common -Isrc -I../../src -I../../src/03_crypto -I../../src/01_hardware -I../../src/04_userland \
+        -I"$OBJ" -I../../arm64/ada -I../../hal/t580 -I../../hal/common -Isrc -I../../src -I../../src/03_crypto -I../../src/01_hardware -I../../src/04_userland \
         -o "$OBJ/${src}.o" "$SF" 2>&1; then
         echo "  [RT] ERROR: ${src}.adb"
         exit 1
@@ -123,7 +123,7 @@ done
 
 # e1000e + network stack + parsers (Ring 3 NetServer) — from the core tree.
 # schild_net_types is a spec-only package (compiled with its dependents).
-DRV_INC="-I$OBJ -I../../arm64/ada -aI../../hal/t580 -I../../hal/common -Isrc -I../../src -I../../src/01_hardware -I../../src/03_crypto -I../../src/04_userland"
+DRV_INC="-I$OBJ -I../../arm64/ada -I../../hal/t580 -I../../hal/common -Isrc -I../../src -I../../src/01_hardware -I../../src/03_crypto -I../../src/04_userland"
 for spec in \
      ../../src/04_userland/schild_net_config \
      ../../src/schild_uart_driver \
@@ -139,6 +139,8 @@ for spec in \
      ../../src/04_userland/schild_elf_core \
      ../../src/04_userland/schild_schild_fs \
      ../../src/04_userland/schild_net_stack \
+     ../../arm64/ada/schild_net_core \
+     ../../src/04_userland/schild_net_glue \
      src/schild_fs_server; do
     b="$(basename "$spec")"
     if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
@@ -243,6 +245,7 @@ done
     "$OBJ/schild_net_server.o" "$OBJ/schild_e1000e.o" \
     "$OBJ/schild_arp_handler.o" "$OBJ/schild_ipv4_handler.o" "$OBJ/schild_tcp_handler.o" \
     "$OBJ/schild_http_core.o" "$OBJ/schild_http_server.o" "$OBJ/schild_net_stack.o" "$OBJ/schild_net_config.o" \
+    "$OBJ/schild_net_core.o" "$OBJ/schild_net_glue.o" \
     "$OBJ/schild_pci_scanner.o" "$OBJ/schild_net_runtime.o" "$OBJ/schild_sha256_compress.o" "$OBJ/schild_hmac_sha256.o" \
     "$OBJ/schild_mls_policy.o" "$OBJ/schild_config_daemon.o" \
     "$OBJ/schild_sel4_ipc.o" "$OBJ/schild_sel4_syscalls.o" "$OBJ/message_info.o" \
@@ -293,6 +296,8 @@ done
     "$OBJ/schild_elf_core.o" \
     "$OBJ/schild_schild_fs.o" \
     "$OBJ/schild_net_stack.o" \
+    "$OBJ/schild_net_core.o" \
+    "$OBJ/schild_net_glue.o" \
     "$OBJ/schild_fs_server.o" \
     "$OBJ/schild_net_config.o" \
     "$OBJ/schild_sel4_syscalls.o" \
@@ -347,6 +352,8 @@ echo "  [RT] root_task.elf: $(wc -c < root_task.elf) bytes"
     "$OBJ/schild_elf_core.o" \
     "$OBJ/schild_schild_fs.o" \
     "$OBJ/schild_net_stack.o" \
+    "$OBJ/schild_net_core.o" \
+    "$OBJ/schild_net_glue.o" \
     "$OBJ/schild_fs_server.o" \
     "$OBJ/schild_net_config.o" \
     "$OBJ/schild_sel4_syscalls.o" \

@@ -5,6 +5,7 @@ with System; with Interfaces; with Schild_Net_Types;
 with Schild_Uart_Driver; with Schild_E1000e;
 with Schild_Arp_Handler; with Schild_Ipv4_Handler;
 with Schild_Tcp_Handler; with Schild_Http_Server;
+with Schild_Net_Core;   with Schild_Net_Glue;
 
 package body Schild_Net_Stack with SPARK_Mode => Off is
    use Interfaces;
@@ -138,18 +139,35 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
    end Run_Loop;
 
    procedure Handle_Arp (Rx_Buf : E; Rx_Len : Unsigned_16) is
-      Plen : constant Integer := Integer (Rx_Len) - 14;
-      Arp_Raw : B (0 .. Plen - 1);
-      Arp_Pkt : Schild_Arp_Handler.Arp_Packet;
-      Arp_OK  : Boolean;
+      --  Option A: the proved crate parser reads the FULL Ethernet+ARP frame at
+      --  absolute offsets; the substantive checks move here (the thin glue).
+      Crate_Buf : Schild_Net_Core.Byte_Array;
+      Arp_Frame : Schild_Net_Core.Arp_Frame;
+      Opcode    : Unsigned_16;
+      Target_IP : Unsigned_32;
+      Arp_Pkt   : Schild_Arp_Handler.Arp_Packet;
       Reply_Buf : B (0 .. 41);
       Reply_Len : Unsigned_16;
       Tx_Buf    : E (0 .. 41);
    begin
-      for J in Arp_Raw'Range loop Arp_Raw (J) := Rx_Buf (14 + J); end loop;
-      Schild_Arp_Handler.Parse_Arp (Arp_Raw, Arp_Pkt, Arp_OK);
-      if Arp_OK and then Arp_Pkt.Operation = Schild_Arp_Handler.ARP_Request
-        and then Arp_Pkt.Target_IP = Schild_Arp_Handler.Our_IP then
+      --  Type adapter: the crate's Byte_Array is a fixed 0..2047 named type;
+      --  the x86 RX buffer is Schild_E1000e.Unsigned_8_Array.  Copy once.
+      for J in 0 .. 2047 loop
+         Crate_Buf (J) := Rx_Buf (J);
+      end loop;
+      Arp_Frame := Schild_Net_Core.Parse_Arp (Crate_Buf, Natural (Rx_Len));
+      Opcode    := Schild_Net_Glue.To_U16 (Arp_Frame.Opcode);
+      Target_IP := Schild_Net_Glue.To_U32 (Arp_Frame.Target_Ip);
+      if Opcode = Schild_Arp_Handler.ARP_Request
+        and then Target_IP = Schild_Arp_Handler.Our_IP then
+         --  Reconstruct the combined request record for the unchanged TX builder.
+         Arp_Pkt := (HW_Type => 0, Proto_Type => 0, HW_Len => 6, Proto_Len => 4,
+                     Operation => 0, Sender_MAC => (others => 0),
+                     Sender_IP => 0, Target_MAC => (others => 0), Target_IP => 0);
+         for J in 0 .. 5 loop
+            Arp_Pkt.Sender_MAC (J) := Arp_Frame.Sender_Mac (J);
+         end loop;
+         Arp_Pkt.Sender_IP := Schild_Net_Glue.To_U32 (Arp_Frame.Sender_Ip);
          declare
             Drv_MAC : constant Schild_E1000e.Mac_Addr := Schild_E1000e.Get_MAC;
             Our_MAC : Schild_Arp_Handler.Mac_Addr;

@@ -92,6 +92,17 @@ for d in $ADA_DIRS; do
     fi
   done
 done
+# HAL Stage 3 (Option A): the proved Schild_Net_Core lives in arm64/ada; the
+# x86 net_stack now calls it, so compile it into the bare-metal object dir too
+# (the bare-metal link uses a wildcard over $O/*.o).
+"$TOOL/gcc" -c --RTS="$RTS" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
+  $GEN_INC -I"$O" -Iarm64/ada -Isrc -Isrc/01_hardware -Isrc/02_security -Isrc/03_crypto -Isrc/04_userland -Ihal/t580 -Ihal/common \
+  -o "$O/schild_net_core.o" arm64/ada/schild_net_core.adb >"$O/schild_net_core.log" 2>&1
+if [ $? -ne 0 ]; then
+  echo "  ERROR: arm64/ada/schild_net_core.adb"
+  cat "$O/schild_net_core.log"
+  errors=$((errors+1))
+fi
 echo "  Ada: $(ls $O/*.o 2>/dev/null | wc -l) objects, $errors errors"
 if [ $errors -gt 0 ]; then
    echo "  ERROR: $errors Ada unit(s) failed to compile — aborting build." >&2
