@@ -153,8 +153,10 @@ begin
    if R /= 0 then return; end if;
    R := Page_Map (Bootstrap_IPC_Frame_Slot, Bootstrap_PML4_Slot, 16#500000#);
    if R /= 0 then return; end if;
-   R := Retype_Object (UT, Object_Endpoint, 0, CNode_Slot, 0, Bootstrap_Fault_EP_Slot, 1);
-   if R /= 0 then return; end if;
+    R := Retype_Object (UT, Object_Endpoint, 0, CNode_Slot, 0, Bootstrap_Fault_EP_Slot, 1);
+    if R /= 0 then return; end if;
+    R := Retype_Object (UT, Object_Notification, 0, CNode_Slot, 0, Bootstrap_Unbind_Ntfn_Slot, 1);
+    if R /= 0 then return; end if;
 
    R := SchedControl_ConfigureFlags (BI.SchedControl_Start, Bootstrap_SC_Slot,
                                      50_000, 50_000, 0, 0, 0);
@@ -168,13 +170,25 @@ begin
    if R /= 0 then return; end if;
    R := TCB_Set_IPC_Buffer (Bootstrap_TCB_Slot, Bootstrap_IPC_Frame_Slot, 16#500000#);
    if R /= 0 then return; end if;
-   R := TCB_Write_Registers (Bootstrap_TCB_Slot, Load_Entry, 16#404018#);
-   if R /= 0 then return; end if;
-   R := TCB_Resume (Bootstrap_TCB_Slot);
-   if R /= 0 then return; end if;
-   Debug_Put (83);  -- 'S': Resume OK
-   -- Block on the fault EP to catch the root task's fault, then dump the
-   -- fault address (MR[0]) as 5 bytes (hex, big-endian).
+    R := TCB_Write_Registers (Bootstrap_TCB_Slot, Load_Entry, 16#404018#);
+    if R /= 0 then return; end if;
+    -- Raise the child's priority to the max (255, same as the initial thread) so
+    -- it is NOT preempted after Send(unbind-signal): it must reach Recv(Service_EP)
+    -- (BlockedOnReceive) before the bootstrap unbinds its SC, otherwise the bound
+    -- notification donation (sendSignal -> maybeDonateSchedContext) never fires.
+    R := TCB_Set_Priority (Bootstrap_TCB_Slot, 1, 255);
+    if R /= 0 then return; end if;
+    R := TCB_Resume (Bootstrap_TCB_Slot);
+    if R /= 0 then return; end if;
+    Debug_Put (83);  -- 'S': Resume OK
+    -- Wait for the root task's "unbind me" signal, then unbind its SC: a thread
+    -- cannot unbind its OWN SC in seL4 MCS (decode forbids scTcb == ksCurThread),
+    -- so the bootstrap does it while the root task is about to block on Recv.
+    R := Wait (Bootstrap_Unbind_Ntfn_Slot);
+    R := SchedContext_Unbind (Bootstrap_SC_Slot);
+    Debug_Put (85);  -- 'U': passive unbind done
+    -- Block on the fault EP to catch the root task's fault, then dump the
+    -- fault address (MR[0]) as 5 bytes (hex, big-endian).
    declare
       function Recv (Src : Cap_Ref; Reply : Cap_Ref) return Unsigned_64
         with Import, Convention => C, External_Name => "schild_sel4_recv";

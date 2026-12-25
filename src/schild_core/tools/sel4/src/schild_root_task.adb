@@ -63,7 +63,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
            Global => null;
 
    --  R15 Step 3: mint the Service_EP into each daemon's own CSpace (slot 4,
-   --  badge = epoch | bit 63).  Off (trusted seam): the Allocate_Badge /
+   --  badge = epoch | bit 62).  Off (trusted seam): the Allocate_Badge /
    --  CNode_Mint sequence is mechanism, not a proof target.
    procedure Mint_Service_EP_To_Domains (Service_EP : Schild_Sel4_Syscall.Cap_Ref)
      with Global => null, Pre => Service_EP > 0;
@@ -82,15 +82,15 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       end Do_Mint;
    begin
       Allocate_Badge (Epoch);
-      Do_Mint (Schild_Sel4_Syscall.Net_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
+      Do_Mint (Schild_Sel4_Syscall.Net_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
       Allocate_Badge (Epoch);
-      Do_Mint (Schild_Sel4_Syscall.MLS_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
+      Do_Mint (Schild_Sel4_Syscall.MLS_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
       Allocate_Badge (Epoch);
-      Do_Mint (Schild_Sel4_Syscall.Config_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
+      Do_Mint (Schild_Sel4_Syscall.Config_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
       Allocate_Badge (Epoch);
-      Do_Mint (Schild_Sel4_Syscall.FS_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
+      Do_Mint (Schild_Sel4_Syscall.FS_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
       Allocate_Badge (Epoch);
-      Do_Mint (Schild_Sel4_Syscall.Flooder_CSpace_Slot, Word (Epoch) or 16#8000_0000_0000_0000#);
+      Do_Mint (Schild_Sel4_Syscall.Flooder_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
    end Mint_Service_EP_To_Domains;
 
    --  Stage 8.5: passive-server (MCS).  The root task gives up its own SC and
@@ -106,12 +106,14 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       Untyped_Slot    : Schild_Sel4_Syscall.Cap_Ref := 0;
       Badge           : Word := 0;
       Info            : Word := 0;
-      Client_Bit      : constant Word := 16#8000_0000_0000_0000#;  -- bit 63 (client)
+      Client_Bit      : constant Word := 16#4000_0000_0000_0000#;  -- bit 62 (client)
       Action          : Dispatch_Action;
       Buckets         : Bucket_Table := (others => (Tokens => 16, Capacity => 16));
       R               : Word := 0;
       Drop_Seen       : Word := 0;
       Sla_Seen        : Word := 0;
+      Irq_Seen        : Word := 0;
+      Tick_Count      : Word := 0;
    begin
       --  Fail-closed helper: any init error halts BEFORE we unbind the SC.
       --  (The Cap_Space ghost model is proof-only and erased at runtime; the
@@ -148,7 +150,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       if R /= 0 then Put_Str ("[PASSIVE] init fail: IRQ_SC" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
 
       --  R15 Step 3: mint the Service_EP into each daemon's own CSpace
-      --  (slot 4, badge = epoch | bit 63) so the daemons can Call the passive
+      --  (slot 4, badge = epoch | bit 62) so the daemons can Call the passive
       --  server.  Minted here (after the Service_EP exists) rather than before
       --  TCB_Resume: the daemons resume during Stages 7.7-8.2 and do not use
       --  the Service_EP until the R15 SLA test.
@@ -181,10 +183,15 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       R := Schild_Sel4_Syscall.SchedControl_ConfigureFlags
         (BI.SchedControl_Start, IRQ_SC_Slot, 500, 10_000, 0, 0, 0);
       if R /= 0 then Put_Str ("[PASSIVE] init fail: cfgflags" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
-      R := Schild_Sel4_Syscall.SchedContext_Bind (IRQ_SC_Slot, IRQ_Ntfn_Slot);
-      if R /= 0 then Put_Str ("[PASSIVE] init fail: SC bind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
-      R := Schild_Sel4_Syscall.TCB_Bind_Notification (1, IRQ_Ntfn_Slot);
-      if R /= 0 then Put_Str ("[PASSIVE] init fail: TCB bind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+       --  Bind the SC and the TCB to the ORIGINAL (non-badged) notification
+       --  cap: the badge travels on the Signal/mint cap, not on the bind cap.
+       R := Schild_Sel4_Syscall.SchedContext_Bind (IRQ_SC_Slot, Schild_Sel4_Syscall.IRQ_Ntfn_Slot);
+       Put_Str ("[PASSIVE] SC bind raw="); Put_Hex (R); Put_Str (ASCII.CR & ASCII.LF);
+       if R /= 0 then Put_Str ("[PASSIVE] init fail: SC bind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+        R := Schild_Sel4_Syscall.TCB_Bind_Notification
+          (Schild_Sel4_Syscall.Bootstrap_TCB_Slot, Schild_Sel4_Syscall.IRQ_Ntfn_Slot);
+       Put_Str ("[PASSIVE] TCB bind raw="); Put_Hex (R); Put_Str (ASCII.CR & ASCII.LF);
+       if R /= 0 then Put_Str ("[PASSIVE] init fail: TCB bind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
 
       --  R15 Step 1: program the PIT (~100 Hz / 10 ms) before the thread goes
       --  passive.  Active syscalls must complete before SchedContext_Unbind.
@@ -223,21 +230,32 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       --  The op-6 busy-poll (for(;;) poll()) is gone — it burned the MCS budget.
       Put_Str ("[NET] IRQ-driven serving" & ASCII.CR & ASCII.LF);
 
-      --  Last active step: unbind the initial SC -> the thread is passive.
-      R := Schild_Sel4_Syscall.SchedContext_Unbind (14);
-      if R /= 0 then Put_Str ("[PASSIVE] init fail: SC unbind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
+       --  A thread cannot unbind its own SC in seL4 MCS, so signal the bootstrap
+       --  (initial thread) to do SchedContext_Unbind(Bootstrap_SC_Slot) while we
+       --  block on Recv(Service_EP) below.  After that the bound notification
+       --  donates IRQ_SC_Slot on each wake (HPET + e1000e).
+       R := Schild_Sel4_Syscall.Send (Schild_Sel4_Syscall.Bootstrap_Unbind_Ntfn_Slot);
+       if R /= 0 then Put_Str ("[PASSIVE] init fail: unbind signal" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
 
       Put_Str ("[PASSIVE] entering passive server loop" & ASCII.CR & ASCII.LF);
 
       --  Single blocking point at the TOP of each iteration (no double Recv).
-                 Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
+                  Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
+      Put_Str ("[PASSIVE] first badge=0x"); Put_Hex (Badge); Put_Str (ASCII.CR & ASCII.LF);
       loop
          pragma Loop_Invariant ((for all I in Domain_Index =>
                                    Buckets (I).Tokens <= Buckets (I).Capacity));
          pragma Loop_Invariant (Drop_Seen <= 1);
          pragma Loop_Invariant (Sla_Seen <= 1);
+         pragma Loop_Invariant (Irq_Seen <= 1);
          if (Badge and Client_Bit) = 0 then
-            --  IRQ-word (badge 0x0001): e1000e IRQ + periodic maintenance, then Recv.
+             --  Bound notification: no client bit 62, IRQ badges 0x1/0x2 ORed in
+             --  the low bits.  Handle each source independently.
+             if Irq_Seen = 0 then
+                Irq_Seen := 1;
+                Put_Str ("[PASSIVE] first irq badge=0x"); Put_Hex (Badge);
+                Put_Str (ASCII.CR & ASCII.LF);
+             end if;
             if (Badge and 1) /= 0 then
                Put_Str ("[IRQ] e1000e interrupt" & ASCII.CR & ASCII.LF);
                if Health_Ok (1) then
@@ -251,11 +269,14 @@ procedure Schild_Root_Task with SPARK_Mode => On is
                begin null; end;
             end if;
 
-            --  Timer IRQ (bit 1): periodic HPET tick; Ack the timer handler.
-            --  Maintenance below runs on every wake (e1000e + timer + client).
-            if (Badge and 2) /= 0 then
-               Put_Str ("[TIMER] tick" & ASCII.CR & ASCII.LF);
-               Schild_Sel4_Syscall.Clear_Timer_ISR;
+             --  Timer IRQ (bit 1): periodic HPET tick; Ack the timer handler.
+             --  Maintenance below runs on every wake (e1000e + timer + client).
+             if (Badge and 2) /= 0 then
+                Tick_Count := Tick_Count + 1;
+                if (Tick_Count mod 100) = 0 then
+                   Put_Str ("[TIMER] tick x100" & ASCII.CR & ASCII.LF);
+                end if;
+                Schild_Sel4_Syscall.Clear_Timer_ISR;
                --  Drive the keepalive (gratuitous ARP ~15 s) even when the wire
                --  is idle: poll_rx runs Keepalive_Tick (self-throttled), so a
                --  cheap call on every tick is enough and the NetServer stays
@@ -308,25 +329,25 @@ procedure Schild_Root_Task with SPARK_Mode => On is
                Check_Interval : constant Word := 100_000 * Schild_Sel4_Syscall.Get_Cycles_Per_Us;
                Now            : Word := RDTSC;
             begin
-               if Last_Check = 0 or else Now - Last_Check > Check_Interval then
-                  Last_Check := Now;
-                  Update_Health (Now, Threshold, Grace_Until, Last_Seen, Health_Ok);
+                if Last_Check = 0 or else Now - Last_Check > Check_Interval then
+                   Last_Check := Now;
+                   Update_Health (Now, Threshold, Grace_Until, Last_Seen, Health_Ok);
                end if;
             end;
 
             Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Reply_Obj_Slot);
          else
-            --  Client Call (Epoch_Badge or bit 63): proven dispatch decision.
+            --  Client Call (Epoch_Badge or bit 62): proven dispatch decision.
              Schild_Passive_Dispatcher.Dispatch
                (Buckets, Schild_Passive_Dispatcher.Badge_Index (Epoch_Badge (Badge)),
                 True, Action);
              if Action = Drop then
                 --  Bucket empty: Recv overwrites the reply, the flooder stays
                 --  blocked in BlockedOnReply (never spends our budget).
-                if Drop_Seen = 0 then
-                   Drop_Seen := 1;
-                   Put_Str ("[FLOOD-R15] drop ok" & ASCII.CR & ASCII.LF);
-                end if;
+                  if Drop_Seen = 0 then
+                     Drop_Seen := 1;
+                     Put_Str ("[FLOOD-R15] drop ok" & ASCII.CR & ASCII.LF);
+                  end if;
                 Badge := Schild_Sel4_Syscall.Recv (Service_EP_Slot, Drop_Reply_Obj_Slot);
              else
                 --  Client within budget: reply + next receive in one syscall.
@@ -912,13 +933,13 @@ begin
       T1 : Word := 0;
       R  : Word := 0;
    begin
-      for J in 1 .. 1_000 loop          -- warm-up: prime endpoint + branch
-         R := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 4, 0);
+       for J in 1 .. 1_000 loop          -- warm-up: prime endpoint + branch
+          R := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 4, 0);
       end loop;
       T0 := RDTSC;
-      for J in 1 .. N loop
-         R := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 4, 0);
-      end loop;
+       for J in 1 .. N loop
+          R := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 4, 0);
+       end loop;
       T1 := RDTSC;
       Put_Str ("[BENCH] IPC Call/Reply:" & ASCII.CR & ASCII.LF);
       Put_Str ("[BENCH]   iterations="); Put_Dec (Word (N));
@@ -1019,18 +1040,20 @@ begin
    begin
       null;
    end;
-   declare
-      Badge : Word := Schild_Sel4_Syscall.Wait (MLS_Fault_Slot);
-   begin
-      Schild_Sel4_Syscall.Health_Monitor (Schild_Sel4_Syscall.HM_MLS);
+    declare
+       Badge : Word := Schild_Sel4_Syscall.Wait (MLS_Fault_Slot);
+       pragma Unreferenced (Badge);
+    begin
+       Schild_Sel4_Syscall.Health_Monitor (Schild_Sel4_Syscall.HM_MLS);
       Put_Str ("[HM] MLS server escalated to STOP" & ASCII.CR & ASCII.LF);
    end;
 
    Put_Str ("[CONTAINMENT] injecting fault into Config Daemon (op=99)..." & ASCII.CR & ASCII.LF);
-   declare
-      R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Config_EP_Badged_Slot, 99, 0);
-   begin
-      null;
+    declare
+       R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Config_EP_Badged_Slot, 99, 0);
+       pragma Unreferenced (R);
+    begin
+       null;
    end;
    declare
       Badge : Word := Schild_Sel4_Syscall.Wait (Config_Fault_Slot);
@@ -1047,10 +1070,11 @@ begin
    -- the same Wait as the NetServer fault (badge 0xE2) — the badge disambiguates.
    if Fault_Slot > 0 then
       Put_Str ("[CONTAINMENT] injecting fault into FS daemon (op=99)..." & ASCII.CR & ASCII.LF);
-      declare
-         R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_FS_EP_Badged_Slot, 99, 0);
-      begin
-         null;
+       declare
+          R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_FS_EP_Badged_Slot, 99, 0);
+          pragma Unreferenced (R);
+       begin
+          null;
       end;
       declare
          Badge : Word := Schild_Sel4_Syscall.Wait (Fault_Slot);
@@ -1068,15 +1092,17 @@ begin
    -- delivers a seL4_Fault_Timeout to the shared timeout endpoint (slot 215),
    -- carrying the SC badge (3 = Config Daemon) in MR[0].
    Put_Str ("[TIMEOUT] injecting budget overrun into Config Daemon (op=98)..." & ASCII.CR & ASCII.LF);
-   declare
-      R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Config_EP_Badged_Slot, 98, 0);
-   begin
-      null;
+    declare
+       R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Config_EP_Badged_Slot, 98, 0);
+       pragma Unreferenced (R);
+    begin
+       null;
    end;
-   declare
-      Badge    : Word := Schild_Sel4_Syscall.Wait (Timeout_EP_Slot);
-      SC_Badge : Word := Schild_Sel4_Syscall.Read_Recv_MR0;
-   begin
+    declare
+       Badge    : Word := Schild_Sel4_Syscall.Wait (Timeout_EP_Slot);
+       SC_Badge : Word := Schild_Sel4_Syscall.Read_Recv_MR0;
+       pragma Unreferenced (Badge);
+    begin
       Put_Str ("[TIMEOUT] Caught budget overrun — SC badge=");
       Put_Dec (SC_Badge);
       Put_Str (" — temporal isolation enforced" & ASCII.CR & ASCII.LF);
@@ -1114,6 +1140,8 @@ begin
    Put_Str ("[S8.2] DMA phys=0x");
    Put_Hex (Schild_Sel4_Syscall.Get_Net_DMA_Phys);
    Put_Str (ASCII.CR & ASCII.LF);
+
+   Schild_Sel4_Syscall.Dump_Net_Msi;
 
    Put_Str ("==== Root Task ready ====" & ASCII.CR & ASCII.LF);
 

@@ -127,6 +127,15 @@ i64 schild_sel4_tcb_set_ipc_buffer(u64 tcb, u64 buf_cap, u64 buf_addr) {
     return raw_send(tcb, info);
 }
 
+/* TCBSetPriority (label=6, MCS): change the target TCB's priority.
+ * authority = TCB cap used for the MCP check (extra cap); priority = MR[0]. */
+i64 schild_sel4_tcb_set_priority(u64 tcb, u64 authority, u64 priority) {
+    u64 info = (6ULL<<12)|(1ULL<<7)|1ULL;  /* label=6, extraCaps=1, len=1 */
+    set_mr(0, priority);
+    set_ec(0, authority);
+    return raw_send(tcb, info);
+}
+
 /* Generic UntypedRetype for any object type */
 
 i64 schild_sel4_retype_object(u64 untyped, u64 obj_type, u64 size_bits,
@@ -523,6 +532,15 @@ u64 schild_rdtsc(void) {
     unsigned int lo, hi, aux;
     __asm__ volatile("rdtscp" : "=a"(lo), "=d"(hi), "=c"(aux) : : "memory");
     return ((u64)hi << 32) | lo;
+}
+
+/* BSP's initial APIC ID via CPUID leaf 1 (EBX[31:24]).  On Kaby Lake-R the
+ * BIOS may assign the BSP a non-zero APIC ID, so a compat-format MSI with
+ * Destination ID 0 (0xFEE00000) is silently dropped by the chipset. */
+u64 schild_get_apic_id(void) {
+    unsigned int eax, ebx, ecx, edx;
+    __asm__ volatile("cpuid" : "=a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx) : "a"(1) : "memory");
+    return (ebx >> 24) & 0xFF;
 }
 
 /* C9: TSC frequency (Hz) via CPUID. Leaf 0x15 (TSC/APERF ratio + crystal) is

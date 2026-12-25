@@ -197,10 +197,12 @@ schild_sel4_nbwait:
 schild_sel4_send:
     pushq   %rbx
     movq    %rsp, %rbx
+    xorq    %rsi, %rsi        /* info = 0 (0-length signal, not a message) */
     movq    $-5, %rdx         /* seL4_SysSend = -5 (MCS)                     */
     syscall
     movq    %rbx, %rsp
     popq    %rbx
+    movq    %rsi, %rax        /* msgInfoRegister → RAX (real result/error)   */
     ret
 
 /* Signal — seL4_Signal(ntfn): 0-length message (no payload). RDI = dest. */

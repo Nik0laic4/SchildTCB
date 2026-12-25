@@ -26,11 +26,12 @@ is
 
    type Dispatch_Action is (Drop, Process);
 
-   --  Bit 63 is reserved for synchronous client calls on the Service_EP.  The
-   --  per-domain endpoint caps are minted with (Epoch_Badge or Client_Badge_Bit);
-   --  async notification words (IRQ 0xE1 and friends) never set bit 63, so the
-   --  runtime loop can branch on it with zero overlap.
-   Client_Badge_Bit : constant Epoch_Badge := 16#8000_0000_0000_0000#;
+   --  Bit 62 is reserved for synchronous client calls on the Service_EP.  A bound
+   --  notification delivers the plain OR of the signal badges (0x1/0x2) with no
+   --  high bit set, so the runtime loop branches on bit 62: clear = notification,
+   --  set = client.  The per-domain endpoint caps are minted with (Epoch_Badge or
+   --  Client_Badge_Bit).
+   Client_Badge_Bit : constant Epoch_Badge := 16#4000_0000_0000_0000#;
 
    function Is_Client_Call (Badge : Epoch_Badge) return Boolean
      with Post => Is_Client_Call'Result = ((Badge and Client_Badge_Bit) /= 0);

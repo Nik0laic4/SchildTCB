@@ -21,6 +21,16 @@ is
       end loop;
    end Put_String;
 
+   --  IPC-buffer VA saved right after Stage 6 reads it from the BootInfo frame.
+   --  The fault-handler thread (and/or HPET mapping) clobbers the BootInfo page
+   --  and the C global between Stage 6 and C9, so C9 re-reads 0; restore from
+   --  this saved copy instead.
+   Saved_IPC_Buf : Unsigned_64 := 0;
+   function C_Get_IPC_Buffer return Unsigned_64;
+   pragma Import (C, C_Get_IPC_Buffer, "schild_get_ipc_buf_addr");
+   function C_Get_Apic_Id return Unsigned_64;
+   pragma Import (C, C_Get_Apic_Id, "schild_get_apic_id");
+
    procedure Fault_Guard is
    begin
       --  Containment, not recovery: the fault message has already been consumed
@@ -239,6 +249,9 @@ is
       begin
          Dump_Raw_BI (Get_BI_Frame);
       end;
+      Saved_IPC_Buf := C_Get_IPC_Buffer;
+      Put_String ("[Stage6] saved ipcbuf=0x"); Put_Hex (Saved_IPC_Buf);
+      Put_String (ASCII.CR & ASCII.LF);
 
       -- IPC buffer is already set up by the kernel during boot.
       -- No TCBSetIPCBuffer needed — the kernel's create_initial_thread
@@ -343,27 +356,63 @@ is
    --  CPtr=2 into their CSpace inside Launch_NetServer / Launch_FS_Daemon.
    function Init_Heartbeat return Word is
       BI            : constant BI_Access := Get_BootInfo;
-      Min_Size_Bits : constant Word := 20;
+       Min_Size_Bits : constant Word := 24;  -- >= 16 MB: skip the 8 MB low region
+                                              -- (0x08000000, bits=23) that Stage 6
+                                              -- already consumed for its Endpoint.
       Depth         : constant Word := 64;   -- root CNode depth (wordBits)
       UT : Cap_Ref := 0;
       R  : Word;
+      Found_I : Word := 0;
    begin
       for I in 1 .. N_UNTYPED loop
          if BI.all.Untyped_List (I).Size_Bits > 0
-           and then Word (BI.all.Untyped_List (I).Size_Bits) >= Min_Size_Bits
-           and then BI.all.Untyped_List (I).PAddr >= 16#800000#
-           and then BI.all.Untyped_List (I).PAddr <  16#20000000#
-           and then BI.all.Untyped_List (I).Is_Device = 0
+            and then Word (BI.all.Untyped_List (I).Size_Bits) >= Min_Size_Bits
+            and then BI.all.Untyped_List (I).PAddr >= 16#1000_0000#  -- >= 256 MB
+            and then BI.all.Untyped_List (I).Is_Device = 0
          then
             UT := BI.all.Untyped_Start + Word (I - 1);
+            Found_I := Word (I);
             exit;
          end if;
       end loop;
       if UT = 0 then
+         Put_String ("[C9] heartbeat: no RAM untyped >= 8MB" & ASCII.CR & ASCII.LF);
          return 1;
       end if;
+      Put_String ("[C9] heartbeat: idx="); Put_Dec (Found_I);
+      Put_String (" paddr=0x"); Put_Hex (BI.all.Untyped_List (Integer (Found_I)).PAddr);
+      Put_String (" bits="); Put_Dec (Word (BI.all.Untyped_List (Integer (Found_I)).Size_Bits));
+      Put_String (" UT="); Put_Dec (UT);
+      Put_String (" untyped_start="); Put_Dec (BI.all.Untyped_Start);
+      Put_String (ASCII.CR & ASCII.LF);
+      Put_String ("[C9] dest="); Put_Dec (Net_Ping_Ntfn_Slot);
+      Put_String (" empty="); Put_Dec (BI.all.Empty_Start);
+      Put_String (".."); Put_Dec (BI.all.Empty_End);
+      Put_String (" untyped_end="); Put_Dec (BI.all.Untyped_End);
+      Put_String (" cnode="); Put_Dec (CNode_Slot);
+      Put_String (" ipcbuf=0x"); Put_Hex (C_Get_IPC_Buffer);
+      Put_String (ASCII.CR & ASCII.LF);
 
-      R := Retype_Object (UT, Object_Notification, 0, CNode_Slot, 0, Net_Ping_Ntfn_Slot, 1);
+      --  Restore the IPC buffer from the value saved at Stage 6 (before the
+      --  fault-handler / HPET-mapping path clobbered the BootInfo + C global).
+      declare
+         procedure Set_IPC_Buf (Addr : Unsigned_64)
+           with Import, Convention => C, External_Name => "schild_set_ipc_buf_addr";
+      begin
+         Set_IPC_Buf (Saved_IPC_Buf);
+      end;
+      Put_String ("[C9] ipcbuf restored=0x"); Put_Hex (C_Get_IPC_Buffer);
+      Put_String (ASCII.CR & ASCII.LF);
+
+      declare
+      begin
+         R := Retype_Object (UT, Object_Notification, 0, CNode_Slot, 0, Net_Ping_Ntfn_Slot, 1);
+      exception
+         when others =>
+            Put_String ("[C9] retype1 EXC caught" & ASCII.CR & ASCII.LF);
+            return 99;
+      end;
+      Put_String ("[C9] retype1 raw="); Put_Hex (R); Put_String (ASCII.CR & ASCII.LF);
       if R /= 0 then return 2; end if;
       R := Retype_Object (UT, Object_Notification, 0, CNode_Slot, 0, MLS_Ping_Ntfn_Slot, 1);
       if R /= 0 then return 3; end if;
@@ -375,6 +424,7 @@ is
       -- Badged copies (badge=1) for MLS/Config in the root CNode.
       R := CNode_Mint (CNode_Slot, MLS_Ping_Ntfn_Badged_Slot, Depth,
                        CNode_Slot, MLS_Ping_Ntfn_Slot, Depth, 16#F#, 1);
+      Put_String ("[C9] mint1 raw="); Put_Hex (R); Put_String (ASCII.CR & ASCII.LF);
       if R /= 0 then return 6; end if;
       R := CNode_Mint (CNode_Slot, Config_Ping_Ntfn_Badged_Slot, Depth,
                        CNode_Slot, Config_Ping_Ntfn_Slot, Depth, 16#F#, 1);
@@ -507,6 +557,7 @@ is
       end if;
       return 0;
    end Map_Lapic;
+
 
    -- C9: measure cycles/us via the HPET main counter (10 ms busy-wait).
    procedure Calibrate_Cycles_Per_Us (Cpu_Us : out Word) is
@@ -1060,7 +1111,6 @@ is
    Nvme_BAR0   : Word := 0;
    -- H87: physical base of the netserver.elf image (for its own DMA offset).
    Net_Image_Phys : Word := 0;
-   Net_DMA_Phys   : Word := 0;
 
    function Get_Net_DMA_Phys return Word is
    begin
@@ -1117,14 +1167,15 @@ is
          Hdr := Ecam_Read (Bus, Dev, Func, Cap_Off);
          if (Hdr and 16#FF#) = 16#05# then
             declare
-               Ctl : constant Word := Shift_Right (Hdr, 16) and 16#FFFF#;
+               Ctl      : constant Word := Shift_Right (Hdr, 16) and 16#FFFF#;
+               Msi_Addr : constant Word := 16#FEE0_0000# or (C_Get_Apic_Id * 16#1000#);
             begin
                if (Ctl and 16#0080#) /= 0 then
-                  Ecam_Write (Bus, Dev, Func, Cap_Off + 4, 16#FEE0_0000#);
+                  Ecam_Write (Bus, Dev, Func, Cap_Off + 4, Msi_Addr);
                   Ecam_Write (Bus, Dev, Func, Cap_Off + 8, 0);
                   Ecam_Write (Bus, Dev, Func, Cap_Off + 12, Vector);
                else
-                  Ecam_Write (Bus, Dev, Func, Cap_Off + 4, 16#FEE0_0000#);
+                  Ecam_Write (Bus, Dev, Func, Cap_Off + 4, Msi_Addr);
                   Ecam_Write (Bus, Dev, Func, Cap_Off + 8, Vector);
                end if;
                Ecam_Write (Bus, Dev, Func, Cap_Off, Hdr or 16#0001_0000#);
@@ -1137,6 +1188,17 @@ is
                begin
                   Ecam_Write (Bus, Dev, Func, 16#04#, Pci_Cmd or 16#0400#);
                end;
+               --  Diagnostic: read back the programmed MSI capability so we can
+               --  see (a) whether the 64-bit data landed at cap+0x0C vs cap+0x08
+               --  and (b) whether MSI Enable + PCI Interrupt Disable stuck.
+               Put_String ("[MSI] ctl="); Put_Hex (Ctl);
+               Put_String (" off="); Put_Hex (Cap_Off);
+               Put_String (" addr="); Put_Hex (Ecam_Read (Bus, Dev, Func, Cap_Off + 4));
+               Put_String (" d8="); Put_Hex (Ecam_Read (Bus, Dev, Func, Cap_Off + 8));
+               Put_String (" dC="); Put_Hex (Ecam_Read (Bus, Dev, Func, Cap_Off + 12));
+               Put_String (" hdr="); Put_Hex (Ecam_Read (Bus, Dev, Func, Cap_Off));
+               Put_String (" pci="); Put_Hex (Ecam_Read (Bus, Dev, Func, 16#04#));
+               Put_String (ASCII.CR & ASCII.LF);
                return True;
             end;
          end if;
@@ -1144,6 +1206,39 @@ is
       end loop;
       return False;
    end Program_MSI;
+
+   --  Read back + print the I219 MSI capability (late-boot verification, since
+   --  Program_MSI's own print runs at Stage 8.3 and scrolls off the framebuffer).
+   procedure Dump_Net_Msi is
+      Cap_Off : Word := Ecam_Read (Nic_Bus, Nic_Dev, Nic_Func, 16#34#) and 16#FF#;
+      Hdr     : Word;
+   begin
+      if not Nic_Is_Real then
+         Put_String ("[MSI] no real NIC (QEMU 82540EM fallback)" & ASCII.CR & ASCII.LF);
+         return;
+      end if;
+      for I in 1 .. 16 loop
+         exit when Cap_Off = 0 or Cap_Off > 16#FC#;
+         Hdr := Ecam_Read (Nic_Bus, Nic_Dev, Nic_Func, Cap_Off);
+         if (Hdr and 16#FF#) = 16#05# then
+            Put_String ("[MSI] ctl="); Put_Hex (Shift_Right (Hdr, 16) and 16#FFFF#);
+            Put_String (" off="); Put_Hex (Cap_Off);
+             Put_String (" addr="); Put_Hex (Ecam_Read (Nic_Bus, Nic_Dev, Nic_Func, Cap_Off + 4));
+             Put_String (" apic_id="); Put_Dec (C_Get_Apic_Id);
+             Put_String (" d8="); Put_Hex (Ecam_Read (Nic_Bus, Nic_Dev, Nic_Func, Cap_Off + 8));
+            Put_String (" dC="); Put_Hex (Ecam_Read (Nic_Bus, Nic_Dev, Nic_Func, Cap_Off + 12));
+            Put_String (" hdr="); Put_Hex (Ecam_Read (Nic_Bus, Nic_Dev, Nic_Func, Cap_Off));
+            Put_String (" pci="); Put_Hex (Ecam_Read (Nic_Bus, Nic_Dev, Nic_Func, 16#04#));
+            --  PCI Status is bits 16..31 of the Command+Status word at 0x04
+            --  (bit 19 = Interrupt Status).  Read it aligned, not at 0x06.
+            Put_String (" sts="); Put_Hex (Shift_Right (Ecam_Read (Nic_Bus, Nic_Dev, Nic_Func, 16#04#), 16));
+            Put_String (ASCII.CR & ASCII.LF);
+            return;
+         end if;
+         Cap_Off := Shift_Right (Hdr, 8) and 16#FF#;
+      end loop;
+      Put_String ("[MSI] capability 0x05 not found" & ASCII.CR & ASCII.LF);
+   end Dump_Net_Msi;
 
    -- Map the ECAM window (2 x 2 MiB large frames @ 0xF0000000 = bus 0..3) into
    -- the root VSpace. The T580's NVMe sits on bus 3, past the old 2 MiB window.
@@ -1404,7 +1499,7 @@ is
       R := Page_Map (Net_IPC_Slot, PML4_Slot, IPC_VAddr);
       if R /= 0 then Put_String ("[S8.2] IpcMap FAIL"); Put_Hex (R); Put_String (ASCII.CR & ASCII.LF); return 2; end if;
 
-      -- 6.5: allocate + map the DMA window (9 x 4K @ 0x580000) for the e1000e
+      -- 6.5: allocate + map the DMA window (9 x 4K @ 0x4C5000) for the e1000e
       -- RX/TX rings + buffers.  The exact physical address comes from
       -- Page_Get_Address, so the DMA descriptors and the CPU's virtual view
       -- are guaranteed to alias the same physical frames (fixes the ELF .bss
@@ -1477,7 +1572,7 @@ is
          end if;
          Phys := Read_IPC_MR0;
          Net_DMA_Phys := Phys;
-         Put_String ("[S8.2] DMA window @0x580000 phys 0x");
+         Put_String ("[S8.2] DMA window @0x4C5000 phys 0x");
          Put_Hex (Phys); Put_String (ASCII.CR & ASCII.LF);
          --  Step 1: verify every frame's PA is consecutive (0x7E800000, 0x7E801000, ...).
          for J in 1 .. DMA_Frames - 1 loop
@@ -1843,9 +1938,9 @@ is
     begin
        -- 1. RAM untyped for the notification object.
        for I in 1 .. N_UNTYPED loop
-          if BI.all.Untyped_List (I).Size_Bits >= 20
+          if BI.all.Untyped_List (I).Size_Bits >= 24
             and then BI.all.Untyped_List (I).Is_Device = 0
-            and then BI.all.Untyped_List (I).PAddr >= 16#800000#
+            and then BI.all.Untyped_List (I).PAddr >= 16#1000_0000#  -- >= 256 MB
           then
              UT := BI.all.Untyped_Start + Word (I - 1);
              exit;
@@ -1865,19 +1960,35 @@ is
 
        -- 3. Badged copy @ 4118 (badge 0x0001, bit 0 = e1000e) so the passive
        -- loop can tell the e1000e IRQ apart from the PIT timer (bit 1, 0x0002).
-       R := CNode_Mint (CNode_Slot, IRQ_Ntfn_Badged_Slot, Root_Depth,
-                        CNode_Slot, IRQ_Ntfn_Slot, Root_Depth, 16#F#, 16#0001#);
-       if R /= 0 then
-          Put_String ("[S8.3] Mint badge FAIL"); Put_Hex (R);
-          Put_String (ASCII.CR & ASCII.LF); return 3;
-       end if;
+        R := CNode_Mint (CNode_Slot, IRQ_Ntfn_Badged_Slot, Root_Depth,
+                         CNode_Slot, IRQ_Ntfn_Slot, Root_Depth, 16#F#, 16#0001#);
+        if R /= 0 then
+           Put_String ("[S8.3] Mint badge FAIL"); Put_Hex (R);
+           Put_String (ASCII.CR & ASCII.LF); return 3;
+        end if;
+
+        -- 3b. NON-bound timer probe ntfn @ 6158 + badged copy @ 6159 (badge 0x2).
+        -- The HPET timer signals THIS instead of the bound ntfn: an unbound signal
+        -- sets NtfnState_Active, so a NBWait here observes the MSI independently of
+        -- the bound delivery (which wakes the TCB directly and never sets Active).
+        R := Retype_Object (UT, Object_Notification, 0, CNode_Slot, 0, Timer_Probe_Ntfn_Slot, 1);
+        if R /= 0 then
+           Put_String ("[S8.3] Retype probe FAIL"); Put_Hex (R);
+           Put_String (ASCII.CR & ASCII.LF); return 7;
+        end if;
+        R := CNode_Mint (CNode_Slot, Timer_Probe_Badged_Slot, Root_Depth,
+                         CNode_Slot, Timer_Probe_Ntfn_Slot, Root_Depth, 16#F#, 16#0002#);
+        if R /= 0 then
+           Put_String ("[S8.3] Mint probe FAIL"); Put_Hex (R);
+           Put_String (ASCII.CR & ASCII.LF); return 8;
+        end if;
 
        -- 4. IRQHandler @ 4117.  W2: MSI for the real I219-V, IOAPIC INTx for
        -- the QEMU 82540EM fallback.
        if Nic_Is_Real then
           declare
-             Msg_Handle : constant Word := 16#30#;
-             Msg_Irq    : constant Word := 0;
+            Msg_Handle : constant Word := 16#30#;
+            Msg_Irq    : constant Word := 0;        -- relative index (vector = irq+0x30)
           begin
              R := IRQ_Control_Get_MSI (IRQ_Control_Slot, IRQ_Handler_Slot, Root_Depth,
                                        Nic_Bus, Nic_Dev, Nic_Func, Msg_Handle, Msg_Irq,
@@ -1912,11 +2023,12 @@ is
         Put_String ("[S8.3] e1000e IRQ wired: ntfn@4118 (badge 0x0001), handler@4117, GSI=");
         Put_Dec (Net_GSI);
         Put_String (ASCII.CR & ASCII.LF);
-        --  First Ack: unmask the IRQ before the passive loop.  seL4 masks the
-        --  IRQ on delivery, but the initial state after GetMSI/GetIOAPIC +
-        --  SetNotification is also masked, so without this first Ack neither
-        --  MSI nor INTx ever reaches the bound notification (the passive loop
-        --  sees silence).  Mirrors Init_Timer_IRQ's "First Ack after wiring".
+         --  First Ack: SetNotification + a primary IRQHandler_Ack = unmask the
+         --  MSI on vector 0x30.  seL4 masks the IRQ on delivery, but the initial
+         --  state after GetMSI/GetIOAPIC + SetNotification is also masked, so
+         --  without this first Ack neither MSI nor INTx ever reaches the bound
+         --  notification (the passive loop sees silence).  Mirrors
+         --  Init_Timer_IRQ's "First Ack after wiring".
         declare
            A : Word := IRQ_Handler_Ack (IRQ_Handler_Slot);
         begin null; end;
@@ -1936,7 +2048,7 @@ is
       Timer_IOAPIC     : constant Word := 0;
       Timer_Level      : constant Word := 0;       -- edge-triggered (HPET auto-pulses each period)
       Timer_Polarity   : constant Word := 0;       -- active-high (QEMU HPET raises HIGH)
-      Timer_IRQ_Id     : constant Word := 1;       -- IRQ 17 (e1000e took IRQ 16 = id 0)
+      Timer_IRQ_Id     : constant Word := 1;       -- relative index (vector = irq+0x30)
       Hpet_VAddr       : constant Word := 16#4C2000#;
       Period_Fs        : Word := MMIO_Read32 (Hpet_VAddr + 16#04#);
       Ticks            : Word;
@@ -1958,8 +2070,8 @@ is
          Put_String (ASCII.CR & ASCII.LF); return 2;
       end if;
 
-      --  3. Bind the timer IRQ handler to the badged notification.
-      R := IRQ_Handler_Set_Notification (Timer_IRQ_Handler_Slot, Ntfn_Timer_Badged_Slot);
+       --  3. Bind the timer IRQ handler to the bound notification (badge 0x2).
+       R := IRQ_Handler_Set_Notification (Timer_IRQ_Handler_Slot, Ntfn_Timer_Badged_Slot);
       if R /= 0 then
          Put_String ("[TIMER] SetNotification FAIL"); Put_Hex (R);
          Put_String (ASCII.CR & ASCII.LF); return 3;
@@ -1982,7 +2094,10 @@ is
       MMIO_Write32 (Hpet_VAddr + 16#F0#, 0);               -- main counter low  = 0
       MMIO_Write32 (Hpet_VAddr + 16#F4#, 0);               -- main counter high = 0
       MMIO_Write32 (Hpet_VAddr + 16#20#, 1);               -- clear stale Timer 0 INT_STS
-      MMIO_Write32 (Hpet_VAddr + 16#114#, 16#FEE00000#);   -- FSB_INT_ADDR = LAPIC MSI address (first)
+      --  FSB_INT_ADDR = LAPIC MSI address with the BSP's APIC ID in bits [19:12]
+      --  (Destination ID 0 is dropped by the chipset if the BSP's APIC ID is
+      --  non-zero, as on Kaby Lake-R).
+      MMIO_Write32 (Hpet_VAddr + 16#114#, 16#FEE00000# or (C_Get_Apic_Id * 16#1000#));
       MMIO_Write32 (Hpet_VAddr + 16#110#, 16#31#);         -- FSB_INT_VAL (data) = vector 49 (second)
       --  Config written ONCE with FSB_EN(bit14)|VAL_SET(bit6)|TYPE periodic(bit3)
       --  |INT_ENB(bit2) so VAL_SET_CNF is still set when the comparator is written.
@@ -2027,7 +2142,7 @@ is
       end;
       Put_String (ASCII.CR & ASCII.LF);
 
-      Put_String ("[TIMER] HPET timer 0 wired (GSI 2, 10 ms, ticks=");
+      Put_String ("[TIMER] HPET timer 0 wired (FSB/MSI vector 0x31, 10 ms, ticks=");
       Put_Dec (Ticks); Put_String (")" & ASCII.CR & ASCII.LF);
       --  First Ack after wiring: unmask the IOAPIC pin before the passive loop
       --  (seL4 masks the pin on the first delivered interrupt).

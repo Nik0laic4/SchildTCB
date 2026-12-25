@@ -83,9 +83,11 @@ is
    Flooder_CSpace_Slot   : constant Cap_Ref := Slot_Base + 2056; -- 6152
    Flooder_Stack_Frame_Slot : constant Cap_Ref := Slot_Base + 2057; -- 6153
    Flooder_SC_Slot       : constant Cap_Ref := Slot_Base + 2058; -- 6154
-    Timer_IRQ_Handler_Slot : constant Cap_Ref := Slot_Base + 2059; -- 6155
-    Ntfn_Timer_Badged_Slot : constant Cap_Ref := Slot_Base + 2060; -- 6156
-    Drop_Reply_Obj_Slot    : constant Cap_Ref := Slot_Base + 2061; -- 6157
+     Timer_IRQ_Handler_Slot : constant Cap_Ref := Slot_Base + 2059; -- 6155
+     Ntfn_Timer_Badged_Slot : constant Cap_Ref := Slot_Base + 2060; -- 6156
+     Drop_Reply_Obj_Slot    : constant Cap_Ref := Slot_Base + 2061; -- 6157
+     Timer_Probe_Ntfn_Slot  : constant Cap_Ref := Slot_Base + 2062; -- 6158 (NON-bound HPET probe)
+     Timer_Probe_Badged_Slot : constant Cap_Ref := Slot_Base + 2063; -- 6159 (badge 0x2)
 
    -- Config Daemon (R3)
    Config_EP_Slot      : constant Cap_Ref := Slot_Base + 23;  -- 4119
@@ -409,8 +411,12 @@ is
           Global => null;
 
    --  Physical base of the NetServer's dedicated DMA window (9 x 4K @ 0x520000),
-   --  chosen by Map_NetServer_VSpace via Page_Get_Address.  Diagnostic.
-   function Get_Net_DMA_Phys return Word;
+   --  chosen by Map_NetServer_VSpace via Page_Get_Address.  Spec-visible so the
+   --  main program's flow analysis sees it initialized (the package body is
+   --  SPARK_Mode => Off).
+   Net_DMA_Phys : Word := 0;
+   function Get_Net_DMA_Phys return Word
+     with Global => (Input => Net_DMA_Phys);
 
    -- Compute the virtual->physical offset of the root task image and install
    -- it for the DMA helpers (schild_dma_phys).  Returns 0 on success.
@@ -466,9 +472,17 @@ is
    -- the thread while it blocks on an endpoint (passive-server IRQ path).
    function TCB_Bind_Notification (TCB_Cap : Cap_Ref; Notification : Cap_Ref)
                                    return Word
-     with Import, Convention => C, External_Name => "schild_sel4_tcb_bind_notification",
+      with Import, Convention => C, External_Name => "schild_sel4_tcb_bind_notification",
+           Global => null,
+           Pre => TCB_Cap > 0 and Notification > 0;
+
+   -- Change a TCB's priority (MCS).  authority = TCB cap used for the MCP check;
+   -- pass seL4_CapInitThreadTCB (=1, MCP 255) to raise a child above the default 0.
+   function TCB_Set_Priority (TCB_Cap : Cap_Ref; Authority : Cap_Ref; Priority : Word)
+                              return Word
+     with Import, Convention => C, External_Name => "schild_sel4_tcb_set_priority",
           Global => null,
-          Pre => TCB_Cap > 0 and Notification > 0;
+          Pre => TCB_Cap > 0 and Authority > 0;
 
    -- Set the endpoint that receives timeout faults when the thread's SC budget
    -- is exhausted (sporadic, budget < period).  MCS only.
@@ -538,6 +552,12 @@ is
    -- mint a badged copy, create an IRQHandler and bind it.  Returns 0 on
    -- success.  Slots used: 503 (notification), 504 (IRQHandler), 505 (badged).
    function Init_NetServer_IRQ return Word
+     with Global => null;
+
+   --  Read back and print the I219 PCI MSI capability (address / data / enable
+   --  / PCI Command / Status) so the IRQ wiring can be verified on the
+   --  framebuffer at the END of boot (Stage 8.3's print scrolls off the top).
+   procedure Dump_Net_Msi
      with Global => null;
 
    -- ========================================================================
@@ -653,8 +673,8 @@ is
    Config_Ping_Ntfn_Badged_Slot : constant Cap_Ref := Slot_Base + 91; -- 4187
 
    -- C9 HPET calibration: one 4K device frame mapped at 0x07F00000.
-   Hpet_Frame_Slot : constant Cap_Ref := Slot_Base + 92;  -- 4188
-   Lapic_Frame_Slot : constant Cap_Ref := Slot_Base + 2062; -- 6158
+    Hpet_Frame_Slot : constant Cap_Ref := Slot_Base + 92;  -- 4188
+    Lapic_Frame_Slot : constant Cap_Ref := Slot_Base + 2062; -- 6158
    --  H87 MLS Stage 1: dedicated shared frame for MLS ep/reply (before Load_Elf).
    MLS_Shared_Frame_Slot : constant Cap_Ref := Slot_Base + 84;  -- 4180
    --  H87s1 fix: minted copy of MLS shared frame (frame cap maps once per cap).
@@ -716,9 +736,10 @@ is
    Bootstrap_Fault_EP_Slot  : constant Cap_Ref := Slot_Base + 3567;  -- 7663
    Bootstrap_BootInfo_Frame_Slot  : constant Cap_Ref := Slot_Base + 3568; -- 7664
    Bootstrap_BootInfo_Frame2_Slot : constant Cap_Ref := Slot_Base + 3569; -- 7665
-   Bootstrap_BootInfo_Copy2_Slot  : constant Cap_Ref := Slot_Base + 3570; -- 7666
-   Bootstrap_Image_Frame_Base : constant Cap_Ref := Slot_Base + 3571; -- 7667
-   Bootstrap_Mint_Offset    : constant Cap_Ref := 1200;
+    Bootstrap_BootInfo_Copy2_Slot  : constant Cap_Ref := Slot_Base + 3570; -- 7666
+    Bootstrap_Image_Frame_Base : constant Cap_Ref := Slot_Base + 3571; -- 7667
+    Bootstrap_Unbind_Ntfn_Slot : constant Cap_Ref := Slot_Base + 5400; -- 9496 (free: above ELF frames 7667..7904 + mints 8867..9104, below ECAM 12288)
+    Bootstrap_Mint_Offset    : constant Cap_Ref := 1200;
 
    function Launch_FS_Daemon return Word
      with Global => null;
