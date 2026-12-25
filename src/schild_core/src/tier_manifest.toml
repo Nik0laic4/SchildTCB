@@ -53,9 +53,27 @@ witness = "prove_net.gpr"
 body = "off_ledgered"
 witness = "net_build_oracle"
 
+[tier_b.units.Schild_Net_Core]
+body = "on_proved"
+
+[tier_b.units.Schild_Net_Bytes]
+body = "on_proved"
+
+[tier_b.units.Schild_Net_Checksum]
+body = "on_proved"
+
+[tier_b.units.Schild_Net_Build]
+body = "on_proved"
+
+[tier_b.units.Schild_Net_Frame]
+body = "on_proved"
+
 [tier_b.units.Schild_Sha256_C]
 body = "off_ledgered"
 witness = "run_hmac_kat.sh"
+
+[tier_b.units.Schild_Sha256_Compress]
+body = "on_proved"
 
 [tier_b.units.UART]
 body = "off_ledgered"
