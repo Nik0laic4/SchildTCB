@@ -27,6 +27,21 @@ TIER_B = MANIFEST['tier_b']['units']
 
 OFF_RE = re.compile(r'SPARK_Mode\s*(?:=>|:)\s*Off|SPARK_Mode\s*\(\s*Off\s*\)', re.I)
 
+# C/ASM shims (off_ledgered in tier_manifest, no Ada file): emitted directly so
+# SEAMS.md stays the complete ledger even though these have no SPARK_Mode aspect.
+C_SHIMS = [
+    ('netserver', 'shim', 't580'),
+    ('mls_server', 'shim', 't580'),
+    ('config_daemon', 'shim', 't580'),
+    ('fs_daemon', 'shim', 't580'),
+    ('bootstrap', 'shim', 't580'),
+    ('message_info', 'shim', 't580'),
+    ('schild_sel4_syscalls', 'shim', 't580'),
+    ('sel4_stubs', 'shim', 't580'),
+    ('genet', 'platform', 'pi4'),
+    ('sel4_mmio', 'platform', 'pi4'),
+]
+
 
 def classify(path):
     rel = os.path.relpath(path, ROOT)
@@ -82,6 +97,9 @@ def witness_for(unit):
 
 def main():
     rows = find_seams()
+    for unit, cls, pf in C_SHIMS:
+        rows.append((unit, '(unit)', cls, pf))
+    rows = sorted(set(rows))
     out = []
     out.append('# SEAMS.md — SPARK_Mode => Off trusted seams')
     out.append('')
