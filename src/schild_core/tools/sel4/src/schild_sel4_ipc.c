@@ -257,23 +257,23 @@ i64 schild_sel4_x86_page_table_map(u64 pt, u64 vspace, u64 vaddr) {
 }
 
 /* X86PageGetAddress (label=47, MCS): query a frame's physical address.
- * Call semantics: reply MR[0] holds the physical address, captured by the
- * inline asm into schild_call_mr[0].  Read it with schild_read_ipc_mr0(). */
-i64 schild_sel4_x86_page_get_address(u64 page) {
+ * The reply MR[0] (the physical address) arrives in R10; return it directly.
+ * RBX is saved on the stack, NOT in R12 — R12 is the MCS reply register and
+ * must not be reused as scratch (it corrupts the fastpath reply object). */
+u64 schild_sel4_x86_page_get_address(u64 page) {
     u64 info = (LBL_X86PAGEGETADDR<<12)|(0ULL<<7)|0ULL;  /* X86PageGetAddress */
-    i64 r;
+    register u64 paddr asm("r10");
     __asm__ volatile(
-        "movq %%rbx,%%r12\n\t"
+        "pushq %%rbx\n\t"
         "movq %%rsp,%%rbx\n\t"
         "movq $-1,%%rdx\n\t"       /* SysCall (-1) = Call */
         "syscall\n\t"
         "movq %%rbx,%%rsp\n\t"
-        "movq %%r10,schild_call_mr+0(%%rip)\n\t"
-        "movq %%r12,%%rbx"
-        : "=S"(r)
+        "popq %%rbx\n\t"
+        : "=r"(paddr)
         : "D"(page), "S"(info)
-        : "rdx","rcx","r11","r12","memory");
-    return r;
+        : "rdx","rcx","r11","memory");
+    return paddr;
 }
 
 /* Dedicated IPC buffer address for the MLS server thread.

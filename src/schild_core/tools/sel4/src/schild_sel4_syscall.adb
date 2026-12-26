@@ -1576,24 +1576,23 @@ is
                Put_String (ASCII.CR & ASCII.LF); return 2;
             end if;
          end loop;
-         R := Page_Get_Address (Net_DMA_Frame_Base);
-         if R >= 16#1000# then
-            Put_String ("[S8.2] DMA getaddr FAIL"); Put_Hex (R);
+         Phys := Page_Get_Address (Net_DMA_Frame_Base);
+         if Phys < 16#1000# then
+            Put_String ("[S8.2] DMA getaddr FAIL"); Put_Hex (Phys);
             Put_String (ASCII.CR & ASCII.LF); return 2;
          end if;
-         Phys := Read_IPC_MR0;
          Net_DMA_Phys := Phys;
          Put_String ("[S8.2] DMA window @0x4C5000 phys 0x");
          Put_Hex (Phys); Put_String (ASCII.CR & ASCII.LF);
          --  Step 1: verify every frame's PA is consecutive (0x7E800000, 0x7E801000, ...).
          for J in 1 .. DMA_Frames - 1 loop
-            R := Page_Get_Address (Net_DMA_Frame_Base + Word (J));
-            if R >= 16#1000# then
-               Put_String ("[S8.2] DMA getaddr FAIL"); Put_Hex (R);
+            Phys := Page_Get_Address (Net_DMA_Frame_Base + Word (J));
+            if Phys < 16#1000# then
+               Put_String ("[S8.2] DMA getaddr FAIL"); Put_Hex (Phys);
                Put_String (ASCII.CR & ASCII.LF); return 2;
             end if;
             Put_String ("[S8.2] DMA frame "); Put_Dec (Word (J));
-            Put_String (" phys 0x"); Put_Hex (Read_IPC_MR0);
+            Put_String (" phys 0x"); Put_Hex (Phys);
             Put_String (ASCII.CR & ASCII.LF);
          end loop;
       end;
@@ -1718,7 +1717,6 @@ is
     function Init_NetServer_DMA return Word is
        BI : constant BI_Access := Get_BootInfo;
        Phys_Base : Word;
-       R : Word;
     begin
        if BI.all.User_Image_Frames_End <= BI.all.User_Image_Frames_Start then
           Put_String ("[S8.1C] FATAL: no user image frames in BootInfo" & ASCII.CR & ASCII.LF);
@@ -1726,13 +1724,12 @@ is
        end if;
        -- The first image frame maps virtual 0x400000; its physical base gives
        -- the virtual->physical offset used by schild_dma_phys for DMA.
-       R := Page_Get_Address (BI.all.User_Image_Frames_Start);
-       if R >= 16#1000# then
+       Phys_Base := Page_Get_Address (BI.all.User_Image_Frames_Start);
+       if Phys_Base < 16#1000# then
           Put_String ("[S8.1C] PageGetAddress FAIL -> 0x");
-          Put_Hex (R); Put_String (ASCII.CR & ASCII.LF);
+          Put_Hex (Phys_Base); Put_String (ASCII.CR & ASCII.LF);
           return 2;
        end if;
-       Phys_Base := Read_IPC_MR0;
        Net_Image_Phys := Phys_Base;
        Set_DMA_Offset (Phys_Base - 16#400000#);
        Put_String ("[S8.1C] image phys base 0x");
