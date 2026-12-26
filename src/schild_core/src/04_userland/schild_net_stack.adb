@@ -188,17 +188,30 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
    procedure Handle_Ipv4 (Rx_Buf : E; Rx_Len : Unsigned_16) is
       Plen : constant Integer := Integer (Rx_Len) - 14;
       Ipv4_Raw : B (0 .. Plen - 1);
+      Crate_Buf : Schild_Net_Core.Byte_Array;
+      Ipv4_Hdr  : Schild_Net_Core.IPv4_Header;
       Ipv4_Res : Schild_Ipv4_Handler.Ipv4_Result;
       Ipv4_OK  : Boolean;
+      Received_Checksum : Unsigned_16;
    begin
       for J in Ipv4_Raw'Range loop Ipv4_Raw (J) := Rx_Buf (14 + J); end loop;
+      for J in 0 .. 2047 loop Crate_Buf (J) := Rx_Buf (J); end loop;
+      Ipv4_Hdr := Schild_Net_Core.Parse_Ipv4 (Crate_Buf, Natural (Rx_Len));
       Schild_Ipv4_Handler.Parse_Ipv4 (Ipv4_Raw, Ipv4_Res, Ipv4_OK);
-      if not Ipv4_OK or not Ipv4_Res.Is_For_Us or not Ipv4_Res.Checksum_OK then
+      Received_Checksum := Shift_Left (Unsigned_16 (Crate_Buf (24)), 8)
+                           or Unsigned_16 (Crate_Buf (25));
+      --  Option A: the proved crate parses Proto/Dst, the proved glue checks the
+      --  checksum and Is_For_Us; the x86 Parse_Ipv4 result is kept only for the
+      --  payload geometry (Payload_Off/Len) that the ICMP/TCP handlers consume.
+      if not Ipv4_OK
+        or not Schild_Net_Glue.Ipv4_Is_For_Us (Ipv4_Hdr.Dst, Schild_Ipv4_Handler.Our_IP)
+        or (Schild_Net_Glue.Ipv4_Checksum (Crate_Buf) /= Received_Checksum)
+      then
          return;
       end if;
-      if Ipv4_Res.Header.Protocol = Schild_Ipv4_Handler.Proto_ICMP then
+      if Ipv4_Hdr.Proto = Schild_Ipv4_Handler.Proto_ICMP then
          Handle_Icmp (Rx_Buf, Ipv4_Res, Ipv4_Raw);
-      elsif Ipv4_Res.Header.Protocol = Schild_Ipv4_Handler.Proto_TCP then
+      elsif Ipv4_Hdr.Proto = Schild_Ipv4_Handler.Proto_TCP then
          declare
             M : constant String := "[NET] RX TCP" & ASCII.CR & ASCII.LF;
          begin
