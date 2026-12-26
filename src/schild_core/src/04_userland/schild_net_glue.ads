@@ -28,4 +28,14 @@ package Schild_Net_Glue with SPARK_Mode => On is
                                    or Shift_Left (Unsigned_32 (B (2)), 8)
                                    or Unsigned_32 (B (3)));
 
+   --  IP header checksum (RFC 1071) over the 20-byte IPv4 header at
+   --  Frame(14..33): sum the ten 16-bit words, fold the carries, and return
+   --  the one's complement of the low 16 bits.
+   function Ipv4_Checksum (Frame : Byte_Array) return Unsigned_16
+     with Pre => Frame'Length >= 34;
+
+   --  Is_For_Us: the parsed destination address equals our own IPv4 address.
+   function Ipv4_Is_For_Us (Dst : IPv4_Address; Our_IP : Unsigned_32) return Boolean
+     with Post => Ipv4_Is_For_Us'Result = (To_U32 (Dst) = Our_IP);
+
 end Schild_Net_Glue;
