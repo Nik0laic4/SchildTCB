@@ -197,6 +197,8 @@ full e1000e re-reset (`[E1000E] Init OK`) + `[NET] Stack ready. Listening on :80
 - Alire crate: `schild-genet-core` (the ARM64 GENET twin of this stack — it covers the ARM64
   parsers/builders; since v0.86 the x86_64 e1000e stack also uses the published crate for
   ARP parsing — driver and TCP/HTTP remain separate).
-- Preprint: see `docs/` (assurance case and threat model).
+- Zenodo record: [10.5281/zenodo.25659738](https://doi.org/10.5281/zenodo.25659738) — this case
+  study, its Russian translation, and the debug-log appendix (CC-BY-4.0).
+- Preprint / assurance: see `docs/` (assurance case and threat model).
 - Full debug chronology (the working log this case study is distilled from):
   `T580_NET_DEBUG_LOG.md` (same directory).
