@@ -1,6 +1,6 @@
 # T580 network bring-up: IRQ-driven I219-V under seL4 on real x86_64 hardware
 
-**Date:** 2026-12-25 · **Status:** complete (validated on hardware) · **Track:** T580 / seL4 MCS x86_64
+**Date:** 2026-12-25 · **Status:** complete (validated on hardware) · **Version:** v1.0 · **Track:** T580
 
 ## TL;DR
 
@@ -20,8 +20,9 @@ Schild TCB is an Ada/SPARK root task on top of the seL4 microkernel (MCS schedul
 On x86_64 the target is a ThinkPad T580 with an Intel I219-V (`8086:15d8`) NIC behind
 PCIe, MSI interrupts, and a Kaby Lake chipset. The network daemon (`netserver`) runs in
 Ring 3: its own CSpace/VSpace, an e1000e driver in Ada, a TCP/IP stack, and an HTTP
-listener on port 80. The task was to restore a working HTTP request/response cycle on
-real hardware after a network regression (`poll=0`, browser `ERR_TOO_MANY_RETRIES`).
+ listener on port 80. The task was to restore a working HTTP request/response cycle on
+ real hardware after a network regression (`poll=0`, the browser timing out on SYN retries
+ with `HTTP=000`).
 
 ## Method
 
@@ -32,6 +33,12 @@ bands, ACPI/DMAR tables, APIC IDs, IRQ routing. Guessing at any of them wastes h
 only reliable order is to verify each trusted value from its source (CPUID, the kernel's
 own register math, the BootInfo table) and to instrument the kernel through a channel that
 does not race the framebuffer.
+
+Three of the four root causes in this bring-up — the DMA-window slot collision, the fixed
+VA↔PA offset, and the over-mapped MLS window — are placement/selection errors that
+manifest-driven selection would have made impossible: the tier manifest treats *trust* as
+data, the slot map treats *placement* as data, and BootInfo treats the *platform* as data.
+This is the same principle the assurance case rests on.
 
 ## Findings (grouped by class, not chronology)
 
@@ -73,9 +80,10 @@ on the Pi router the logger shows `HTTP=200 t=0.003s`.
 (`HTTP=000 t≈3s`) with link UP and zero RX errors. The I219-V transceiver entered **LPI
 (EEE low-power idle) after ~60 s of wire silence**, and the first frame woke it with a ~3 s
 re-negotiation. Forcing 1000BASE-T made it worse (`GPRC` stopped growing — 1000BASE-T needs
-auto-negotiation for the master/slave clock). Fix: restore auto-negotiation and send a
-**gratuitous ARP every ~15 s** (`Keepalive_Tick → Send_Keepalive`). **Marker:** 4 consecutive
-`HTTP=200` at `t≈0.003s`.
+ auto-negotiation for the master/slave clock). **Mitigated** (keepalive every ~15 s; the
+ root cause — EEE sleep — is not eliminated, see Limitations): restore auto-negotiation and
+ send a **gratuitous ARP every ~15 s** (`Keepalive_Tick → Send_Keepalive`). **Marker:** 4
+ consecutive `HTTP=200` at `t≈0.003s`.
 
 ### 3. BootInfo and BIOS
 
@@ -170,7 +178,14 @@ full e1000e re-reset (`[E1000E] Init OK`) + `[NET] Stack ready. Listening on :80
   deferred.
 - **The fault-handler IPC-buffer clobber is worked around, not fixed** (`Saved_IPC_Buf`).
 - **`tools/sel4/fuzz` is a manual harness, not in CI** — the syscall-seam witness is weaker than
-  a reproducible gate.
+   a reproducible gate. It covers syscall MR marshalling (`set_mr`/`set_ec`/`set_cap`), **not**
+   the IRQ path.
+- **LPI (EEE sleep) is mitigated, not fixed** — the ~15 s gratuitous-ARP keepalive keeps the
+   transceiver awake; the root cause (EEE negotiation) is not eliminated.
+- **Verification after the fixes** — `verify.sh`: 0 unproved VCs (3 pre-existing flow/init
+   warnings, unrelated to this bring-up).
+- **Stack usage is not yet a static gate** — the 13 KB/16 KB figure comes from the observed
+   crash; a `-Wstack-usage`/GNATstack threshold is planned, not yet wired into the build.
 
 ## References
 
@@ -180,7 +195,8 @@ full e1000e re-reset (`[E1000E] Init OK`) + `[NET] Stack ready. Listening on :80
   (passive server + restart re-init).
 - Slot map: `docs/technical/SLOT_MAP.md`.
 - Alire crate: `schild-genet-core` (the ARM64 GENET twin of this stack — it covers the ARM64
-  parsers/builders; the x86_64 e1000e stack is a separate implementation).
+  parsers/builders; since v0.86 the x86_64 e1000e stack also uses the published crate for
+  ARP parsing — driver and TCP/HTTP remain separate).
 - Preprint: see `docs/` (assurance case and threat model).
-- Full debug chronology (the working log this case study is distilled from): the internal
-  T580 network journal — not published; available on request.
+- Full debug chronology (the working log this case study is distilled from):
+  `T580_NET_DEBUG_LOG.md` (same directory).

@@ -36,10 +36,17 @@
 - NetServer — единственный с большим mint-offset (3200), т.к. его 40-кадровый mint
   не влезал в низкое окно (коллизии «Slot #N non-empty»: `+90→+55`, Config `+259→+300`).
 - **Цепочка подбора DMA-окна** (живой пример «слоты назначаются, а не выбираются»):
-  #4454 (Config mint #4460) → #4546 (FS image) → #4616 (NVMe-before retype) →
-  #5096 (MMIO `Slot_Cur`) → **#5596** (свободно). Четыре промаха — аргумент за
-  генератор карты слотов (план `system_manifest.toml`), чтобы номера считались, а не
-  угадывались.
+
+  | Попытка | Диапазон | Конфликт | Причина |
+  |---|---|---|---|
+  | #4454..4462 | Config mint (#4460) | non-empty | Config Daemon mint-окно |
+  | #4546..4554 | FS image | non-empty | FS daemon image |
+  | #4616..4624 | NVMe | non-empty | NVMe frame до retype |
+  | #5096..5104 | MMIO | non-empty | MMIO `Slot_Cur` (retype) |
+  | **#5596..5604** | свободно | — | финал |
+
+  Четыре промаха — аргумент за генератор карты слотов (план `system_manifest.toml`),
+  чтобы номера считались, а не угадывались.
 - **DMA-окно (доверенные величины)**: слот `Net_DMA_Frame_Base = +1500` (#5596..5604,
   в `schild_sel4_syscall.ads`); VA = `Schild_Platform_Config.Scratch_VA` (0x580000, в
   `hal/t580/schild_platform_config.ads`); PA — RAM-untyped **#126 (0x7E800000, 4 МБ)**,
