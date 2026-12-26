@@ -74,7 +74,8 @@ project Proof_Batch is
                         "$ROOT_DIR/src/03_crypto",
                         "$ROOT_DIR/src/04_userland",
                         "$ROOT_DIR/hal/common",
-                        "$ROOT_DIR/hal/t580");
+                        "$ROOT_DIR/hal/t580",
+                        "$ROOT_DIR/arm64/ada");
    for Object_Dir use "$ROOT_DIR/obj/proof";
    for Main use ($mains);
    package Compiler is
@@ -83,7 +84,11 @@ project Proof_Batch is
 end Proof_Batch;
 EOF
   rm -rf obj/proof/gnatprove
-  gnatprove -P /tmp/proof_batch.gpr --level=4 --mode=all -j$(nproc) > /tmp/proof_batch.log 2>&1
+  if ! gnatprove -P /tmp/proof_batch.gpr --level=4 --mode=all -j$(nproc) > /tmp/proof_batch.log 2>&1; then
+    echo "ERROR: gnatprove failed (chunk $((i/BATCH+1))/$(( (TOTAL+BATCH-1)/BATCH ))):" >&2
+    tail -30 /tmp/proof_batch.log >&2
+    exit 1
+  fi
   outfile=obj/proof/gnatprove/gnatprove.out
   python3 "$ROOT_DIR/scripts/classify_gnatprove.py" "$outfile" "$ROOT_DIR" "${chunk[@]}" >> "$OUT"
   echo "chunk $((i/BATCH+1))/$(( (TOTAL+BATCH-1)/BATCH )) done" >&2
