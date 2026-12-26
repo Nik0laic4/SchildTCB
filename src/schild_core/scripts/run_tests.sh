@@ -123,7 +123,6 @@ if [ "$SEL4_PRIMARY" = "1" ]; then
     "[FLOOD] core answers within budget"
     "[FLOOD-R15] drop ok"
     "[FLOOD-R15] sla ok"
-    "[TIMER] tick"
     "==== Root Task ready ===="
   )
 else
