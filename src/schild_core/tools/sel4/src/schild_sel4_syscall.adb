@@ -1975,21 +1975,6 @@ is
            Put_String (ASCII.CR & ASCII.LF); return 3;
         end if;
 
-        -- 3b. NON-bound timer probe ntfn @ 6158 + badged copy @ 6159 (badge 0x2).
-        -- The HPET timer signals THIS instead of the bound ntfn: an unbound signal
-        -- sets NtfnState_Active, so a NBWait here observes the MSI independently of
-        -- the bound delivery (which wakes the TCB directly and never sets Active).
-        R := Retype_Object (UT, Object_Notification, 0, CNode_Slot, 0, Timer_Probe_Ntfn_Slot, 1);
-        if R /= 0 then
-           Put_String ("[S8.3] Retype probe FAIL"); Put_Hex (R);
-           Put_String (ASCII.CR & ASCII.LF); return 7;
-        end if;
-        R := CNode_Mint (CNode_Slot, Timer_Probe_Badged_Slot, Root_Depth,
-                         CNode_Slot, Timer_Probe_Ntfn_Slot, Root_Depth, 16#F#, 16#0002#);
-        if R /= 0 then
-           Put_String ("[S8.3] Mint probe FAIL"); Put_Hex (R);
-           Put_String (ASCII.CR & ASCII.LF); return 8;
-        end if;
 
        -- 4. IRQHandler @ 4117.  W2: MSI for the real I219-V, IOAPIC INTx for
        -- the QEMU 82540EM fallback.

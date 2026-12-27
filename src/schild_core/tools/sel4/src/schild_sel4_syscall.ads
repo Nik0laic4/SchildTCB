@@ -86,8 +86,6 @@ is
      Timer_IRQ_Handler_Slot : constant Cap_Ref := Slot_Base + 2059; -- 6155
      Ntfn_Timer_Badged_Slot : constant Cap_Ref := Slot_Base + 2060; -- 6156
      Drop_Reply_Obj_Slot    : constant Cap_Ref := Slot_Base + 2061; -- 6157
-     Timer_Probe_Ntfn_Slot  : constant Cap_Ref := Slot_Base + 2062; -- 6158 (NON-bound HPET probe)
-     Timer_Probe_Badged_Slot : constant Cap_Ref := Slot_Base + 2063; -- 6159 (badge 0x2)
 
    -- Config Daemon (R3)
    Config_EP_Slot      : constant Cap_Ref := Slot_Base + 23;  -- 4119
