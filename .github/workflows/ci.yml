@@ -86,6 +86,21 @@ jobs:
         run: |
           bash scripts/check_patch_surface.sh
 
+      - name: Slot-layout gate (check_slot_layout)
+        run: |
+          cd src/schild_core
+          bash scripts/check_slot_layout.sh
+
+      - name: System-manifest drift report (report_system_manifest)
+        run: |
+          cd src/schild_core
+          python3 scripts/report_system_manifest.py --report
+
+      - name: Syscall MR-marshalling fuzz (libFuzzer smoke)
+        run: |
+          cd src/schild_core/tools/sel4/fuzz
+          LIBFUZZER_TIME=10 ./fuzz_libfuzzer.sh all
+
       - name: Build (bare-metal kernel + ISO)
         run: |
           cd src/schild_core
