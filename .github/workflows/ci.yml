@@ -91,10 +91,10 @@ jobs:
           cd src/schild_core
           bash scripts/check_slot_layout.sh
 
-      - name: System-manifest drift report (report_system_manifest)
+      - name: System-manifest drift gate (report_system_manifest --check)
         run: |
           cd src/schild_core
-          python3 scripts/report_system_manifest.py --report
+          python3 scripts/report_system_manifest.py --check
 
       - name: Syscall MR-marshalling fuzz (libFuzzer smoke)
         run: |

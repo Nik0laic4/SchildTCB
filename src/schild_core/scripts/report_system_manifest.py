@@ -8,7 +8,8 @@ prove_*.gpr) — against the system_manifest.toml tier, and prints:
   D2: unit is compiled but its manifest tier is C (B-candidates)
   D3: manifest tier A/A-seam/B but the unit is not compiled by any build source
 
-Usage: python3 scripts/report_system_manifest.py
+Usage: python3 scripts/report_system_manifest.py [--check]
+  --check: exit 1 when D1 or D3 drift is present (CI gate)
 """
 import os
 import re
@@ -82,6 +83,7 @@ def extract_gpr_dirs(gpr: str):
 
 
 def main() -> None:
+    check = "--check" in sys.argv
     manifest = {}  # norm -> (name, tier, dir)
     txt = open(MANIFEST, encoding="utf-8").read()
     for b in txt.split("[[module]]")[1:]:
@@ -100,11 +102,13 @@ def main() -> None:
         built |= extract_gpr(g)
         gpr_dirs |= extract_gpr_dirs(g)
 
+    d1 = []
     print("== D1: build-скрипт зовёт «proved», а в манифесте нет B (drift) ==")
     for u in sorted(xp | ap):
         rec = manifest.get(u)
         t = rec[1] if rec else "ABSENT"
         if t != "B":
+            d1.append(u)
             print(f"  {u:28s} build=proved, manifest={t}")
 
     print("\n== D2: собирается, но tier C (кандидаты в B / H67) ==")
@@ -115,10 +119,16 @@ def main() -> None:
         elif rec[1] == "C":
             print(f"  {u:28s} tier C (built)")
 
+    d3 = []
     print("\n== D3: tier A/A-seam/B, но НЕ собирается ни одним build-источником ==")
     for n, (name, tier, d) in sorted(manifest.items()):
         if tier in ("A", "A-seam", "B") and n not in built and d not in gpr_dirs:
+            d3.append(name)
             print(f"  {name:32s} tier {tier}")
+
+    if check and (d1 or d3):
+        print(f"\nDRIFT: D1={len(d1)} D3={len(d3)} (see above)", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
