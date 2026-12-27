@@ -12,6 +12,18 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.87 (2026-12-27) — run_tests regression root-caused: R12 MCS reply-register reuse
+
+**The seL4-primary QEMU smoke test is back to full green (31/31) after bisecting a run_tests regression introduced by the net-unification commit (`eefa1f2`).**
+
+- **Root cause (R12 scratch in inline-asm)** — `schild_sel4_x86_page_get_address`, `schild_sel4_call`, and `schild_sel4_call4` reused R12 (the MCS reply register) as scratch to save RBX around `syscall`. On x86_64 MCS the reply object travels in R12 (`handle_fastsyscall` does `mov %r12,%rcx`), so the clobber corrupted the reply; after the root-task image grew one page, `Page_Get_Address` returned 0 and `Init_NetServer_DMA` derived a DMA offset of −0x400000, so every DMA physical address resolved to 0. Fix: save RBX on the stack (`pushq`/`popq`) and return the PA via an R10 output. `a8d9402`, `a00d341`.
+- **AS9 RAM-zeroing** — restored the chainloader in the seL4-primary grub.cfg (`multiboot2 chainloader.elf`) so `[SEL4] RAM-VERIFY OK` is a real zeroing witness again; removed the stale QEMU-only `[TIMER] tick` marker. `5edb9f8`.
+- **IPv4 checksum** — `Handle_Ipv4` compared the one's-complement `Ipv4_Checksum` (0 for a valid header) to the raw stored checksum field; now checks `/= 0`. `e9fb316`.
+- **Slot collision** — `check_slot_layout.sh` flagged a duplicate `Slot_Base+2062` (`Timer_Probe_Ntfn_Slot` vs `Lapic_Frame_Slot`); removed the dead NON-bound HPET probe (retyped+minted but never NBWaited on). `3031254`.
+- **CI gates** — added three runtime-witness gates to `build-and-verify`: `check_slot_layout.sh`, `report_system_manifest.py --check` (new `--check` flag exits non-zero on D1/D3 drift), and a 10s-per-harness libFuzzer smoke (`fuzz_libfuzzer.sh`). `7c3b61d`, `b2c4219`, `ab96d44`.
+
+**gates:** `build.sh` PASS; `verify.sh` PASS (0 unproved); `run_tests.sh` 31/31 PASS; `prove_kernel.sh` 220 swept / 210 in proof / 156 proved / 54 skipped / 0 not-proved.
+
 ## v0.86 (2026-12-25) — T580 IRQ-driven RX + MCS passive server validated end-to-end
 
 **The passive server runs on real T580 driven purely by interrupts: HPET Timer 0 (FSB/MSI 0x31) `[TIMER] tick x100` and e1000e `[IRQ] e1000e interrupt` wake the bound notification, the full TCP/HTTP cycle (`[HTTP] req handled → reply sent → FIN`) returns `HTTP=200` to the Pi, and timeout recovery (`[MM] NetServer fault → RESTART`) re-launches the NetServer.**
