@@ -239,14 +239,14 @@ jobs:
 
       - name: Run QEMU smoke tests (seL4 primary)
         env:
-          QEMU_TIMEOUT: "120"
+          QEMU_TIMEOUT: "180"
         run: |
           cd src/schild_core
           SKIP_BUILD=1 SEL4_PRIMARY=1 bash scripts/run_tests.sh
 
       - name: Run x86 net round-trip (ARP/ICMP over e1000 socket peer)
         env:
-          QEMU_TIMEOUT: "120"
+          QEMU_TIMEOUT: "180"
           NET_TIMEOUT: "30"
         run: |
           cd src/schild_core

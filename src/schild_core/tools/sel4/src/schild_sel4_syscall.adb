@@ -21,12 +21,7 @@ is
       end loop;
    end Put_String;
 
-   --  IPC-buffer VA saved right after Stage 6 reads it from the BootInfo frame.
-   --  The fault-handler thread (and/or HPET mapping) clobbers the BootInfo page
-   --  and the C global between Stage 6 and C9, so C9 re-reads 0; restore from
-   --  this saved copy instead.
-   Saved_IPC_Buf : Unsigned_64 := 0;
-   function C_Get_IPC_Buffer return Unsigned_64;
+    function C_Get_IPC_Buffer return Unsigned_64;
    pragma Import (C, C_Get_IPC_Buffer, "schild_get_ipc_buf_addr");
    function C_Get_Apic_Id return Unsigned_64;
    pragma Import (C, C_Get_Apic_Id, "schild_get_apic_id");
@@ -260,11 +255,7 @@ is
       begin
          Dump_Raw_BI (Get_BI_Frame);
       end;
-      Saved_IPC_Buf := C_Get_IPC_Buffer;
-      Put_String ("[Stage6] saved ipcbuf=0x"); Put_Hex (Saved_IPC_Buf);
-      Put_String (ASCII.CR & ASCII.LF);
-
-      -- IPC buffer is already set up by the kernel during boot.
+       -- IPC buffer is already set up by the kernel during boot.
       -- No TCBSetIPCBuffer needed — the kernel's create_initial_thread
       -- correctly installs the IPC buffer frame cap at tcbBuffer.
       Put_String ("[Stage6] IPC buffer: kernel-managed, skipping TCBSetIPCBuffer" & ASCII.CR & ASCII.LF);
@@ -404,18 +395,7 @@ is
       Put_String (" ipcbuf=0x"); Put_Hex (C_Get_IPC_Buffer);
       Put_String (ASCII.CR & ASCII.LF);
 
-      --  Restore the IPC buffer from the value saved at Stage 6 (before the
-      --  fault-handler / HPET-mapping path clobbered the BootInfo + C global).
-      declare
-         procedure Set_IPC_Buf (Addr : Unsigned_64)
-           with Import, Convention => C, External_Name => "schild_set_ipc_buf_addr";
-      begin
-         Set_IPC_Buf (Saved_IPC_Buf);
-      end;
-      Put_String ("[C9] ipcbuf restored=0x"); Put_Hex (C_Get_IPC_Buffer);
-      Put_String (ASCII.CR & ASCII.LF);
-
-      declare
+       declare
       begin
          R := Retype_Object (UT, Object_Notification, 0, CNode_Slot, 0, Net_Ping_Ntfn_Slot, 1);
       exception
@@ -447,12 +427,12 @@ is
    -- Get_Cycles_Per_Us is an expression function over it.
    function Get_Cycles_Per_Us return Word is (Cycles_Per_Us_Stored);
 
-   -- C9: map the HPET frame (0xFED00000) at 0x07F00000 via the device-untyped
+   -- C9: map the HPET frame (0xFED00000) at 0x700000 via the device-untyped
    -- offset pattern (same as Map_Nvme_Into_FS).
    function Map_Hpet return Word is
       BI         : constant BI_Access := Get_BootInfo;
       Hpet_Phys  : constant Word := 16#FED0_0000#;
-      Hpet_VAddr : constant Word := 16#4C2000#;
+      Hpet_VAddr : constant Word := 16#700000#;
       Dev_UT     : Cap_Ref := 0;
       Rem_Start  : Word := 0;
       Off_Frames : Word := 0;
@@ -511,11 +491,11 @@ is
       return 0;
    end Map_Hpet;
 
-   -- Map the LAPIC frame (0xFEE00000) at 0x4C3000 for the IRR diagnostic.
+   -- Map the LAPIC frame (0xFEE00000) at 0x701000 for the IRR diagnostic.
    function Map_Lapic return Word is
       BI          : constant BI_Access := Get_BootInfo;
       Lapic_Phys  : constant Word := 16#FEE0_0000#;
-      Lapic_VAddr : constant Word := 16#4C3000#;
+      Lapic_VAddr : constant Word := 16#701000#;
       Dev_UT      : Cap_Ref := 0;
       Rem_Start   : Word := 0;
       Off_Frames  : Word := 0;
@@ -588,7 +568,7 @@ is
         with Import, Convention => C, External_Name => "schild_pause",
              Global => null;
 
-      Hpet_VAddr : constant Word := 16#4C2000#;
+      Hpet_VAddr : constant Word := 16#700000#;
       Period_Fs   : Word;
       Freq_Hz     : Word;
       Target      : Word;
@@ -2105,7 +2085,7 @@ is
 
    -- ==========================================================================
    -- R15 Step 2: HPET timer 0 IRQ (non-legacy GSI 2).  The HPET frame is already
-   -- mapped at 0x4C2000 by Map_Hpet.  Mint a badged timer NTFN (bit 1, 0x0002),
+   -- mapped at 0x700000 by Map_Hpet.  Mint a badged timer NTFN (bit 1, 0x0002),
    -- route GSI 2 through the IOAPIC, and program timer 0 as a 10 ms periodic
    -- tick (edge, GSI 2).  The passive loop handles badge bit 1 + Acks this cap.
    -- ==========================================================================
@@ -2117,7 +2097,7 @@ is
       Timer_Level      : constant Word := 0;       -- edge-triggered (HPET auto-pulses each period)
       Timer_Polarity   : constant Word := 0;       -- active-high (QEMU HPET raises HIGH)
       Timer_IRQ_Id     : constant Word := 1;       -- relative index (vector = irq+0x30)
-      Hpet_VAddr       : constant Word := 16#4C2000#;
+      Hpet_VAddr       : constant Word := 16#700000#;
       Period_Fs        : Word := MMIO_Read32 (Hpet_VAddr + 16#04#);
       Ticks            : Word;
       R                : Word;
@@ -2221,7 +2201,7 @@ is
    end Init_Timer_IRQ;
 
    procedure Clear_Timer_ISR is
-      Hpet_VAddr : constant Word := 16#4C2000#;
+      Hpet_VAddr : constant Word := 16#700000#;
    begin
       MMIO_Write32 (Hpet_VAddr + 16#20#, 1);   -- clear Timer 0 INT_STS (level)
    end Clear_Timer_ISR;
