@@ -329,7 +329,7 @@ i64 schild_sel4_call(u64 dest, u64 mr0, u64 mr1) {
     register u64 _mr3 asm("r15") = 0;
     u64 info = 2ULL;  /* length=2 */
     __asm__ volatile(
-        "movq %%rbx,%%r12\n\t"
+        "pushq %%rbx\n\t"
         "movq %%rsp,%%rbx\n\t"     /* user RSP for kernel        */
         "movq $-1,%%rdx\n\t"       /* SysCall (-1) = Call        */
         "syscall\n\t"
@@ -340,11 +340,11 @@ i64 schild_sel4_call(u64 dest, u64 mr0, u64 mr1) {
         "movq %%r8, schild_call_mr+8(%%rip)\n\t"
         "movq %%r9, schild_call_mr+16(%%rip)\n\t"
         "movq %%r15,schild_call_mr+24(%%rip)\n\t"
-        "movq %%r12,%%rbx"
+        "popq %%rbx\n\t"
         : "=S"(r)                   /* reply MessageInfo in RSI  */
         : "D"(dest), "S"(info),
           "r"(_mr0), "r"(_mr1), "r"(_mr2), "r"(_mr3)
-        : "rdx","rcx","r11","r12","memory");
+        : "rdx","rcx","r11","memory");
     return r;
 }
 
@@ -382,7 +382,7 @@ i64 schild_sel4_call4(u64 dest, u64 mr0, u64 mr1, u64 mr2, u64 mr3) {
     register u64 _mr3 asm("r15") = mr3;
     u64 info = 4ULL;  /* length=4 */
     __asm__ volatile(
-        "movq %%rbx,%%r12\n\t"
+        "pushq %%rbx\n\t"
         "movq %%rsp,%%rbx\n\t"
         "movq $-1,%%rdx\n\t"
         "syscall\n\t"
@@ -391,11 +391,11 @@ i64 schild_sel4_call4(u64 dest, u64 mr0, u64 mr1, u64 mr2, u64 mr3) {
         "movq %%r8, schild_call_mr+8(%%rip)\n\t"
         "movq %%r9, schild_call_mr+16(%%rip)\n\t"
         "movq %%r15,schild_call_mr+24(%%rip)\n\t"
-        "movq %%r12,%%rbx"
+        "popq %%rbx\n\t"
         : "=S"(r)
         : "D"(dest), "S"(info),
           "r"(_mr0), "r"(_mr1), "r"(_mr2), "r"(_mr3)
-        : "rdx","rcx","r11","r12","memory");
+        : "rdx","rcx","r11","memory");
     return r;
 }
 
