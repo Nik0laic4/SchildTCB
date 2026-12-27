@@ -93,6 +93,37 @@ long long schild_sel4_ioport_out8(u64 ioport_cap, u64 port, u64 data) {
     return raw_send(ioport_cap, info);
 }
 
+/* X86IOPortOut32 (label=56, MCS non-IOMMU): write a 32-bit value to an I/O
+ *   port.  MR[0]=port, MR[1]=data.  No extra caps. */
+long long schild_sel4_ioport_out32(u64 ioport_cap, u64 port, u64 data) {
+    u64 info = (56ULL<<12)|(0ULL<<7)|2ULL;  /* X86IOPortOut32 */
+    set_mr(0, port);
+    set_mr(1, data);
+    return raw_send(ioport_cap, info);
+}
+
+/* X86IOPortIn32 (label=53, MCS non-IOMMU): read a 32-bit value from an I/O
+ *   port.  This is a Call (the kernel replies with MR[0]=value in R10).
+ *   MR[0]=port.  Returns the value read (R10 = MR[0] in, reply MR[0] out). */
+long long schild_sel4_ioport_in32(u64 ioport_cap, u64 port) {
+    u64 info = (53ULL<<12)|(0ULL<<7)|1ULL;  /* X86IOPortIn32 */
+    register u64 val asm("r10") = port;
+    register u64 _mr1 asm("r8")  = 0;
+    register u64 _mr2 asm("r9")  = 0;
+    register u64 _mr3 asm("r15") = 0;
+    __asm__ volatile(
+        "pushq %%rbx\n\t"
+        "movq %%rsp,%%rbx\n\t"
+        "movq $-1,%%rdx\n\t"       /* SysCall (-1) = Call */
+        "syscall\n\t"
+        "movq %%rbx,%%rsp\n\t"
+        "popq %%rbx\n\t"
+        : "+r"(val)
+        : "D"(ioport_cap), "S"(info), "r"(_mr1), "r"(_mr2), "r"(_mr3)
+        : "rdx","rcx","r11","memory");
+    return val;
+}
+
 /* CNodeDelete (label=19, MCS): delete a capability from a CNode.
  *   MR[0]=index, MR[1]=depth (64 = wordBits for the root CNode). */
 long long schild_sel4_cnode_delete(u64 cnode, u64 index, u64 depth) {

@@ -1109,8 +1109,10 @@ is
    --
    -- The root task maps a 2 MiB large frame covering the ECAM (MMCONFIG) window
    -- (0xF0000000, buses 0..1) into its own VSpace, scans bus 0 config space for
-   -- the e1000/e1000e NIC, reads BAR0 and programs MSI.  On QEMU (no ECAM) it
-   -- falls back to the hardcoded 82540EM (0xFEB00000), preserving the test path.
+   -- the e1000/e1000e NIC, reads BAR0 and programs MSI.  On QEMU i440FX (no
+   -- MMCONFIG) the ECAM scan finds nothing, so it falls back to a legacy
+   -- port-I/O PCI scan (0xCF8/0xCFC) that reads the real BAR0 (0xfebc0000 on
+   -- SeaBIOS) instead of a hardcoded address.
    -- ==========================================================================
    Nic_BAR0    : Word := 0;
    Nic_Bus     : Word := 0;
@@ -1300,52 +1302,125 @@ is
       return 0;
    end Map_Ecam;
 
-   -- Discover the NIC via ECAM and populate Nic_*.  Returns 0 on success
-   -- (falling back to the QEMU 82540EM if ECAM is unavailable or no NIC found).
-   function Init_NetServer_NIC return Word is
-      R : Word := Map_Ecam;
+   -- Legacy PCI Configuration Space access via port I/O (0xCF8 address /
+   -- 0xCFC data), mirroring Schild_Pci_Scanner.Legacy_Read.  Only bus 0 is
+   -- reachable, which is where QEMU (i440FX) places the 82540EM (8086:100E).
+   function Read_Pci_Config (Bus, Dev, Func, Off : Word) return Word is
+      Addr : constant Word := 16#8000_0000# + Bus * 16#1_0000#
+        + Dev * 16#800# + Func * 16#100# + (Off and 16#FC#);
    begin
+      declare
+         R : Word := IOPort_Out32 (PCI_IOPort_Slot, 16#CF8#, Addr);
+      begin null; end;
+      return IOPort_In32 (PCI_IOPort_Slot, 16#CFC#);
+   end Read_Pci_Config;
+
+   procedure Write_Pci_Config (Bus, Dev, Func, Off, Val : Word) is
+      Addr : constant Word := 16#8000_0000# + Bus * 16#1_0000#
+        + Dev * 16#800# + Func * 16#100# + (Off and 16#FC#);
+   begin
+      declare
+         R : Word := IOPort_Out32 (PCI_IOPort_Slot, 16#CF8#, Addr);
+      begin null; end;
+      declare
+         R : Word := IOPort_Out32 (PCI_IOPort_Slot, 16#CFC#, Val);
+      begin null; end;
+   end Write_Pci_Config;
+
+   -- Port-I/O PCI scan: the QEMU i440FX fallback when ECAM is unavailable or
+   -- finds no NIC.  Issues a temporary IOPort cap for 0xCF8..0xCFF, scans bus 0
+   -- for an Intel e1000/e1000e/I219 (8086:100E/10D3/15D8), reads BAR0, enables
+   -- bus-mastering, then revokes the cap (fail-closed, like Program_PIT).
+   function Port_Io_Discover_NIC return Word is
+      IOPort_Control_Slot : constant Cap_Ref := 7;  -- seL4_CapIOPortControl
+      R : Word;
+   begin
+      R := IOPort_Control_Issue (IOPort_Control_Slot, 16#CF8#, 16#CFF#,
+                                 CNode_Slot, PCI_IOPort_Slot, 64);
       if R /= 0 then
-         Nic_BAR0 := 16#FEB0_0000#;
-         Nic_Bus := 0; Nic_Dev := 3; Nic_Func := 0;
-         Nic_Is_Real := False;
-         Put_String ("[W2] ECAM unavailable; QEMU 82540EM @0xFEB00000" & ASCII.CR & ASCII.LF);
-         return 0;
+         Put_String ("[W2] IOPort issue FAIL (PCI cfg ports)" & ASCII.CR & ASCII.LF);
+         return 1;
       end if;
 
-      for Slot in Word range 0 .. 31 loop
+      for Dev in Word range 0 .. 31 loop
          for Fn in Word range 0 .. 7 loop
             declare
-               D   : constant Word := Ecam_Read (0, Slot, Fn, 0);
+               D   : constant Word := Read_Pci_Config (0, Dev, Fn, 0);
                Vid : constant Word := D and 16#FFFF#;
                Did : constant Word := Shift_Right (D, 16) and 16#FFFF#;
             begin
                if Vid = 16#FFFF# then
                   exit when Fn = 0;
-               elsif Vid = 16#8086# and then (Did = 16#15D8# or Did = 16#10D3# or Did = 16#100E#) then
-                  Nic_Bus := 0; Nic_Dev := Slot; Nic_Func := Fn;
-                  Nic_BAR0 := Ecam_Read (0, Slot, Fn, 16#10#) and 16#FFFF_FFF0#;
-                  Nic_Is_Real := True;
+               elsif Vid = 16#8086# and then (Did = 16#100E# or Did = 16#10D3# or Did = 16#15D8#) then
+                  Nic_Bus := 0; Nic_Dev := Dev; Nic_Func := Fn;
+                  Nic_BAR0 := Read_Pci_Config (0, Dev, Fn, 16#10#) and 16#FFFF_FFF0#;
+                  --  Enable PCI bus-mastering (command bit 2) so the DMA engine
+                  --  can reach the descriptor rings in host RAM.
                   declare
-                     Cmd : constant Word := Ecam_Read (0, Slot, Fn, 16#04#);
+                     Cmd : constant Word := Read_Pci_Config (0, Dev, Fn, 16#04#);
                   begin
-                     Ecam_Write (0, Slot, Fn, 16#04#, Cmd or 16#0004#);
+                     Write_Pci_Config (0, Dev, Fn, 16#04#, Cmd or 16#0004#);
                   end;
-                  Put_String ("[W2] NIC found 0x"); Put_Hex (Vid);
+                  --  82540EM (100E) has no MSI: INTx -> PIIX3 PIRQ -> GSI 11.
+                  --  Nic_Is_Real=False selects the IOAPIC INTx path in
+                  --  Init_NetServer_IRQ (GSI 11 matches QEMU slot 00:03.0).
+                  Nic_Is_Real := False;
+                  Put_String ("[W2] port-I/O NIC found 0x"); Put_Hex (Vid);
                   Put_String (":"); Put_Hex (Did);
                   Put_String (" BAR0=0x"); Put_Hex (Nic_BAR0);
                   Put_String (ASCII.CR & ASCII.LF);
+                  R := CNode_Delete (CNode_Slot, PCI_IOPort_Slot, 64);
                   return 0;
                end if;
             end;
          end loop;
       end loop;
 
-      Nic_BAR0 := 16#FEB0_0000#;
-      Nic_Bus := 0; Nic_Dev := 3; Nic_Func := 0;
-      Nic_Is_Real := False;
-      Put_String ("[W2] NIC not found; QEMU 82540EM @0xFEB00000" & ASCII.CR & ASCII.LF);
-      return 0;
+      R := CNode_Delete (CNode_Slot, PCI_IOPort_Slot, 64);
+      Put_String ("[W2] NIC not found (port-I/O scan)" & ASCII.CR & ASCII.LF);
+      return 1;
+   end Port_Io_Discover_NIC;
+
+   -- Discover the NIC via ECAM (MMCONFIG); fall back to the port-I/O PCI scan
+   -- when ECAM is unavailable or finds nothing.  Returns 0 on success, 1 if no
+   -- NIC could be discovered at all (no silent hardcoded fallback).
+   function Init_NetServer_NIC return Word is
+      R : Word := Map_Ecam;
+   begin
+      if R = 0 then
+         for Slot in Word range 0 .. 31 loop
+            for Fn in Word range 0 .. 7 loop
+               declare
+                  D   : constant Word := Ecam_Read (0, Slot, Fn, 0);
+                  Vid : constant Word := D and 16#FFFF#;
+                  Did : constant Word := Shift_Right (D, 16) and 16#FFFF#;
+               begin
+                  if Vid = 16#FFFF# then
+                     exit when Fn = 0;
+                  elsif Vid = 16#8086# and then (Did = 16#15D8# or Did = 16#10D3# or Did = 16#100E#) then
+                     Nic_Bus := 0; Nic_Dev := Slot; Nic_Func := Fn;
+                     Nic_BAR0 := Ecam_Read (0, Slot, Fn, 16#10#) and 16#FFFF_FFF0#;
+                     Nic_Is_Real := True;
+                     declare
+                        Cmd : constant Word := Ecam_Read (0, Slot, Fn, 16#04#);
+                     begin
+                        Ecam_Write (0, Slot, Fn, 16#04#, Cmd or 16#0004#);
+                     end;
+                     Put_String ("[W2] NIC found 0x"); Put_Hex (Vid);
+                     Put_String (":"); Put_Hex (Did);
+                     Put_String (" BAR0=0x"); Put_Hex (Nic_BAR0);
+                     Put_String (ASCII.CR & ASCII.LF);
+                     return 0;
+                  end if;
+               end;
+            end loop;
+         end loop;
+         Put_String ("[W2] ECAM scan found no NIC; port-I/O fallback" & ASCII.CR & ASCII.LF);
+      else
+         Put_String ("[W2] ECAM unavailable; port-I/O fallback" & ASCII.CR & ASCII.LF);
+      end if;
+
+      return Port_Io_Discover_NIC;
    end Init_NetServer_NIC;
 
    -- Discover the NVMe controller via ECAM and populate Nvme_BAR0.  The ECAM
@@ -1401,7 +1476,7 @@ is
       PT_Lo_Slot   : constant Cap_Ref := Net_PT_Lo_Slot;   -- PT @ PD[2] (image 0x400000 + IPC 0x510000)
       PT_Mmio_Slot : constant Cap_Ref := Net_PT_Mmio_Slot;   -- PT @ PD[3] (MMIO 0x600000)
       ASID_Pool    : constant Cap_Ref := 6;     -- seL4_CapInitThreadASIDPool
-      Net_BAR0     : Word := 16#FEB00000#;   -- set from Nic_BAR0 after W2 discovery
+      Net_BAR0     : Word := 0;   -- set from Nic_BAR0 after W2 discovery
       Net_Pages    : constant := 32;
       MMIO_VAddr   : constant Word := 16#600000#;
       IPC_VAddr    : constant Word := 16#510000#;

@@ -279,11 +279,29 @@ is
           Global => null,
           Pre => IOPort_Control > 0 and Root_CNode > 0;
 
-   function IOPort_Out8
+    function IOPort_Out8
+      (IOPort_Cap : Cap_Ref;
+       Port       : Word;
+       Data       : Word) return Word
+      with Import, Convention => C, External_Name => "schild_sel4_ioport_out8",
+           Global => null,
+           Pre => IOPort_Cap > 0;
+
+   -- W2: 32-bit I/O-port access for the legacy PCI Configuration Space
+   -- (0xCF8 address / 0xCFC data), used to discover the NIC BAR0 when ECAM
+   -- (MMCONFIG) is unavailable (QEMU i440FX).
+   function IOPort_Out32
      (IOPort_Cap : Cap_Ref;
       Port       : Word;
       Data       : Word) return Word
-     with Import, Convention => C, External_Name => "schild_sel4_ioport_out8",
+     with Import, Convention => C, External_Name => "schild_sel4_ioport_out32",
+          Global => null,
+          Pre => IOPort_Cap > 0;
+
+   function IOPort_In32
+     (IOPort_Cap : Cap_Ref;
+      Port       : Word) return Word
+     with Import, Convention => C, External_Name => "schild_sel4_ioport_in32",
           Global => null,
           Pre => IOPort_Cap > 0;
 
@@ -671,8 +689,11 @@ is
    Config_Ping_Ntfn_Badged_Slot : constant Cap_Ref := Slot_Base + 91; -- 4187
 
    -- C9 HPET calibration: one 4K device frame mapped at 0x07F00000.
-    Hpet_Frame_Slot : constant Cap_Ref := Slot_Base + 92;  -- 4188
-    Lapic_Frame_Slot : constant Cap_Ref := Slot_Base + 2062; -- 6158
+     Hpet_Frame_Slot : constant Cap_Ref := Slot_Base + 92;  -- 4188
+     Lapic_Frame_Slot : constant Cap_Ref := Slot_Base + 2062; -- 6158
+    -- W2: temporary IOPort cap for the PCI config ports 0xCF8..0xCFF (issued
+    -- by Port_Io_Discover_NIC, revoked right after the scan).
+    PCI_IOPort_Slot : constant Cap_Ref := Slot_Base + 2063;  -- 6159
    --  H87 MLS Stage 1: dedicated shared frame for MLS ep/reply (before Load_Elf).
    MLS_Shared_Frame_Slot : constant Cap_Ref := Slot_Base + 84;  -- 4180
    --  H87s1 fix: minted copy of MLS shared frame (frame cap maps once per cap).
