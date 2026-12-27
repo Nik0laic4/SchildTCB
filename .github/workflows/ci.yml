@@ -244,6 +244,14 @@ jobs:
           cd src/schild_core
           SKIP_BUILD=1 SEL4_PRIMARY=1 bash scripts/run_tests.sh
 
+      - name: Run x86 net round-trip (ARP/ICMP over e1000 socket peer)
+        env:
+          QEMU_TIMEOUT: "120"
+          NET_TIMEOUT: "30"
+        run: |
+          cd src/schild_core
+          SKIP_BUILD=1 SCHILD_PROFILE=public bash scripts/run_net_test_x86.sh
+
       - name: Upload serial log
         if: always()
         uses: actions/upload-artifact@v7
