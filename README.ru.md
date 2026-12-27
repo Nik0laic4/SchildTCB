@@ -92,7 +92,7 @@ Schild TCB — исследовательский прототип довере�
 
 - Полный цикл в QEMU работает: ELF loader → ядро seL4 → root task → вывод по UART.
 - **virtio-net в QEMU** — валидирован end-to-end: ARP → ICMP → DHCP → TCP/HTTP → TCP-сервер → DNS, с split-ring кольцом дескрипторов, IRQ через seL4 Notifications (блокирующий `seL4_Wait` в waiter-треде) и драйвером + протоколом в **изолированном child-домене** со своим CSpace.
-- **GENET (Pi 4, BCM2711)** — валидирован end-to-end на 4 ядрах SMP: IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189), аппаратный таймер-IRQ, кешируемый DMA (Normal + `dc civac`) и полный стек (ARP→DHCP→TCP/HTTP→DNS) в **изолированном ELF-child со своим VSpace** (`genet child: OK`). Протокольные парсеры недоверенного ввода (ARP/IPv4/UDP/DHCP/DNS/TCP) **доказаны в SPARK** (memory-safety, `--mode=flow 8/8`) и вшиты в root и child. См. [`CHANGELOG.md`](docs/technical/CHANGELOG.md) v0.60–v0.73.
+- **GENET (Pi 4, BCM2711)** — валидирован end-to-end на 4 ядрах SMP: IRQ-driven RX (GIC SPI 157 → seL4 IRQ 189), аппаратный таймер-IRQ, кешируемый DMA (Normal + `dc civac`) и полный стек (ARP→DHCP→TCP/HTTP; DNS валидирован в v0.65–v0.67, DNS-фаза убрана в R15 passive-server) в **изолированном ELF-child со своим VSpace** (`genet child: OK`). Протокольные парсеры недоверенного ввода (ARP/IPv4/UDP/DHCP/DNS/TCP) **доказаны в SPARK** (memory-safety, `--mode=flow 8/8`) и вшиты в root и child. См. [`CHANGELOG.md`](docs/technical/CHANGELOG.md) v0.60–v0.73.
 - Инструментарий: QEMU aarch64, `gcc/g++-aarch64-linux-gnu`, `gnat-aarch64`, `repo`, `protoc`, `dtc`.
 - У Raspberry Pi **нет SMMU**, поэтому DMA-изоляция на этой платформе вне скоупа.
 
@@ -120,7 +120,7 @@ SEL4_PRIMARY=1 ./build.sh
 
 # Формальная верификация
 bash scripts/verify.sh          # демоны root-задачи, SPARK Level 4
-bash scripts/prove_kernel.sh    # полный прогон ядра (180 модулей)
+bash scripts/prove_kernel.sh    # полный прогон ядра (220 swept / 210 in proof)
 
 # Прогон в QEMU
 SKIP_BUILD=1 SEL4_PRIMARY=0 bash scripts/run_tests.sh
@@ -129,7 +129,7 @@ SKIP_BUILD=1 SEL4_PRIMARY=0 bash scripts/run_tests.sh
 ## CI (GitHub Actions)
 
 - **Push / PR в `master`** → автоматически выполняются `build` (bare-metal ядро + ISO) и `verify` (8 proof-юнитов root-задачи, SPARK Level 4).
-- **Вручную** (`Actions` → `CI` → *Run workflow*) → задача `prove-full` выполняет полное доказательство 180 модулей на SPARK Level 4 (`scripts/prove_kernel.sh`) и загружает `obj/proof/report.txt` как артефакт.
+- **Вручную** (`Actions` → `CI` → *Run workflow*) → задача `prove-full` выполняет полное доказательство (220 swept / 210 in proof) на SPARK Level 4 (`scripts/prove_kernel.sh`) и загружает `obj/proof/report.txt` как артефакт.
 
 ## Участие
 
