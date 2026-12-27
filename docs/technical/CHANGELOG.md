@@ -12,6 +12,18 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.88 (2026-12-27) — `.bss` aliasing root-caused and fixed; x86 net round-trip CI gate
+
+**The `[S8.4] tx_frame echo = 0x00` / `[R23] Fs_Open write-down = 0` false negatives were NOT a QEMU-TCG artifact — they were a `.bss` aliasing layout bug (H87 class).**
+
+- **Port-I/O PCI discovery** — NetServer scans PCI config space (0xCF8/0xCFC, new `IOPort_In32`/`Out32` syscalls) instead of hardcoding BAR0 `0xFEB00000`; it finds the e1000e at its real BAR0 `0xfebc0000` and returns 1 honestly when no NIC is present. ARP+ICMP round-trip verified (`run_net_test_x86.sh` + `net_peer_x86.py`). `a3ba68c`.
+- **`.bss` aliasing (root cause)** — the fixed-VA device maps (HPET @0x4C2000, LAPIC @0x4C3000, BootInfo @0x4D0000) sat inside the root task's `.bss` growth range; after the image grew, `schild_call_mr` (0x4C2020) landed inside the HPET MMIO frame, so the reply capture wrote into HPET registers and read 0. Fixed by moving the maps to a high window (0x700000/0x701000/0x702000/0x703000) and deleting the vestigial `Saved_IPC_Buf`. `0ee9fe7`. This supersedes the v0.87 "R12 reply-register" attribution for the S8.4 echo — the R12 fix was real (Page_Get_Address), but the S8.4/R23 reply-MR loss was this aliasing, not the register clobber.
+- **`[S8.4]`/`[R23]` back to hard gates** — they now pass for real (0x5A / St_Denied), no informational markers.
+- **x86 net round-trip CI gate** — `run_net_test_x86.sh` asserts the verified ARP/ICMP round-trip (TCP leg informational: the guest drops inbound TCP SYN — separate follow-up), wired into the `sel4-full` job. `5e98e86`.
+- **`QEMU_TIMEOUT` 60/120 → 180** — the HPET timer now ticks correctly (the reply capture no longer clears its interrupt status), so the passive loop + R15 flood test legitimately take longer.
+
+**gates:** `build.sh` PASS; `verify.sh` PASS (0 unproved); `run_tests.sh` 31/31 PASS.
+
 ## v0.87 (2026-12-27) — run_tests regression root-caused: R12 MCS reply-register reuse
 
 **The seL4-primary QEMU smoke test is back to full green (31/31) after bisecting a run_tests regression introduced by the net-unification commit (`eefa1f2`).**

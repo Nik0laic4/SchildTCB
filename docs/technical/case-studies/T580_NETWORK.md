@@ -187,12 +187,12 @@ full e1000e re-reset (`[E1000E] Init OK`) + `[NET] Stack ready. Listening on :80
 - **Stack usage is not yet a static gate** — the 13 KB/16 KB figure comes from the observed
    crash; a `-Wstack-usage`/GNATstack threshold is planned, not yet wired into the build.
 
-- **QEMU-TCG `sysretq` drops reply message registers** — under QEMU-TCG (`-cpu max`) the
-   `sysretq` emulation loses R10/R8 (reply MR[0]/MR[1]) in the syscall-return window, so the QEMU
-   smoke reports `[S8.4] tx_frame echo = 0x00` and `[R23] Fs_Open write-down = 0` as false
-   negatives. Both are hardware-verified on the T580 (`HTTP=200`; write-down denied). In
-   `run_tests.sh` these two markers are informational (not gates). Not an seL4 or Schild bug —
-   an emulator artifact (tracked for a QEMU upstream report).
+- **`.bss` aliasing (root cause of the `[S8.4]`/`[R23]` false negatives, fixed `0ee9fe7`)** — the
+   fixed-VA device maps (HPET @0x4C2000, LAPIC @0x4C3000, BootInfo @0x4D0000) sat inside the root
+   task's `.bss` growth range; `schild_call_mr` (0x4C2020) landed inside the HPET MMIO frame, so
+   the reply capture wrote into HPET registers and read 0. Fixed by moving the device maps to a
+   high window (0x700000/0x701000/0x702000/0x703000) and deleting the vestigial `Saved_IPC_Buf`.
+   Not an emulator artifact — a layout bug (H87 class: hardcoded VAs).
 
 ## References
 
