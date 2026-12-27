@@ -37,8 +37,9 @@ there cannot reach the proved core; a malicious DMA-capable device remains a
 residual risk (see Limitations).
 
 The system boots on a ThinkPad T580 (32 GB) and in QEMU, with an ARM64
-(Raspberry Pi 4B) port validated (GENET: ARP→DHCP→TCP/HTTP→DNS in an isolated
-ELF child, SMP on 4 cores). A companion community textbook (18 case studies,
+(Raspberry Pi 4B) port validated (GENET: ARP→DHCP→TCP/HTTP in an isolated ELF
+child, SMP on 4 cores; DNS was validated at v0.65 and remains open in the later
+R15 passive-server mode). A companion community textbook (18 case studies,
 RU+EN) untangles the engineering changelog through the code. This
 paper describes the architecture, the threat model, and the contract-driven
 verification approach, and states the honest limits of the current prototype
