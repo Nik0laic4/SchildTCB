@@ -33,6 +33,8 @@ ARTIFACTS = {
     "docs/technical/ASSURANCE.md": "en",
     "docs/technical/ASSURANCE.ru.md": "ru",
     "docs/ARTICLE.md": "en",
+    "docs/README.md": "ru",
+    "docs/technical/ROADMAP.md": "ru",
 }
 
 _EN = {
@@ -151,6 +153,41 @@ def inject(path, block):
         f.write(text)
 
 
+_HTML_METRICS = {
+    "PROVED": lambda m: str(m["proved"]),
+    "OG": lambda m: (
+        f"0 недоказанных VCs в proof-скоупе, {m['proved']} доказанных модулей"
+    ),
+    "RU": lambda m: (
+        f"из {m['swept']} проверяемых модулей доказаны {m['proved']} "
+        f"(SPARK Level 4, 0 недоказанных VCs). Ещё {m['skipped']} модуля "
+        f"классифицированы как skipped, {m['scaffold_excluded']} scaffold-модулей "
+        f"исключены из proof-скоупа — они не считаются доказанными"
+    ),
+    "EN": lambda m: (
+        f"of {m['swept']} swept modules, {m['proved']} are proved "
+        f"(SPARK Level 4, 0 unproved VCs). Another {m['skipped']} modules are "
+        f"classified as skipped and {m['scaffold_excluded']} scaffold modules are "
+        f"excluded from the proof scope — these are not counted as proved"
+    ),
+}
+
+
+def inject_html(path, metrics):
+    """Inject the numeric metrics into the HTML index (named markers)."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    for name, fn in _HTML_METRICS.items():
+        start_tag = f"<!-- METRICS:{name}:START -->"
+        end_tag = f"<!-- METRICS:{name}:END -->"
+        s = text.find(start_tag)
+        e = text.find(end_tag)
+        if s != -1 and e != -1:
+            text = text[:s + len(start_tag)] + fn(metrics) + text[e:]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def main():
     metrics_path = os.path.join(ROOT_DIR, "obj", "proof", "metrics.json")
     with open(metrics_path, encoding="utf-8") as f:
@@ -160,6 +197,8 @@ def main():
         block = render(metrics, sha, lang)
         inject(os.path.join(REPO_ROOT, artifact), block)
         print(f"updated {artifact}")
+    inject_html(os.path.join(REPO_ROOT, "docs", "index.html"), metrics)
+    print("updated docs/index.html")
     return 0
 
 

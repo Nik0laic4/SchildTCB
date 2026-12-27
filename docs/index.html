@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#07111A" media="(prefers-color-scheme: dark)">
   <!-- Соцсети/мессенджеры: превью-карточка (абсолютные адреса под GitHub Pages). -->
   <meta property="og:title" content="SchildTCB — математически доказанная защита">
-  <meta property="og:description" content="Защитное ядро на seL4 + Ada/SPARK: корректность доказана формальным верификатором. 0 недоказанных VCs в proof-скоупе, 154 доказанных модуля.">
+  <meta property="og:description" content="Защитное ядро на seL4 + Ada/SPARK: корректность доказана формальным верификатором. <!-- METRICS:OG:START -->0 недоказанных VCs в proof-скоупе, 156 доказанных модулей<!-- METRICS:OG:END -->.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://Nik0laic4.github.io/SchildTCB/">
   <meta property="og:image" content="https://Nik0laic4.github.io/SchildTCB/og-image.png">
@@ -205,6 +205,20 @@
       <div class="news">
         <div class="news-inner">
           <span aria-hidden="true">✓</span>
+          <span data-lang="ru">27.12.2026 — run_tests снова полностью зелёный (31/31): найден и устранён первопричинный баг — R12 (reply-регистр MCS) переиспользовался как scratch в inline-asm seL4-обёрток, что ломало DMA-адреса при росте образа на страницу; восстановлен AS9 RAM-zeroing; в CI добавлены 3 runtime-гейта (fuzz / manifest-drift / slot-layout)</span>
+          <span data-lang="en">Dec 27, 2026 — run_tests fully green again (31/31): root-caused and fixed the R12 (MCS reply register) reused as scratch in the seL4 inline-asm wrappers, which corrupted DMA addresses when the image grew one page; restored AS9 RAM-zeroing; added 3 runtime CI gates (fuzz / manifest-drift / slot-layout)</span>
+        </div>
+      </div>
+      <div class="news">
+        <div class="news-inner">
+          <span aria-hidden="true">✓</span>
+          <span data-lang="ru">26.12.2026 — опубликован case study «T580 network bring-up» (четыре первопричинных бага x86_64 сети) + санитизированный debug-лог (Zenodo, CC-BY-4.0)</span>
+          <span data-lang="en">Dec 26, 2026 — published the «T580 network bring-up» case study (four root causes of the x86_64 network) + sanitized debug log (Zenodo, CC-BY-4.0)</span>
+        </div>
+      </div>
+      <div class="news">
+        <div class="news-inner">
+          <span aria-hidden="true">✓</span>
           <span data-lang="ru">19.12.2026 — GENET (Ethernet) boot-complete на Pi 4: полный сетевой флоу end-to-end (ARP→DHCP→загрузка→отдача→SHA-256), дайджест == host sha256sum</span>
           <span data-lang="en">Dec 19, 2026 — GENET (Ethernet) boot-complete on Pi 4: the full net flow end-to-end (ARP→DHCP→download→serve→SHA-256), digest == host sha256sum</span>
         </div>
@@ -245,8 +259,8 @@
         <div class="news">
           <div class="news-inner">
             <span aria-hidden="true">✓</span>
-            <span data-lang="ru">08.12.2026 — SMP на 4 ядрах Cortex-A72 (bcm2711): sel4test 145/145 на 4 ядрах, полный стек GENET (ARP→DHCP→TCP/HTTP→DNS) работает в изолированном ELF-child под SMP</span>
-            <span data-lang="en">Dec 8, 2026 — SMP on 4 Cortex-A72 cores (bcm2711): sel4test 145/145 on 4 cores, full GENET stack (ARP→DHCP→TCP/HTTP→DNS) runs in an isolated ELF child under SMP</span>
+            <span data-lang="ru">08.12.2026 — SMP на 4 ядрах Cortex-A72 (bcm2711): sel4test 145/145 на 4 ядрах, стек GENET (ARP→DHCP→TCP/HTTP) работает в изолированном ELF-child под SMP (DNS валидирован в v0.65–v0.67; в R15 passive-server DNS-фаза убрана)</span>
+            <span data-lang="en">Dec 8, 2026 — SMP on 4 Cortex-A72 cores (bcm2711): sel4test 145/145 on 4 cores, GENET stack (ARP→DHCP→TCP/HTTP) runs in an isolated ELF child under SMP (DNS validated in v0.65–v0.67; the DNS phase is removed in the R15 passive-server mode)</span>
           </div>
         </div>
       </details>
@@ -262,7 +276,7 @@
           </div>
         </div>
         <div>
-          <div class="metric-val">154</div>
+          <div class="metric-val"><!-- METRICS:PROVED:START -->156<!-- METRICS:PROVED:END --></div>
           <div class="metric-label">
             <span data-lang="ru">доказанных модулей (SPARK Level 4)</span>
             <span data-lang="en">proved modules (SPARK Level 4)</span>
@@ -437,25 +451,25 @@
           <strong>Границы применимости:</strong> SchildTCB — исследовательский прототип. Проект открыто фиксирует свои текущие ограничения: аппаратная защита от прямого доступа к памяти (IOMMU/DMA) на уровне железа и повторная машинная верификация локальных патчей самого ядра seL4 вынесены за рамки текущего этапа.
         </p>
         <p data-lang="ru">
-          <strong>Метрики верификации (proof-скоуп):</strong> из 219 проверяемых модулей доказаны 154 (SPARK Level 4, 0 недоказанных VCs). Ещё 55 модулей классифицированы как skipped, 10 scaffold-модулей исключены из proof-скоупа — они не считаются доказанными.
+          <strong>Метрики верификации (proof-скоуп):</strong> <!-- METRICS:RU:START -->из 220 проверяемых модулей доказаны 156 (SPARK Level 4, 0 недоказанных VCs). Ещё 54 модуля классифицированы как skipped, 10 scaffold-модулей исключены из proof-скоупа — они не считаются доказанными<!-- METRICS:RU:END -->.
         </p>
         <p data-lang="ru">
           <strong>Автор:</strong> Aleksandr Irganov • Репозиторий и документация: <a href="https://github.com/Nik0laic4/SchildTCB" target="_blank" rel="noopener">GitHub</a> (основной) • <a href="https://codeberg.org/Nik0laic4/SchildTCB" target="_blank" rel="noopener">Codeberg</a> (зеркало)
         </p>
         <p data-lang="ru">
-          <strong>DOI:</strong> проект — <a href="https://doi.org/10.5281/zenodo.24446686" target="_blank" rel="noopener">10.5281/zenodo.24446686</a> (все версии) • препринт — <a href="https://doi.org/10.5281/zenodo.25132092" target="_blank" rel="noopener">A Reference Architecture for Formally Verified Services on seL4</a> (v1.2)
+          <strong>DOI:</strong> проект — <a href="https://doi.org/10.5281/zenodo.24446686" target="_blank" rel="noopener">10.5281/zenodo.24446686</a> (все версии) • препринт — <a href="https://doi.org/10.5281/zenodo.25132092" target="_blank" rel="noopener">A Reference Architecture for Formally Verified Services on seL4</a> (v1.2) • case study — <a href="https://doi.org/10.5281/zenodo.25659738" target="_blank" rel="noopener">T580 network bring-up</a>
         </p>
         <p data-lang="en">
           <strong>Scope &amp; Limitations:</strong> SchildTCB is a research prototype. Current boundaries are explicitly documented: hardware-level IOMMU/DMA isolation and re-running the full seL4 proof chain on local kernel patches remain outside the current verification scope.
         </p>
         <p data-lang="en">
-          <strong>Verification metrics (proof scope):</strong> of 219 swept modules, 154 are proved (SPARK Level 4, 0 unproved VCs). Another 55 modules are classified as skipped and 10 scaffold modules are excluded from the proof scope — these are not counted as proved.
+          <strong>Verification metrics (proof scope):</strong> <!-- METRICS:EN:START -->of 220 swept modules, 156 are proved (SPARK Level 4, 0 unproved VCs). Another 54 modules are classified as skipped and 10 scaffold modules are excluded from the proof scope — these are not counted as proved<!-- METRICS:EN:END -->.
         </p>
         <p data-lang="en">
           <strong>Author:</strong> Aleksandr Irganov • Repository &amp; documentation: <a href="https://github.com/Nik0laic4/SchildTCB" target="_blank" rel="noopener">GitHub</a> (primary) • <a href="https://codeberg.org/Nik0laic4/SchildTCB" target="_blank" rel="noopener">Codeberg</a> (mirror)
         </p>
         <p data-lang="en">
-          <strong>DOI:</strong> project — <a href="https://doi.org/10.5281/zenodo.24446686" target="_blank" rel="noopener">10.5281/zenodo.24446686</a> (all versions) • preprint — <a href="https://doi.org/10.5281/zenodo.25132092" target="_blank" rel="noopener">A Reference Architecture for Formally Verified Services on seL4</a> (v1.2)
+          <strong>DOI:</strong> project — <a href="https://doi.org/10.5281/zenodo.24446686" target="_blank" rel="noopener">10.5281/zenodo.24446686</a> (all versions) • preprint — <a href="https://doi.org/10.5281/zenodo.25132092" target="_blank" rel="noopener">A Reference Architecture for Formally Verified Services on seL4</a> (v1.2) • case study — <a href="https://doi.org/10.5281/zenodo.25659738" target="_blank" rel="noopener">T580 network bring-up</a>
         </p>
       </div>
     </section>
