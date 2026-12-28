@@ -37,4 +37,9 @@ package body Schild_Net_Glue with SPARK_Mode => On is
       return To_U32 (Dst) = Our_IP;
    end Ipv4_Is_For_Us;
 
+   function Ipv4_Header_Valid (Frame : Byte_Array) return Boolean is
+   begin
+      return Ipv4_Checksum (Frame) = 0;
+   end Ipv4_Header_Valid;
+
 end Schild_Net_Glue;

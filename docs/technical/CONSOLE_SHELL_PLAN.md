@@ -1,8 +1,9 @@
 # Interactive console (shell) — design decision
 
-**Status:** decided (a future vector), **not started**. Sequencing: after the
-fault-handler real fix (architectural debt #3, the `Saved_IPC_Buf` workaround is
-a genuine memory-corruption shim, not a fix).
+**Status:** decided (a future vector), **not started**. Sequencing: the former
+prerequisite (fault-handler real fix, `Saved_IPC_Buf` memory-corruption shim) is
+**satisfied** — `0ee9fe7` root-caused it as `.bss` aliasing and removed the shim
+(the fault path is validated by the CONTAINMENT tests, 31/31).
 
 ## 1. What "passive" means here
 
@@ -75,6 +76,6 @@ class we are fixing elsewhere).
 
 ## 8. Order in the backlog
 
-1. fault-handler real fix (memory-corruption shim removal) — **prerequisite**;
+1. ~~fault-handler real fix~~ ✅ — `.bss` aliasing closed (`0ee9fe7`, shim removed);
 2. console daemon phase 1 (read-only, through MLS);
 3. H88 enforcement completion → console phase 2 (write commands).

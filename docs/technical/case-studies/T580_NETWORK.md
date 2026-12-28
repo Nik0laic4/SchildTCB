@@ -176,10 +176,12 @@ full e1000e re-reset (`[E1000E] Init OK`) + `[NET] Stack ready. Listening on :80
 - **`sel4_mmio.c` is a coarse seam** (2090 lines) — `off_ledgered` in the manifest; splitting the
   SPARK-visible slice (`schild_map_mmio_4k`, `alloc_dma_2m`, `page_clean`, `page_invalidate`) is
   deferred.
-- **The fault-handler IPC-buffer clobber is worked around, not fixed** (`Saved_IPC_Buf`).
-- **`tools/sel4/fuzz` is a manual harness, not in CI** — the syscall-seam witness is weaker than
-   a reproducible gate. It covers syscall MR marshalling (`set_mr`/`set_ec`/`set_cap`), **not**
-   the IRQ path.
+- **The fault-handler IPC-buffer clobber (`Saved_IPC_Buf`) was the same `.bss` aliasing class** —
+   `schild_ipc_buf_addr` landed inside a device frame; the workaround was deleted and the fixed-VA
+   maps moved out of the `.bss` growth range (`0ee9fe7`).
+- **`tools/sel4/fuzz` is a CI smoke** (`b2c4219`, `ab96d44`) — a 10 s-per-harness libFuzzer run
+   covers syscall MR marshalling (`set_mr`/`set_ec`/`set_cap`); it still does **not** cover the
+   IRQ path.
 - **LPI (EEE sleep) is mitigated, not fixed** — the ~15 s gratuitous-ARP keepalive keeps the
    transceiver awake; the root cause (EEE negotiation) is not eliminated.
 - **Verification after the fixes** — `verify.sh`: 0 unproved VCs (3 pre-existing flow/init

@@ -200,11 +200,11 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
       --  Option A: the proved crate parses Proto/Dst, the proved glue checks the
       --  checksum and Is_For_Us; the x86 Parse_Ipv4 result is kept only for the
       --  payload geometry (Payload_Off/Len) that the ICMP/TCP handlers consume.
-      --  Ipv4_Checksum is the one's-complement of the full-header sum, so a
-      --  valid header yields 0 (not the raw stored checksum field).
+      --  Ipv4_Header_Valid is the proved validity predicate (checksum folded
+      --  sum == 0); callers must not compare the raw Ipv4_Checksum to anything.
       if not Ipv4_OK
         or not Schild_Net_Glue.Ipv4_Is_For_Us (Ipv4_Hdr.Dst, Schild_Ipv4_Handler.Our_IP)
-        or (Schild_Net_Glue.Ipv4_Checksum (Crate_Buf) /= 0)
+        or not Schild_Net_Glue.Ipv4_Header_Valid (Crate_Buf)
       then
          return;
       end if;

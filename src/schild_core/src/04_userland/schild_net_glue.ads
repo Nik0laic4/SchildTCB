@@ -38,4 +38,12 @@ package Schild_Net_Glue with SPARK_Mode => On is
    function Ipv4_Is_For_Us (Dst : IPv4_Address; Our_IP : Unsigned_32) return Boolean
      with Post => Ipv4_Is_For_Us'Result = (To_U32 (Dst) = Our_IP);
 
+   --  Ipv4_Header_Valid: the IP header checksum validates (the one's-complement
+   --  folded 16-bit sum equals 0). This is the validity PREDICATE callers must
+   --  use, not the raw Ipv4_Checksum result (the raw result is the one's
+   --  complement of the folded sum, so a valid header yields 0).
+   function Ipv4_Header_Valid (Frame : Byte_Array) return Boolean
+     with Pre => Frame'Length >= 34,
+          Post => Ipv4_Header_Valid'Result = (Ipv4_Checksum (Frame) = 0);
+
 end Schild_Net_Glue;
