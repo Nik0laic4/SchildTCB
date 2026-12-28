@@ -5,6 +5,7 @@
 with Schild_Sel4_BootInfo;
 with Schild_Sel4_Syscall; use Schild_Sel4_Syscall;
 with Schild_Elf_Loader;
+with Schild_Platform_Config;
 with Interfaces;         use Interfaces;
 with System;
 
@@ -98,8 +99,9 @@ begin
    Debug_Put (77);  -- 'M': page tables mapped
 
    -- Copy the full BootInfo (base 4KB + extra BI ~4KB) into 2 writable frames
-   -- and map them into the root task's VSpace at 0x900000/0x901000 (the root
-   -- task's RDI is unset in the ELF-child boot).
+   -- and map them into the root task's VSpace at the _end-derived BootInfo VAs
+   -- (Schild_Platform_Config.BootInfo_VA / BootInfo2_VA); the root task's RDI
+   -- is unset in the ELF-child boot.
    R := Retype_Object (UT, Object_Frame, 0, CNode_Slot, 0, Bootstrap_BootInfo_Frame_Slot, 1);
    if R /= 0 then return; end if;
    R := Retype_Object (UT, Object_Frame, 0, CNode_Slot, 0, Bootstrap_BootInfo_Frame2_Slot, 1);
@@ -124,9 +126,9 @@ begin
    R := CNode_Mint (CNode_Slot, Bootstrap_BootInfo_Copy2_Slot, 64,
                     CNode_Slot, Bootstrap_BootInfo_Frame2_Slot, 64, 16#F#, 0);
    if R /= 0 then return; end if;
-   R := Page_Map (Bootstrap_BootInfo_Copy_Slot, Bootstrap_PML4_Slot, 16#702000#);
+   R := Page_Map (Bootstrap_BootInfo_Copy_Slot, Bootstrap_PML4_Slot, Schild_Platform_Config.BootInfo_VA);
    if R /= 0 then return; end if;
-   R := Page_Map (Bootstrap_BootInfo_Copy2_Slot, Bootstrap_PML4_Slot, 16#703000#);
+   R := Page_Map (Bootstrap_BootInfo_Copy2_Slot, Bootstrap_PML4_Slot, Schild_Platform_Config.BootInfo2_VA);
    if R /= 0 then return; end if;
    Debug_Put (66);  -- 'B': BootInfo copied + mapped
 

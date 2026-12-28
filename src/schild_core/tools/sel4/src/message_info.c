@@ -12,10 +12,36 @@
 /* The seL4 bootinfo pointer must be a full 64-bit address. */
 _Static_assert(sizeof(void*) == 8, "bootinfo pointer must be 64-bit");
 
+/* Device MMIO VAs are derived from the ROOT TASK's linker _end symbol (set in
+ * rt_linker.ld after .bss) so they can never collide with the growing root-task
+ * image/.bss.  schild_bootinfo_va() = round_up(_end, 4K) + 0x2000, the BootInfo
+ * VA.  In the mini-bootstrap (bootstrap.elf), bootstrap.c provides a strong
+ * override of schild_image_end that parses the embedded root_task.elf, because
+ * bootstrap.elf's own _end is ~1 MiB larger (it embeds root_task.elf as a blob);
+ * the device VAs live in the ROOT TASK's VSpace, so they must track the root
+ * task's image end, not the bootstrap's. */
+extern char _end;
+__attribute__((weak, noinline)) unsigned long schild_image_end(void) {
+    return (unsigned long)&_end;
+}
+/* Device_VA_Base: first 4K-aligned address at or above the image end. */
+unsigned long schild_hpet_va(void) {
+    return (schild_image_end() + 0xFFF) & ~0xFFFUL;
+}
+unsigned long schild_lapic_va(void) {
+    return schild_hpet_va() + 0x1000;
+}
+unsigned long schild_bootinfo_va(void) {
+    return schild_hpet_va() + 0x2000;
+}
+unsigned long schild_bootinfo2_va(void) {
+    return schild_hpet_va() + 0x3000;
+}
+
 extern unsigned long rt_bootinfo_vptr;
-void *schild_get_bootinfo(void) { return (void*)(rt_bootinfo_vptr ? rt_bootinfo_vptr : 0x702000UL); }
+void *schild_get_bootinfo(void) { return (void*)(rt_bootinfo_vptr ? rt_bootinfo_vptr : schild_bootinfo_va()); }
 unsigned long long schild_get_bootinfo_frame(void) {
-    return rt_bootinfo_vptr ? (unsigned long long)rt_bootinfo_vptr : 0x702000ULL;
+    return rt_bootinfo_vptr ? (unsigned long long)rt_bootinfo_vptr : (unsigned long long)schild_bootinfo_va();
 }
 
 /* Value copy of the seL4 BootInfo frame into a caller-provided buffer.
@@ -24,10 +50,10 @@ unsigned long long schild_get_bootinfo_frame(void) {
 void schild_get_bootinfo_copy(void *dest, unsigned long long nbytes) {
     unsigned char *d = (unsigned char *)dest;
     /* ELF-child boot (Phase B): the root task's RDI is unset, so the bootstrap
-     * maps the BootInfo frame at 0x580000; fall back to it when rt_bootinfo_vptr
-     * is 0. Direct boot keeps the RDI-provided vptr. */
+     * maps the BootInfo frame at schild_bootinfo_va() (derived from _end); fall
+     * back to it when rt_bootinfo_vptr is 0. Direct boot keeps the RDI vptr. */
     const unsigned char *s = (const unsigned char *)
-        (rt_bootinfo_vptr ? rt_bootinfo_vptr : 0x702000UL);
+        (rt_bootinfo_vptr ? rt_bootinfo_vptr : schild_bootinfo_va());
     unsigned long long i;
     for (i = 0; i < nbytes; i++) d[i] = s[i];
 }

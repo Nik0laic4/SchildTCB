@@ -237,6 +237,11 @@ jobs:
           cd src/schild_core
           SCHILD_SELFTEST=1 SEL4_PRIMARY=1 ./build.sh
 
+      - name: VA-layout gate (check_va_layout)
+        run: |
+          cd src/schild_core
+          bash scripts/check_va_layout.sh
+
       - name: Run QEMU smoke tests (seL4 primary)
         env:
           QEMU_TIMEOUT: "180"

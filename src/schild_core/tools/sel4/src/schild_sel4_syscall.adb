@@ -427,12 +427,12 @@ is
    -- Get_Cycles_Per_Us is an expression function over it.
    function Get_Cycles_Per_Us return Word is (Cycles_Per_Us_Stored);
 
-   -- C9: map the HPET frame (0xFED00000) at 0x700000 via the device-untyped
+   -- C9: map the HPET frame (0xFED00000) at Schild_Platform_Config.Hpet_VA via the device-untyped
    -- offset pattern (same as Map_Nvme_Into_FS).
    function Map_Hpet return Word is
       BI         : constant BI_Access := Get_BootInfo;
       Hpet_Phys  : constant Word := 16#FED0_0000#;
-      Hpet_VAddr : constant Word := 16#700000#;
+      Hpet_VAddr : constant Word := Schild_Platform_Config.Hpet_VA;
       Dev_UT     : Cap_Ref := 0;
       Rem_Start  : Word := 0;
       Off_Frames : Word := 0;
@@ -491,11 +491,11 @@ is
       return 0;
    end Map_Hpet;
 
-   -- Map the LAPIC frame (0xFEE00000) at 0x701000 for the IRR diagnostic.
+   -- Map the LAPIC frame (0xFEE00000) at Schild_Platform_Config.Lapic_VA for the IRR diagnostic.
    function Map_Lapic return Word is
       BI          : constant BI_Access := Get_BootInfo;
       Lapic_Phys  : constant Word := 16#FEE0_0000#;
-      Lapic_VAddr : constant Word := 16#701000#;
+      Lapic_VAddr : constant Word := Schild_Platform_Config.Lapic_VA;
       Dev_UT      : Cap_Ref := 0;
       Rem_Start   : Word := 0;
       Off_Frames  : Word := 0;
@@ -568,7 +568,7 @@ is
         with Import, Convention => C, External_Name => "schild_pause",
              Global => null;
 
-      Hpet_VAddr : constant Word := 16#700000#;
+      Hpet_VAddr : constant Word := Schild_Platform_Config.Hpet_VA;
       Period_Fs   : Word;
       Freq_Hz     : Word;
       Target      : Word;
@@ -2085,7 +2085,7 @@ is
 
    -- ==========================================================================
    -- R15 Step 2: HPET timer 0 IRQ (non-legacy GSI 2).  The HPET frame is already
-   -- mapped at 0x700000 by Map_Hpet.  Mint a badged timer NTFN (bit 1, 0x0002),
+   -- mapped at Schild_Platform_Config.Hpet_VA by Map_Hpet.  Mint a badged timer NTFN (bit 1, 0x0002),
    -- route GSI 2 through the IOAPIC, and program timer 0 as a 10 ms periodic
    -- tick (edge, GSI 2).  The passive loop handles badge bit 1 + Acks this cap.
    -- ==========================================================================
@@ -2097,7 +2097,7 @@ is
       Timer_Level      : constant Word := 0;       -- edge-triggered (HPET auto-pulses each period)
       Timer_Polarity   : constant Word := 0;       -- active-high (QEMU HPET raises HIGH)
       Timer_IRQ_Id     : constant Word := 1;       -- relative index (vector = irq+0x30)
-      Hpet_VAddr       : constant Word := 16#700000#;
+      Hpet_VAddr       : constant Word := Schild_Platform_Config.Hpet_VA;
       Period_Fs        : Word := MMIO_Read32 (Hpet_VAddr + 16#04#);
       Ticks            : Word;
       R                : Word;
@@ -2201,7 +2201,7 @@ is
    end Init_Timer_IRQ;
 
    procedure Clear_Timer_ISR is
-      Hpet_VAddr : constant Word := 16#700000#;
+      Hpet_VAddr : constant Word := Schild_Platform_Config.Hpet_VA;
    begin
       MMIO_Write32 (Hpet_VAddr + 16#20#, 1);   -- clear Timer 0 INT_STS (level)
    end Clear_Timer_ISR;
