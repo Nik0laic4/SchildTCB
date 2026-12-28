@@ -87,10 +87,11 @@
 
 ## Сессия 27–28.12 (x86 / размещение / assurance)
 
-22. **Новый Ada-юнит → зарегистрируй в `tier_manifest.toml`.** Без записи
-    `check_tier_deps` красный в CI («not in tier A/B manifest») — так было с
-    `Schild_Slot_Map`. До коммита гоняй `check_tier_deps.sh` +
-    `report_system_manifest.py --check`.
+22. **Новый Ada/C-юнит → зарегистрируй в двух местах.** (а) `tier_manifest.toml` —
+    без записи `check_tier_deps` красный в CI («not in tier A/B manifest»), так было
+    с `Schild_Slot_Map`; (б) новый C-шим/`Off`-экспорт → `gen_seams.py` (SEAMS.md),
+    иначе «SEAMS.md is stale», так было с `schild_mmio_ops_c`. До коммита:
+    `check_tier_deps.sh` + `report_system_manifest.py --check` + `gen_seams.py`.
 23. **Сборка smoke — только `SCHILD_SELFTEST=1`.** Без флага Stage 9 (containment)
     и timeout-тест молча пропускаются (`schild_selftest_enabled`), при этом build
     всё равно `Done` и тесты зелёные — по маркерам не видно.
