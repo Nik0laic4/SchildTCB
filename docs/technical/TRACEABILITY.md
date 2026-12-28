@@ -1,6 +1,6 @@
 # Schild TCB — Traceability Matrix (Assurance Case, Block 4)
 
-**Version:** v0.2 (draft) | **Date:** 2026-11-22
+**Version:** v0.3 (draft) | **Date:** 2026-12-28
 **Scope:** связь «требование → код → тест» для Assurance Case. Заполняется по мере
 готовности блоков; записи для ещё не закрытых единиц помечены ⏳.
 
@@ -24,7 +24,7 @@
 | AS6 — syscall seam ABI | `seam_abi_test` (host) | host-KAT `seam-abi` PASS (msgInfo round-trip/clamp/offset) |
 | AS6 — spec | `SYSCALL_SEAM_ABI_SPEC.md` | (документ) |
 | H88 — MLS IPC gate | `Schild_MLS_Policy.Authorize_IPC_Levels` | run_tests `[H88]` root/eq/up/dn + C-демоны |
-| H99 — proof scope | scaffold-модули исключены | `prove_kernel` 219 swept / 209 in-proof / 154 proved / 0 not-proved / 10 scaffold |
+| H99 — proof scope | scaffold-модули исключены | `prove_kernel` **220 swept / 210 in proof / 156 proved / 54 skipped / 0 not-proved / 10 scaffold** (snapshot @ `0ee9fe7`, автогенерация `generate_metrics.py`) |
 | C1 — ring-0 C audit | `RING0_C_AUDIT.md` + `schild_uart_putc_raw` | build 215/0 + run_tests 32/32 (seL4) (refactor, семантика не менялась) |
 | H62/H63 — CRC32 + per-file CRC | `Schild_Fs_Core.CRC32` | host-KAT `fs-core-kat` (0xCBF43926) |
 | H61 — HMAC-SHA256 superblock | `Schild_HMAC_SHA256` | host-KAT `hmac_kat` + `[NVFS] VERIFY OK` |
@@ -50,12 +50,20 @@
 
 ## 3. Открытые (⏳) — не включаются в Assurance Case до закрытия
 
+Полный список открытых требований — в `THREAT_MODEL.md` §12 (здесь — только
+единицы, влияющие на traceability-матрицу):
+
 | Требование | Причина |
 |---|---|
 | C1 — ring-3 UART/framebuffer драйвер | premature: bare-metal без ring-3; seL4 UART уже ring-3 |
+| H88 Этап 2 — per-file MLS levels | R23 (`Authorize_File_Op`) закрыт; полное per-file enforcement — частично, см. THREAT_MODEL §12 |
+| H90 — timeout on Persist Call | sporadic-FS путь; timeout-fault на Persist не реализован |
+| C2/C3/C4 — spec Tier B / syscall seam 1767 Off / DMA cross-trust | документированы в THREAT_MODEL §12 (trusted seams) |
 
 ## 4. Как заполняется дальше
 
 При закрытии каждой единицы (NetServer → Load_Elf и т.д.) сюда добавляется строка
 с точным указанием кода и теста. Полная версия (Block 4 final) дополнится
-`gnatcov` покрытием и `TOOL_QUALIFICATION.md`.
+`gnatcov` покрытием и `TOOL_QUALIFICATION.md`. Для финала нужна и **обратная
+трассируемость** (код → требование, тест → требование) — отдельная матрица, не
+только «требование → код → тест».

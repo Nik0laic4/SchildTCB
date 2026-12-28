@@ -12,6 +12,28 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.89 (2026-12-28) — VA-map from `_end` + HAL-3 TCP proof + assurance docs sync
+
+**H87 закрыт гейтом; TCP-парсинг доказан; assurance-доки синхронизированы.**
+
+- **VA-map from `_end`** — device MMIO VAs (HPET/LAPIC/BootInfo) выводятся из линкер-символа
+  `_end`, а не хардкод 0x700000/…; гейт `check_va_layout.sh` вживлён в CI (`sel4-full`).
+  Bootstrap даёт strong `schild_image_end` (парсит PT_LOAD вложенного root_task.elf), чтобы
+  BootInfo-передача в ELF-child трекала конец ROOT task'а. `48a51e2`.
+- **HAL-3 TCP** — `Parse_Tcp` (+Src/Dst_Port/Data_Off) и `Tcp_Checksum`/`Tcp_Header_Valid`
+  доказаны на `Schild_Net_Core`/`Schild_Net_Glue`; `Handle_Tcp` использует proved-parse +
+  предикат (FSM без изменений). UDP пропущен (в x86-стеке нет UDP-пути). `3d4e8df`.
+- **Аудиторское ревью** — `Ipv4_Header_Valid` (`138ea8d`); кейс-стади v1.1, снят precondition
+  CONSOLE_SHELL_PLAN, диод-claims mint-only + no-data-channel.
+- **Ниша** — README позиционирует Schild как *верифицируемое ядро безопасности* (one-way
+  gateway / авионика ARINC-653-стиля, DO-178C-certifiable). `86c4156`.
+- **Assurance-доки** — TRACEABILITY v0.3 (числа 220/210/156/54/0/10 + snapshot, открытые →
+  THREAT_MODEL §12, заметка про обратную трассируемость), TOOL_QUALIFICATION v0.2 (GNAT
+  source-vs-binary, gnatprove 16.2.0, 9 патчей, критичность «not performed», coverage gap явно).
+
+**gates:** build `Done` (0 `[RT] ERROR`); verify `0 unproved`; run_tests 31/31; arm64 KAT
+ALL PASS; crate+glue gnatprove 0 unproved (202 checks).
+
 ## v0.88 (2026-12-27) — `.bss` aliasing root-caused and fixed; x86 net round-trip CI gate
 
 **The `[S8.4] tx_frame echo = 0x00` / `[R23] Fs_Open write-down = 0` false negatives were NOT a QEMU-TCG artifact — they were a `.bss` aliasing layout bug (H87 class).**
