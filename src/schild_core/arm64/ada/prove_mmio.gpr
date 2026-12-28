@@ -1,0 +1,8 @@
+-- Schild TCB — ARM64 MMIO mechanism slice: SPARK Level-4 proof project.
+-- Proves the proved package Schild_MMIO_Ops (the four sel4_mmio.c entry points
+-- mirrored in Ada) in isolation.  Run:
+--   gnatprove -P prove_mmio.gpr -u schild_mmio_ops --level=4 --mode=all
+project Prove_Mmio is
+   for Source_Dirs use (".");
+   for Object_Dir use "obj/prove_mmio";
+end Prove_Mmio;

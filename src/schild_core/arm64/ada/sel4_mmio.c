@@ -43,6 +43,13 @@ extern int genet_init_device(void);   /* GENET root-side device init */
 extern u32 genet_irq_ack(void);       /* GENET IRQ0 status read + clear */
 extern void genet_timer_ack(void);    /* physical timer IRQ ack (CNTP_CTL=0) */
 
+/* Proved seL4 MMIO mechanism slice (Schild_MMIO_Ops, exported to C by
+ * Schild_MMIO_Ops_C).  The four public entry points below delegate to these. */
+extern u64 schild_mmio_page_clean(u64 start, u64 end);
+extern u64 schild_mmio_page_invalidate(u64 start, u64 end);
+extern u64 schild_mmio_map_4k(u64 phys, u64 vaddr);
+extern u64 schild_mmio_alloc_dma_2m(u64 vaddr, u64 cached);
+
 static u64 ipc_buf;          /* BootInfo.ipcBuffer */
 static u64 next_slot;        /* next free CNode slot for retype targets */
 static u64 dev_page_cap;     /* device MMIO large-page cap (root CNode slot) */
@@ -106,6 +113,26 @@ void schild_root_init_label_shift(void) {
     g_label_shift = (bi_word(rt_bootinfo, BI_NUM_NODES) > 1) ? 1 : 0;
 }
 
+/* ---- Ada seam: seL4 mechanism primitives (trusted C) ----
+ * Schild_MMIO_Ops computes the packed message-info word and the logical MR/EC
+ * values; these shims write the IPC-buffer extras and issue the syscall (or
+ * expose the C globals), which is the honest seam boundary. */
+
+/* One seL4_Call.  Dest..Mr3 are the x0..x5 register arguments; Ec0/Mr4/Mr5 are
+ * the IPC-buffer extras (EC[0], MR[4], MR[5]) written via the proved
+ * Schild_IPC_MR packer before the svc.  Returns the raw reply info word. */
+u64 schild_mmio_invoke(u64 dest, u64 info, u64 mr0, u64 mr1, u64 mr2, u64 mr3,
+                       u64 ec0, u64 mr4, u64 mr5)
+{
+    set_cap(0, ec0);
+    set_mr(4, mr4);
+    set_mr(5, mr5);
+    return sel4_call(dest, info, mr0, mr1, mr2, mr3);
+}
+
+/* The SMP invocation-label shift (0 non-SMP, 1 SMP). */
+u64 schild_mmio_label_shift(void) { return g_label_shift; }
+
 /* Retype an untyped (device or RAM) into one 2 MiB large page, placing the cap
  * at `target_slot` of the root CNode. */
 static u64 retype_large_page(u64 untyped_cap, u64 target_slot)
@@ -160,15 +187,19 @@ static inline void cache_maint_va_range(u64 start, u64 end)
     __asm__ volatile("dsb sy" : : : "memory");
 }
 
-u64 page_clean(u64 start, u64 end)
+/* Ada seam: data-cache maintenance over a VA range (dc civac + dsb sy). */
+void schild_mmio_cache_maint_va_range(u64 start, u64 end)
 {
     cache_maint_va_range(start, end);
-    return 0;
+}
+
+u64 page_clean(u64 start, u64 end)
+{
+    return schild_mmio_page_clean(start, end);
 }
 u64 page_invalidate(u64 start, u64 end)
 {
-    cache_maint_va_range(start, end);
-    return 0;
+    return schild_mmio_page_invalidate(start, end);
 }
 
 /* Set the DMA-frame cap slot (used by the ELF child to re-attach). */
@@ -539,78 +570,93 @@ u64 schild_map_mmio(u64 phys, u64 vaddr)
 
 /* Map a sub-2-MiB device region (e.g. GENET, 64 KiB) using 4 KiB small pages.
  * Retypes 16 small pages (type=7, size_bits=12) from the device untyped and
- * maps each at `vaddr`..`vaddr+0xffff`.  Returns the VA of `phys`, or 0. */
-u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
+ * maps each at `vaddr`..`vaddr+0xffff`.  The driver-logic state (bootinfo scan,
+ * skip UntypedObjects, slot bookkeeping) lives in the seams below; the
+ * retype+map mechanism is proved in Schild_MMIO_Ops. */
+
+/* Saved next_slot at the start of a 4 KiB map, restored on abort. */
+static u64 map4k_saved_slot;
+
+/* Ada seam: prepare the 4 KiB MMIO map.  Inits the label shift / IPC buffer /
+ * slot allocator, locates the device untyped covering `phys`, advances its
+ * free pointer and retypes the skip UntypedObjects.  On ok, `untyped` is the
+ * untyped cap and `slot_base` the first target slot for the 16 small pages
+ * (a non-ok result has already rolled the allocator back). */
+void schild_mmio_map4k_prepare(u64 phys, u64 *untyped, u64 *slot_base, u64 *ok)
 {
     u64 bi = rt_bootinfo;
     u64 start = bi_word(bi, BI_UNTYPED_START);
+    u64 end;
+    u64 slot;
+    u64 best_slot = (u64)-1;
+    u64 best_paddr = 0;
+    u64 best_size = ~0ULL;
 
     schild_root_init_label_shift();   /* SMP shift from bootinfo numNodes */
-    u64 end = bi_word(bi, BI_UNTYPED_END);
-    u64 slot;
-    u64 saved_slot;
-    int i;
-
+    end = bi_word(bi, BI_UNTYPED_END);
     ipc_buf = bi_word(bi, BI_IPCBUF);
-    if (next_slot == 0) next_slot = end;  /* one-time init: first free slot after the untyped region */
-    saved_slot = next_slot;               /* restore on any failure: a failed map
-                                           * must not corrupt the allocator for
-                                           * the next (virtio-net) map. */
+    if (next_slot == 0) next_slot = end;  /* one-time init */
+    map4k_saved_slot = next_slot;
+
+    for (slot = start; slot < end; slot++) {
+        u64 desc = bi + BI_UNTYPED_LIST + (slot - start) * 16;
+        u64 paddr = ((volatile u64 *)(desc + 0))[0];
+        u64 sizebits = ((volatile unsigned char *)(desc + 8))[0];
+        u64 isdev = ((volatile unsigned char *)(desc + 9))[0];
+        u64 size = 1ULL << sizebits;
+        if (isdev && phys >= paddr && phys < paddr + size && size < best_size) {
+            best_size = size; best_slot = slot; best_paddr = paddr;
+        }
+    }
+    if (best_slot == (u64)-1) { next_slot = map4k_saved_slot; *ok = 0; return; }
 
     {
-        u64 best_slot = (u64)-1;
-        u64 best_paddr = 0;
-        u64 best_size = ~0ULL;
-
-        for (slot = start; slot < end; slot++) {
-            u64 desc = bi + BI_UNTYPED_LIST + (slot - start) * 16;
-            u64 paddr = ((volatile u64 *)(desc + 0))[0];
-            u64 sizebits = ((volatile unsigned char *)(desc + 8))[0];
-            u64 isdev = ((volatile unsigned char *)(desc + 9))[0];
-            u64 size = 1ULL << sizebits;
-
-            if (isdev && phys >= paddr && phys < paddr + size && size < best_size) {
-                best_size = size; best_slot = slot; best_paddr = paddr;
+        /* The device untyped may be a large region (e.g. the whole scb at
+         * 0xfc000000) with the actual device (GENET @ 0xfd580000) inside it.
+         * Advance the untyped's free pointer past the leading 64 KiB chunks so
+         * the next retype starts exactly at `phys`. */
+        u64 base = dev_untyped_free(best_slot, best_paddr);
+        u64 offset = phys - base;
+        u64 skip = offset >> 16;
+        u64 j;
+        if (skip > 0x1000) {  /* > 256 MiB from the untyped base: not a real
+                               * peripheral (e.g. a 2 GiB flash covers
+                               * 0xfd580000 on qemu-arm-virt but is NOT the
+                               * GENET). */
+            next_slot = map4k_saved_slot;
+            *ok = 0;
+            return;
+        }
+        for (j = 0; j < skip; j++) {
+            u64 uslot = next_slot++;
+            if (retype_object(best_slot, 2 /* root CNode */, uslot,
+                              0 /* UntypedObject */, 16) != 0) {
+                next_slot = map4k_saved_slot;
+                *ok = 0;
+                return;
             }
         }
-        if (best_slot == (u64)-1) return 0;
-        {
-            /* The device untyped may be a large region (e.g. the whole scb at
-             * 0xfc000000) with the actual device (GENET @ 0xfd580000) inside it.
-             * Advance the untyped's free pointer past the leading 64 KiB chunks
-             * so the next retype starts exactly at `phys`.  The free pointer is
-             * tracked per slot so a second map from the SAME untyped (e.g.
-             * CLKGEN after the GENET MMIO) skips only the remaining chunks. */
-            u64 base = dev_untyped_free(best_slot, best_paddr);
-            u64 offset = phys - base;
-            u64 skip = offset >> 16;
-            u64 j;
-            if (skip > 0x1000) {  /* > 256 MiB from the untyped base: not a real
-                                   * peripheral (e.g. a 2 GiB flash covers 0xfd580000
-                                   * on qemu-arm-virt but is NOT the GENET). */
-                next_slot = saved_slot;
-                return 0;
-            }
-            for (j = 0; j < skip; j++) {
-                u64 uslot = next_slot++;
-                if (retype_object(best_slot, 2 /* root CNode */, uslot, 0 /* UntypedObject */, 16) != 0) {
-                    next_slot = saved_slot;
-                    return 0;
-                }
-            }
-        }
-        for (i = 0; i < 16; i++) {
-            u64 fslot = next_slot++;
-            u64 r = retype_object(best_slot, 2 /* root CNode */, fslot, 7 /* SmallPageObject */, 12);
-            if (r != 0) { next_slot = saved_slot; return 0; }
-            if (map_page(fslot, vaddr + i * 0x1000) != 0) {
-                next_slot = saved_slot; return 0;
-            }
-            genet_mmio_caps[i] = fslot;
-        }
-        dev_untyped_set_free(best_slot, phys + 16 * 0x1000);
-        return vaddr;
     }
+    *untyped = best_slot;
+    *slot_base = next_slot;
+    *ok = 1;
+}
+
+/* Ada seam: save the 16 mapped caps + advance the free pointer / allocator. */
+void schild_mmio_map4k_commit(u64 untyped, u64 phys, u64 slot_base)
+{
+    int i;
+    for (i = 0; i < 16; i++) genet_mmio_caps[i] = slot_base + i;
+    dev_untyped_set_free(untyped, phys + 16 * 0x1000);
+    next_slot = slot_base + 16;
+}
+
+/* Ada seam: roll the slot allocator back on any failed retype/map. */
+void schild_mmio_map4k_abort(void) { next_slot = map4k_saved_slot; }
+
+u64 schild_map_mmio_4k(u64 phys, u64 vaddr)
+{
+    return schild_mmio_map_4k(phys, vaddr);
 }
 
 /* Map the virtio-net device (first virtio-mmio slot @ 0x0a00_3e00) once and
@@ -716,37 +762,47 @@ static inline void mmio32w(volatile u32 *b, u32 off, u32 v) { b[off / 4] = v; }
 
 /* Retype a RAM untyped into a 2 MiB large page mapped at `vaddr`; return its
  * physical address (for DMA), or 0 on failure.  `cached` selects Normal
- * cacheable (attr=3, WB-WA) vs Device (attr=0, nGnRnE). */
-u64 alloc_dma_2m(u64 vaddr, u64 cached)
+ * cacheable (attr=3, WB-WA) vs Device (attr=0, nGnRnE).  The find-RAM /
+ * slot bookkeeping is the seam below; the retype+map mechanism is proved in
+ * Schild_MMIO_Ops. */
+
+/* Last RAM untyped chosen for a DMA frame, so the seam can report its PA. */
+static u64 last_dma_slot = (u64)-1;
+
+/* Ada seam: find a free RAM untyped (>= 2 MiB), mark it used and allocate the
+ * target cap slot.  On ok, `untyped` is the untyped cap and `target_slot` the
+ * cap slot. */
+void schild_mmio_dma_setup(u64 *untyped, u64 *target_slot, u64 *ok)
+{
+    u64 slot;
+
+    ipc_buf = bi_word(rt_bootinfo, BI_IPCBUF);
+
+    slot = find_ram_untyped_top1g(21);
+    if (slot == (u64)-1)
+        slot = find_ram_untyped(21);   /* fallback: RAM above 1 GiB (qemu-arm-virt) */
+    if (slot == (u64)-1) { *ok = 0; return; }
+
+    mark_untyped_used(slot);
+    last_dma_slot = slot;
+    *untyped = slot;
+    *target_slot = next_slot++;
+    *ok = 1;
+}
+
+/* Ada seam: the DMA frame's physical base (descriptor[0] of the chosen RAM
+ * untyped). */
+u64 schild_mmio_dma_paddr(void)
 {
     u64 bi = rt_bootinfo;
     u64 start = bi_word(bi, BI_UNTYPED_START);
-    u64 end = bi_word(bi, BI_UNTYPED_END);
-    u64 slot = find_ram_untyped_top1g(21);
-    if (slot == (u64)-1)
-        slot = find_ram_untyped(21);   /* fallback: RAM above 1 GiB (qemu-arm-virt) */
+    u64 desc = bi + BI_UNTYPED_LIST + (last_dma_slot - start) * 16;
+    return ((volatile u64 *)(desc + 0))[0];
+}
 
-    ipc_buf = bi_word(bi, BI_IPCBUF);
-
-    if (slot == (u64)-1) return 0;
-    {
-        u64 desc = bi + BI_UNTYPED_LIST + (slot - start) * 16;
-        u64 paddr = ((volatile u64 *)(desc + 0))[0];
-        u64 target = next_slot++;
-        mark_untyped_used(slot);
-        if (retype_large_page(slot, target) != 0) return 0;
-        /* GENET-LLR-8.1: the non-coherent GENET DMA master runs with the frame
-         * Normal cacheable (WB-WA) + explicit `dc civac` around RX/TX; the
-         * virtio-net polygon keeps the frame Device/uncached (no cache maint
-         * there). */
-        if (cached) {
-            if (map_page_cached(target, vaddr) != 0) return 0;
-        } else {
-            if (map_page(target, vaddr) != 0) return 0;
-        }
-        dma_page_cap = target;
-        return paddr;
-    }
+u64 alloc_dma_2m(u64 vaddr, u64 cached)
+{
+    return schild_mmio_alloc_dma_2m(vaddr, cached);
 }
 
 /* Ring offsets within a legacy queue (used ring is page-aligned, QueueAlign=4K). */
