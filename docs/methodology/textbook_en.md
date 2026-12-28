@@ -46,11 +46,8 @@
 - [Chapter 24. The DMA window overwritten by the MLS rings](#chapter-24-the-dma-window-overwritten-by-the-mls-rings)
 - [Chapter 25. Thirteen kilobytes of locals on a sixteen-kilobyte thread](#chapter-25-thirteen-kilobytes-of-locals-on-a-sixteen-kilobyte-thread)
 - [Chapter 26. Trusted values that BIOS can shift](#chapter-26-trusted-values-that-bios-can-shift)
-- [Chapter 27. A point fix that masked the class](#chapter-27-a-point-fix-that-masked-the-class)
-- [Chapter 28. Correct evidence, wrong conclusion](#chapter-28-correct-evidence-wrong-conclusion)
-- [Chapter 29. Prove the predicate, not just the function](#chapter-29-prove-the-predicate-not-just-the-function)
-- [Chapter 30. Placement as data, not as constants](#chapter-30-placement-as-data-not-as-constants)
-- [Chapter 31. Certification is a process, not a proof](#chapter-31-certification-is-a-process-not-a-proof)
+- [Chapter 27. The .bss alias in two disguises](#chapter-27-the-bss-alias-in-two-disguises)
+- [Chapter 28. Prove the predicate, not just the function](#chapter-28-prove-the-predicate-not-just-the-function)
 - [Appendix A. The verified basis of this collection: where every number comes from](#appendix-a-the-verified-basis-of-this-collection-where-every-number-comes-from)
 - [Appendix B. How to reproduce what you read](#appendix-b-how-to-reproduce-what-you-read)
 
@@ -753,25 +750,19 @@ Two lessons stack here. The headline is that the bootinfo CSpace layout is a *tr
 
 > **Lesson.** Treat the bootinfo layout as an input, not a constant. A BIOS change that shifts the ACPI/DMAR map shifts the untyped table, so hard-coded `PAddr` bounds for untyped selection are a latent crash. And when a boot stops at the first syscall after some stage, diff the stage order — the argument you are staring at (the region) may be fine while the syscall's own context was clobbered on the way there.
 
-## Chapter 27. A point fix that masked the class
+## Chapter 27. The .bss alias in two disguises
 
-The `[S8.4] tx_frame echo` read back `00000000` instead of the sent word. The first "fix" (`a8d9402`/`a00d341`, "R12 reply-register") rewrote the syscall stub in assembly so the reply MR travelled in a different register. The echo went green and stayed green — so the register looked like the culprit.
+The `[S8.4] tx_frame echo` read back `00000000` instead of the sent word. The reply-MR capture wrote to the global `schild_call_mr`, which the linker had placed at `0x4C2020` — inside the HPET MMIO frame `[0x4C2000, 0x4C3000)`. The store went into HPET registers, and the read returned 0.
 
-It was not. The reply-MR capture wrote to the global `schild_call_mr`, which the linker had placed at `0x4C2020` — inside the HPET MMIO frame `[0x4C2000, 0x4C3000)`. The store went into HPET registers, and the read returned 0. The "R12 fix" did not fix a register; it changed the code size, which moved `schild_call_mr` out of the frame. When the image grew again (port-I/O discovery), the global drifted back into the frame and the echo broke again.
+The bug surfaced twice, in two disguises. First, a "fix" (`a8d9402`/`a00d341`, "R12 reply-register") rewrote the syscall stub in assembly so the reply MR travelled in a different register. The echo went green and stayed green — so the register looked like the culprit. It was not: the rewrite changed the code size, which moved `schild_call_mr` out of the frame. When the image grew again (port-I/O discovery), the global drifted back and the echo broke again.
 
-Why read this chapter: a fix that changes *size* changes the *layout*, and a layout bug can disappear not because it is fixed but because the affected symbol moved. The tell was that the "register" fix altered unrelated code size, and that `nm` placed a plain `.bss` global at an MMIO address.
+Second, the same store was misread as an emulator bug. Every piece of evidence said "QEMU-TCG `sysretq` drops R8": `dbg_r8 = 0x5a` after the kernel's `pop %r8` (108/108), the timer ruled out, the disassembly consistent with the seL4 source. The register was fine; the *memory* was aliased — the value written into `schild_call_mr` landed in HPET registers and the read returned 0, masquerading as a register loss.
 
-> **Lesson.** When a "register" fix makes a data marker pass, check *where the symbol landed* (`nm`), not just that the register is now correct. Fix the class — derive device VAs from the linker `_end`, never hardcode them — not the instance.
+Why read this chapter: one root cause, two wrong conclusions. A fix that changes *size* changes the *layout*, so a layout bug can disappear not because it is fixed but because the symbol moved. And when the evidence is airtight but points at a "magic" layer (the emulator, the toolchain, the kernel), the missing check is *where the symbol lives*.
 
-## Chapter 28. Correct evidence, wrong conclusion
+> **Lesson.** When a "register" fix makes a data marker pass, or when the evidence blames the emulator, `nm` the global the failing path reads or writes. Address aliasing produces "correct low-level fact, wrong high-level value" in both directions — and the fix is to derive the address from the linker `_end`, not a point patch.
 
-Every piece of dynamic evidence said "QEMU-TCG `sysretq` drops R8": `dbg_r8 = 0x5a` after the kernel's `pop %r8` (108/108), the timer ruled out, the disassembly consistent with the seL4 source. The conclusion was wrong. The register was fine; the *memory* was aliased. The value was stored into `schild_call_mr` at `0x4C2020` — the HPET MMIO frame — so the write landed in HPET registers and the read returned 0, masquerading as a register loss in the emulator.
-
-Why read this chapter: when the evidence is airtight but the conclusion points at a "magic" layer (the emulator, the compiler, the kernel), the missing check is *where the symbol lives*. One `nm` on the global explains "correct register, wrong value" in a single step — no emulator bug required.
-
-> **Lesson.** Before blaming the emulator (or the toolchain, or the kernel), `nm` every global the failing path reads or writes. Address aliasing produces "correct low-level fact, wrong high-level value" and is invisible until you look at where the byte landed.
-
-## Chapter 29. Prove the predicate, not just the function
+## Chapter 28. Prove the predicate, not just the function
 
 `Ipv4_Checksum` was proved and correct. The caller still rejected valid packets, because it compared the folded sum against the stored checksum *field* instead of against zero — a misuse one caller at a time. Proving the computation proved nothing about the property the caller needed.
 
@@ -780,22 +771,6 @@ The fix added the validity *predicate* to the proved layer — `Ipv4_Header_Vali
 Why read this chapter: the contract that matters is the one the caller *actually uses*. A proved function plus an unproved comparison is a seam exactly where the semantics live.
 
 > **Lesson.** Move the semantics the caller consumes (validity, not the raw checksum) into the proved layer as a predicate, and make callers use only the predicate. A proved function is not a proved *use* of that function.
-
-## Chapter 30. Placement as data, not as constants
-
-Two rounds of the same class. First the capability-slot map: ~119 `Xxx_Slot : constant Cap_Ref := Slot_Base + N;` lived inline in the syscall package, and a checker grepped the file for duplicate offsets — a checker that *catches* a collision, not one that *prevents* it. Then the device VAs: HPET/LAPIC/BootInfo were fixed literals (`0x700000`/…) that drift into the growing `.bss`.
-
-The fix made placement *data*. The slot map moved to `slot_map.toml` (one entry per slot) and a generator emits `schild_slot_map.ads`, failing on any duplicate name or offset — collision is now impossible by construction. The device VAs are derived from the linker `_end` (`round_up(_end, 4K)`), so they track the image instead of guessing a constant. The bootstrap overrides `schild_image_end` to parse the embedded root task's PT_LOAD, because its own `_end` is ~1 MiB larger.
-
-> **Lesson.** Hardcoded placement (slots, VAs) is a mine that a growing image detonates. Make placement *data* — a manifest + a generator (impossible-to-collide) or a derivation from a linker symbol (impossible-to-drift) — instead of a constant plus a checker that only catches it later.
-
-## Chapter 31. Certification is a process, not a proof
-
-An auditor read the two assurance documents and found them too confident. The corrections are all boundaries: gnatprove proves *source-level* contracts, **not** binary equivalence (the compiler can still mis-codegen); coverage is a gap (runtime + host-KAT, no gnatcov); tool qualification is "not performed — research prototype, not a certified product". And the two niches are different models: a data diode is MLS (no-write-down), avionics is ARINC 653 (temporal/spatial partitioning) — claiming both in one sentence is overreach.
-
-Why read this chapter: "0 unproved VCs" is easy to read as "proven correct", but it means "proved within a human-defined scope, at source level, with an unqualified compiler". SPARK is *part* of the DO-178C evidence — traceability, tool qualification, object-code coverage, and reviews are not optional extras.
-
-> **Lesson.** State the boundaries explicitly — source vs binary, the coverage gap, "not certified". An assurance case that omits them reads as "almost certified" when it is not, and the omission, not the proof, is what a certification reviewer attacks first.
 
 ## Appendix A. The verified basis of this collection: where every number comes from
 
