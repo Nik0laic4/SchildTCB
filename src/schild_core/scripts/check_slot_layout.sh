@@ -2,16 +2,18 @@
 # =============================================================================
 # Schild TCB -- CSpace slot-layout check (auditor suggestion #1).
 #
-# Verifies the static slot constants in schild_sel4_syscall.ads are unique
-# (no two names reuse the same Slot_Base+N offset) and prints the daemon
-# image/mint windows for a manual non-overlap review.  This catches the
-# "Slot #N non-empty" class of collision at build time (before QEMU).
+# Verifies the static slot constants in the GENERATED schild_slot_map.ads
+# (data from slot_map.toml) are unique (no two names reuse the same
+# Slot_Base+N offset) and prints the daemon image/mint windows for a manual
+# non-overlap review.  This catches the "Slot #N non-empty" class of collision
+# at build time (before QEMU).  gen_slot_map.py already rejects a duplicate
+# name/offset, so this is a belt-and-braces gate over the emitted Ada.
 #
 # Usage: ./check_slot_layout.sh
 # =============================================================================
 set -euo pipefail
 
-ADS="$(cd "$(dirname "$0")/.." && pwd)/tools/sel4/src/schild_sel4_syscall.ads"
+ADS="$(cd "$(dirname "$0")/.." && pwd)/tools/sel4/src/schild_slot_map.ads"
 [ -f "$ADS" ] || { echo "ERROR: $ADS not found"; exit 1; }
 
 # 1. Static uniqueness: every "Slot_Base + N" offset must be referenced once

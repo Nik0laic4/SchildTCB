@@ -4,6 +4,7 @@
 -- (ROOT_TASK_ELF_CHILD_DESIGN.md).
 with Schild_Sel4_BootInfo;
 with Schild_Sel4_Syscall; use Schild_Sel4_Syscall;
+with Schild_Slot_Map; use Schild_Slot_Map;
 with Schild_Elf_Loader;
 with Schild_Platform_Config;
 with Interfaces;         use Interfaces;
@@ -37,9 +38,9 @@ procedure Schild_Bootstrap with SPARK_Mode => Off is
    R : Unsigned_64;
    Load_Status : Unsigned_64;
    Load_Entry  : Unsigned_64;
-   UT : Cap_Ref := 0;
-   CNode_Slot : constant Cap_Ref := 2;   -- seL4_CapInitThreadCNode
-   Root_VSpace : constant Cap_Ref := 3;
+   UT : Schild_Sel4_Syscall.Cap_Ref := 0;
+   CNode_Slot : constant Schild_Sel4_Syscall.Cap_Ref := 2;   -- seL4_CapInitThreadCNode
+   Root_VSpace : constant Schild_Sel4_Syscall.Cap_Ref := 3;
 begin
    Get_BootInfo_Copy (BI, Unsigned_64 (Schild_Sel4_BootInfo.BootInfo'Size / System.Storage_Unit));
 
@@ -192,7 +193,7 @@ begin
     -- Block on the fault EP to catch the root task's fault, then dump the
     -- fault address (MR[0]) as 5 bytes (hex, big-endian).
    declare
-      function Recv (Src : Cap_Ref; Reply : Cap_Ref) return Unsigned_64
+      function Recv (Src : Schild_Sel4_Syscall.Cap_Ref; Reply : Schild_Sel4_Syscall.Cap_Ref) return Unsigned_64
         with Import, Convention => C, External_Name => "schild_sel4_recv";
       function Read_MR0 return Unsigned_64
         with Import, Convention => C, External_Name => "schild_read_recv_mr0";

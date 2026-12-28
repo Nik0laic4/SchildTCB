@@ -1,0 +1,619 @@
+# Schild TCB — Root-task CSpace slot map (single source of truth).
+# The slot constants in schild_slot_map.ads are GENERATED from this file
+# by scripts/gen_slot_map.py.  Slot_Base = 4096; absolute slot = 4096 + offset.
+# Do NOT hand-edit slot constants in schild_sel4_syscall.ads — edit offsets here.
+
+slot_base = 4096
+
+# --- MLS server (Stage 7.7) ---
+[[slot]]
+name = "MLS_EP_Slot"
+offset = 0
+note = "4096"
+
+[[slot]]
+name = "MLS_Fault_Slot"
+offset = 1
+note = "4097"
+
+[[slot]]
+name = "MLS_TCB_Slot"
+offset = 2
+note = "4098"
+
+[[slot]]
+name = "MLS_IPC_Frame_Slot"
+offset = 3
+note = "4099"
+
+[[slot]]
+name = "MLS_SC_Slot"
+offset = 4
+note = "4100"
+
+[[slot]]
+name = "MLS_Reply_Slot"
+offset = 5
+note = "4101"
+
+# --- NetServer (Stage 8.1/8.2) ---
+[[slot]]
+name = "Net_EP_Slot"
+offset = 6
+note = "4102"
+
+[[slot]]
+name = "Net_TCB_Slot"
+offset = 7
+note = "4103"
+
+[[slot]]
+name = "Net_IPC_Slot"
+offset = 8
+note = "4104"
+
+[[slot]]
+name = "Net_CSpace_Slot"
+offset = 9
+note = "4105"
+
+[[slot]]
+name = "Net_PML4_Slot"
+offset = 10
+note = "4106"
+
+[[slot]]
+name = "Net_PDPT_Slot"
+offset = 11
+note = "4107"
+
+[[slot]]
+name = "Net_PD_Slot"
+offset = 12
+note = "4108"
+
+[[slot]]
+name = "Net_PT_Lo_Slot"
+offset = 13
+note = "4109"
+
+[[slot]]
+name = "Net_PT_Mmio_Slot"
+offset = 14
+note = "4110"
+
+[[slot]]
+name = "Net_SC_Slot"
+offset = 15
+note = "4111"
+
+[[slot]]
+name = "Net_Reply_Slot"
+offset = 16
+note = "4112"
+
+[[slot]]
+name = "Net_Fault_Root_Slot"
+offset = 17
+note = "4113"
+
+# --- Root task fault handler + IRQ (Stage 6 / 8.3) ---
+[[slot]]
+name = "Root_Fault_EP_Slot"
+offset = 18
+note = "4114"
+
+[[slot]]
+name = "Timeout_EP_Slot"
+offset = 19
+note = "4115"
+
+[[slot]]
+name = "IRQ_Ntfn_Slot"
+offset = 20
+note = "4116"
+
+[[slot]]
+name = "IRQ_Handler_Slot"
+offset = 21
+note = "4117"
+
+[[slot]]
+name = "IRQ_Ntfn_Badged_Slot"
+offset = 22
+note = "4118"
+
+# --- Passive server (Stage 8.5) — static slots (not BI.Empty_Start-derived) ---
+[[slot]]
+name = "Service_EP_Slot"
+offset = 2048
+note = "6144"
+
+[[slot]]
+name = "Reply_Obj_Slot"
+offset = 2049
+note = "6145"
+
+[[slot]]
+name = "IRQ_SC_Slot"
+offset = 2050
+note = "6146"
+
+[[slot]]
+name = "PIT_IOPort_Slot"
+offset = 2051
+note = "6147"
+
+[[slot]]
+name = "Flooder_EP_Slot"
+offset = 2052
+note = "6148"
+
+[[slot]]
+name = "Flooder_TCB_Slot"
+offset = 2053
+note = "6149"
+
+[[slot]]
+name = "Flooder_IPC_Frame_Slot"
+offset = 2054
+note = "6150"
+
+[[slot]]
+name = "Flooder_Reply_Slot"
+offset = 2055
+note = "6151"
+
+[[slot]]
+name = "Flooder_CSpace_Slot"
+offset = 2056
+note = "6152"
+
+[[slot]]
+name = "Flooder_Stack_Frame_Slot"
+offset = 2057
+note = "6153"
+
+[[slot]]
+name = "Flooder_SC_Slot"
+offset = 2058
+note = "6154"
+
+[[slot]]
+name = "Timer_IRQ_Handler_Slot"
+offset = 2059
+note = "6155"
+
+[[slot]]
+name = "Ntfn_Timer_Badged_Slot"
+offset = 2060
+note = "6156"
+
+[[slot]]
+name = "Drop_Reply_Obj_Slot"
+offset = 2061
+note = "6157"
+
+# --- Config Daemon (R3) ---
+[[slot]]
+name = "Config_EP_Slot"
+offset = 23
+note = "4119"
+
+[[slot]]
+name = "Config_Fault_Slot"
+offset = 24
+note = "4120"
+
+[[slot]]
+name = "Config_TCB_Slot"
+offset = 25
+note = "4121"
+
+[[slot]]
+name = "Config_IPC_Frame_Slot"
+offset = 26
+note = "4122"
+
+[[slot]]
+name = "Config_SC_Slot"
+offset = 27
+note = "4123"
+
+[[slot]]
+name = "Config_Reply_Slot"
+offset = 28
+note = "4124"
+
+# --- H112: own CSpace for MLS/Config (was root CNode=2) ---
+[[slot]]
+name = "MLS_CSpace_Slot"
+offset = 32
+note = "4128"
+
+[[slot]]
+name = "Config_CSpace_Slot"
+offset = 33
+note = "4129"
+
+# --- Shared DMA frame (Stage 8.4) ---
+[[slot]]
+name = "Shared_Frame_Slot"
+offset = 29
+note = "4125"
+
+[[slot]]
+name = "Shared_Frame_Copy_Slot"
+offset = 30
+note = "4126"
+
+# --- W2: ECAM (MMCONFIG) + NVMe BAR0 + ECAM frames base ---
+[[slot]]
+name = "Ecam_Frame_Slot"
+offset = 31
+note = "4127"
+
+[[slot]]
+name = "Nvme_Frame_Slot"
+offset = 93
+note = "4189"
+
+[[slot]]
+name = "Ecam_Frames_Base"
+offset = 8192
+note = "12288"
+
+# --- R4 per-level MLS rings: frames/mints (20 slots) ---
+[[slot]]
+name = "MLS_Rings_Data_Base"
+offset = 34
+note = "4130"
+
+[[slot]]
+name = "MLS_Rings_Head_Base"
+offset = 39
+note = "4135"
+
+[[slot]]
+name = "MLS_Rings_Data_Mint_Base"
+offset = 44
+note = "4140"
+
+[[slot]]
+name = "MLS_Rings_Head_Mint_Base"
+offset = 49
+note = "4145"
+
+# --- Large frame regions (image frames + MMIO frames) ---
+[[slot]]
+name = "Image_Frame_Base"
+offset = 128
+note = "4224"
+
+[[slot]]
+name = "MMIO_Frame_Base"
+offset = 512
+note = "4608"
+
+# --- FS daemon (Audit H65/H86 Stage 1, Ring 3) ---
+[[slot]]
+name = "FS_EP_Slot"
+offset = 64
+note = "4160"
+
+[[slot]]
+name = "FS_TCB_Slot"
+offset = 65
+note = "4161"
+
+[[slot]]
+name = "FS_IPC_Slot"
+offset = 66
+note = "4162"
+
+[[slot]]
+name = "FS_CSpace_Slot"
+offset = 67
+note = "4163"
+
+[[slot]]
+name = "FS_SC_Slot"
+offset = 68
+note = "4164"
+
+[[slot]]
+name = "FS_Reply_Slot"
+offset = 69
+note = "4165"
+
+[[slot]]
+name = "FS_Fault_Root_Slot"
+offset = 70
+note = "4166"
+
+[[slot]]
+name = "FS_PML4_Slot"
+offset = 71
+note = "4167"
+
+[[slot]]
+name = "FS_PDPT_Slot"
+offset = 72
+note = "4168"
+
+[[slot]]
+name = "FS_PD_Slot"
+offset = 73
+note = "4169"
+
+[[slot]]
+name = "FS_PT_Lo_Slot"
+offset = 74
+note = "4170"
+
+[[slot]]
+name = "FS_PT_Mmio_Slot"
+offset = 75
+note = "4171"
+
+[[slot]]
+name = "FS_Shared_Frame_Copy_Slot"
+offset = 76
+note = "4172"
+
+[[slot]]
+name = "FS_Image_Frame_Base"
+offset = 384
+note = "4480"
+
+[[slot]]
+name = "FS_Nvme_Frame_Base"
+offset = 1024
+note = "fallback"
+
+# --- H88: badged copies of daemon endpoints in the root CSpace ---
+[[slot]]
+name = "Root_MLS_EP_Badged_Slot"
+offset = 80
+note = "4176"
+
+[[slot]]
+name = "Root_Net_EP_Badged_Slot"
+offset = 81
+note = "4177"
+
+[[slot]]
+name = "Root_Config_EP_Badged_Slot"
+offset = 82
+note = "4178"
+
+[[slot]]
+name = "Root_FS_EP_Badged_Slot"
+offset = 83
+note = "4179"
+
+# --- C9 heartbeat ping notifications (one per domain) ---
+[[slot]]
+name = "Net_Ping_Ntfn_Slot"
+offset = 77
+note = "4173"
+
+[[slot]]
+name = "MLS_Ping_Ntfn_Slot"
+offset = 78
+note = "4174"
+
+[[slot]]
+name = "Config_Ping_Ntfn_Slot"
+offset = 79
+note = "4175"
+
+[[slot]]
+name = "FS_Ping_Ntfn_Slot"
+offset = 89
+note = "4185"
+
+[[slot]]
+name = "MLS_Ping_Ntfn_Badged_Slot"
+offset = 90
+note = "4186"
+
+[[slot]]
+name = "Config_Ping_Ntfn_Badged_Slot"
+offset = 91
+note = "4187"
+
+# --- C9 HPET calibration + W2 PCI IOPort ---
+[[slot]]
+name = "Hpet_Frame_Slot"
+offset = 92
+note = "4188"
+
+[[slot]]
+name = "Lapic_Frame_Slot"
+offset = 2062
+note = "6158"
+
+[[slot]]
+name = "PCI_IOPort_Slot"
+offset = 2063
+note = "6159"
+
+# --- H87 MLS Stage 1/2: shared frame + PML4 + image frames ---
+[[slot]]
+name = "MLS_Shared_Frame_Slot"
+offset = 84
+note = "4180"
+
+[[slot]]
+name = "MLS_Shared_Frame_Copy_Slot"
+offset = 54
+note = "4150"
+
+[[slot]]
+name = "MLS_PML4_Slot"
+offset = 85
+note = "4181"
+
+[[slot]]
+name = "MLS_PDPT_Slot"
+offset = 86
+note = "4182"
+
+[[slot]]
+name = "MLS_PD_Slot"
+offset = 87
+note = "4183"
+
+[[slot]]
+name = "MLS_PT_Lo_Slot"
+offset = 88
+note = "4184"
+
+[[slot]]
+name = "MLS_Image_Frame_Base"
+offset = 55
+note = "4151"
+
+# --- H87 Config Stage 1/2: shared frame + PML4 + image frames ---
+[[slot]]
+name = "Config_Shared_Frame_Slot"
+offset = 310
+note = "4406"
+
+[[slot]]
+name = "Config_Shared_Frame_Copy_Slot"
+offset = 311
+note = "4407"
+
+[[slot]]
+name = "Config_PML4_Slot"
+offset = 312
+note = "4408"
+
+[[slot]]
+name = "Config_PDPT_Slot"
+offset = 313
+note = "4409"
+
+[[slot]]
+name = "Config_PD_Slot"
+offset = 314
+note = "4410"
+
+[[slot]]
+name = "Config_PT_Lo_Slot"
+offset = 315
+note = "4411"
+
+[[slot]]
+name = "Config_Image_Frame_Base"
+offset = 300
+note = "4396"
+
+# --- H87 NetServer Stage 1/2: image frames + shared frame + DMA ---
+[[slot]]
+name = "Net_Image_Frame_Base"
+offset = 316
+note = "4412"
+
+[[slot]]
+name = "Net_Shared_Frame_Slot"
+offset = 356
+note = "4452"
+
+[[slot]]
+name = "Net_Shared_Frame_Copy_Slot"
+offset = 357
+note = "4453"
+
+[[slot]]
+name = "Net_DMA_Frame_Base"
+offset = 1500
+note = "5596..5604"
+
+# --- H87-L (Phase B): mini-bootstrap slots for the root task's own VSpace ---
+[[slot]]
+name = "Bootstrap_PML4_Slot"
+offset = 3556
+note = "7652"
+
+[[slot]]
+name = "Bootstrap_PDPT_Slot"
+offset = 3557
+note = "7653"
+
+[[slot]]
+name = "Bootstrap_PD_Slot"
+offset = 3558
+note = "7654"
+
+[[slot]]
+name = "Bootstrap_PT_Lo_Slot"
+offset = 3559
+note = "7655"
+
+[[slot]]
+name = "Bootstrap_TCB_Slot"
+offset = 3560
+note = "7656"
+
+[[slot]]
+name = "Bootstrap_SC_Slot"
+offset = 3561
+note = "7657"
+
+[[slot]]
+name = "Bootstrap_Reply_Slot"
+offset = 3562
+note = "7658"
+
+[[slot]]
+name = "Bootstrap_IPC_Frame_Slot"
+offset = 3563
+note = "7659"
+
+[[slot]]
+name = "Bootstrap_PT_Hi_Slot"
+offset = 3564
+note = "7660"
+
+[[slot]]
+name = "Bootstrap_PT_Hi2_Slot"
+offset = 3565
+note = "7661"
+
+[[slot]]
+name = "Bootstrap_BootInfo_Copy_Slot"
+offset = 3566
+note = "7662"
+
+[[slot]]
+name = "Bootstrap_Fault_EP_Slot"
+offset = 3567
+note = "7663"
+
+[[slot]]
+name = "Bootstrap_BootInfo_Frame_Slot"
+offset = 3568
+note = "7664"
+
+[[slot]]
+name = "Bootstrap_BootInfo_Frame2_Slot"
+offset = 3569
+note = "7665"
+
+[[slot]]
+name = "Bootstrap_BootInfo_Copy2_Slot"
+offset = 3570
+note = "7666"
+
+[[slot]]
+name = "Bootstrap_Image_Frame_Base"
+offset = 3571
+note = "7667"
+
+[[slot]]
+name = "Bootstrap_Unbind_Ntfn_Slot"
+offset = 5400
+note = "9496 (free: above ELF frames 7667..7904 + mints 8867..9104, below ECAM 12288)"

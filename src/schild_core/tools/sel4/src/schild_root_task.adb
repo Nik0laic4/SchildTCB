@@ -2,6 +2,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 
 with Schild_Sel4_Syscall;
+with Schild_Slot_Map;
 with Schild_Sel4_BootInfo;  use Schild_Sel4_BootInfo;
 with Schild_Config_Daemon;  use Schild_Config_Daemon;
 with Schild_Boot_Manager;   use Schild_Boot_Manager;
@@ -27,20 +28,20 @@ procedure Schild_Root_Task with SPARK_Mode => On is
 
    Count        : Natural := 0;
    RAM_MB       : Word := 0;
-   Fault_Slot   : Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Root_Fault_EP_Slot;
+   Fault_Slot   : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.Root_Fault_EP_Slot;
    -- Stage 8.3: e1000e IRQ wiring (see Init_NetServer_IRQ).
-   Net_EP_Slot      : Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Net_EP_Slot;
-   IRQ_Ntfn_Slot    : Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.IRQ_Ntfn_Badged_Slot;  -- badged (0xE1)
-   IRQ_Handler_Slot : Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.IRQ_Handler_Slot;
+   Net_EP_Slot      : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.Net_EP_Slot;
+   IRQ_Ntfn_Slot    : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.IRQ_Ntfn_Badged_Slot;  -- badged (0xE1)
+   IRQ_Handler_Slot : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.IRQ_Handler_Slot;
    -- C.7: per-domain endpoint + fault-endpoint slots (MLS + Config Daemon).
-   MLS_EP_Slot       : Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.MLS_EP_Slot;
-   MLS_Fault_Slot    : Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.MLS_Fault_Slot;
-   Config_EP_Slot    : Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Config_EP_Slot;
-   Config_Fault_Slot : Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Config_Fault_Slot;
+   MLS_EP_Slot       : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.MLS_EP_Slot;
+   MLS_Fault_Slot    : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.MLS_Fault_Slot;
+   Config_EP_Slot    : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.Config_EP_Slot;
+   Config_Fault_Slot : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.Config_Fault_Slot;
    -- H93: FS daemon endpoint (fault arrives on Fault_Slot = Root_Fault_EP, badge 0xE3).
-   FS_EP_Slot        : Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.FS_EP_Slot;
+   FS_EP_Slot        : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.FS_EP_Slot;
    -- B.6: shared timeout-fault endpoint (budget overrun -> seL4_Fault_Timeout).
-   Timeout_EP_Slot   : Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Timeout_EP_Slot;
+   Timeout_EP_Slot   : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.Timeout_EP_Slot;
    -- H82: audit logger hoisted so Persist can run after the FS daemon launches.
    AL : Audit_Logger;
 
@@ -82,15 +83,15 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       end Do_Mint;
    begin
       Allocate_Badge (Epoch);
-      Do_Mint (Schild_Sel4_Syscall.Net_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
+      Do_Mint (Schild_Slot_Map.Net_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
       Allocate_Badge (Epoch);
-      Do_Mint (Schild_Sel4_Syscall.MLS_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
+      Do_Mint (Schild_Slot_Map.MLS_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
       Allocate_Badge (Epoch);
-      Do_Mint (Schild_Sel4_Syscall.Config_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
+      Do_Mint (Schild_Slot_Map.Config_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
       Allocate_Badge (Epoch);
-      Do_Mint (Schild_Sel4_Syscall.FS_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
+      Do_Mint (Schild_Slot_Map.FS_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
       Allocate_Badge (Epoch);
-      Do_Mint (Schild_Sel4_Syscall.Flooder_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
+      Do_Mint (Schild_Slot_Map.Flooder_CSpace_Slot, Word (Epoch) or 16#4000_0000_0000_0000#);
    end Mint_Service_EP_To_Domains;
 
    --  Stage 8.5: passive-server (MCS).  The root task gives up its own SC and
@@ -99,10 +100,10 @@ procedure Schild_Root_Task with SPARK_Mode => On is
    --  (token bucket first, then MLS) lives in Schild_Passive_Dispatcher; this
    --  is only the thin seL4 loop + object init.
    procedure Passive_Server is
-      Service_EP_Slot : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Service_EP_Slot;
-      Reply_Obj_Slot  : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Reply_Obj_Slot;
-      Drop_Reply_Obj_Slot : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.Drop_Reply_Obj_Slot;
-      IRQ_SC_Slot     : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Sel4_Syscall.IRQ_SC_Slot;
+      Service_EP_Slot : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.Service_EP_Slot;
+      Reply_Obj_Slot  : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.Reply_Obj_Slot;
+      Drop_Reply_Obj_Slot : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.Drop_Reply_Obj_Slot;
+      IRQ_SC_Slot     : constant Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.IRQ_SC_Slot;
       Untyped_Slot    : Schild_Sel4_Syscall.Cap_Ref := 0;
       Badge           : Word := 0;
       Info            : Word := 0;
@@ -160,7 +161,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       --  Service_EP; the queued Calls are served once the loop starts below.
       declare
          RR : Word := Schild_Sel4_Syscall.Call_IPC
-           (Schild_Sel4_Syscall.Flooder_EP_Slot, 97, 0);
+           (Schild_Slot_Map.Flooder_EP_Slot, 97, 0);
       begin null; end;
 
       --  R15 Step 2: wire the HPET timer IRQ (GSI 2 -> bit 1 of the IRQ NTFN)
@@ -185,11 +186,11 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       if R /= 0 then Put_Str ("[PASSIVE] init fail: cfgflags" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
        --  Bind the SC and the TCB to the ORIGINAL (non-badged) notification
        --  cap: the badge travels on the Signal/mint cap, not on the bind cap.
-       R := Schild_Sel4_Syscall.SchedContext_Bind (IRQ_SC_Slot, Schild_Sel4_Syscall.IRQ_Ntfn_Slot);
+       R := Schild_Sel4_Syscall.SchedContext_Bind (IRQ_SC_Slot, Schild_Slot_Map.IRQ_Ntfn_Slot);
        Put_Str ("[PASSIVE] SC bind raw="); Put_Hex (R); Put_Str (ASCII.CR & ASCII.LF);
        if R /= 0 then Put_Str ("[PASSIVE] init fail: SC bind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
         R := Schild_Sel4_Syscall.TCB_Bind_Notification
-          (Schild_Sel4_Syscall.Bootstrap_TCB_Slot, Schild_Sel4_Syscall.IRQ_Ntfn_Slot);
+          (Schild_Slot_Map.Bootstrap_TCB_Slot, Schild_Slot_Map.IRQ_Ntfn_Slot);
        Put_Str ("[PASSIVE] TCB bind raw="); Put_Hex (R); Put_Str (ASCII.CR & ASCII.LF);
        if R /= 0 then Put_Str ("[PASSIVE] init fail: TCB bind" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
 
@@ -213,7 +214,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
       begin
          for K in 1 .. 5 loop
             Link := Schild_Sel4_Syscall.Call_IPC
-                      (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 5, 0);
+                      (Schild_Slot_Map.Root_Net_EP_Badged_Slot, 5, 0);
             exit when (Link and 16#0002#) /= 0;
             for D in 1 .. 400_000_000 loop null; end loop;  -- ~0.5 s @ 2 GHz
          end loop;
@@ -234,7 +235,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
        --  (initial thread) to do SchedContext_Unbind(Bootstrap_SC_Slot) while we
        --  block on Recv(Service_EP) below.  After that the bound notification
        --  donates IRQ_SC_Slot on each wake (HPET + e1000e).
-       R := Schild_Sel4_Syscall.Send (Schild_Sel4_Syscall.Bootstrap_Unbind_Ntfn_Slot);
+       R := Schild_Sel4_Syscall.Send (Schild_Slot_Map.Bootstrap_Unbind_Ntfn_Slot);
        if R /= 0 then Put_Str ("[PASSIVE] init fail: unbind signal" & ASCII.CR & ASCII.LF); loop null; end loop; end if;
 
       Put_Str ("[PASSIVE] entering passive server loop" & ASCII.CR & ASCII.LF);
@@ -261,7 +262,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
                if Health_Ok (1) then
                   declare
                      RR : Word := Schild_Sel4_Syscall.Call_IPC
-                       (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 1, 0);
+                       (Schild_Slot_Map.Root_Net_EP_Badged_Slot, 1, 0);
                   begin null; end;
                end if;
                declare
@@ -284,12 +285,12 @@ procedure Schild_Root_Task with SPARK_Mode => On is
                if Health_Ok (1) then
                   declare
                      RR : Word := Schild_Sel4_Syscall.Call_IPC
-                       (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 1, 0);
+                       (Schild_Slot_Map.Root_Net_EP_Badged_Slot, 1, 0);
                   begin null; end;
                end if;
                declare
                   RR : Word := Schild_Sel4_Syscall.IRQ_Handler_Ack
-                    (Schild_Sel4_Syscall.Timer_IRQ_Handler_Slot);
+                    (Schild_Slot_Map.Timer_IRQ_Handler_Slot);
                begin null; end;
             end if;
 
@@ -297,10 +298,10 @@ procedure Schild_Root_Task with SPARK_Mode => On is
             --  wake.  A hardware timer IRQ (periodic tick) will drive it every
             --  ~10 ms once wired; until then it runs on e1000e IRQs.
             declare
-               N : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.Net_Ping_Ntfn_Slot);
-               M : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.MLS_Ping_Ntfn_Slot);
-               C : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.Config_Ping_Ntfn_Slot);
-               F : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.FS_Ping_Ntfn_Slot);
+               N : Word := Schild_Sel4_Syscall.NBWait (Schild_Slot_Map.Net_Ping_Ntfn_Slot);
+               M : Word := Schild_Sel4_Syscall.NBWait (Schild_Slot_Map.MLS_Ping_Ntfn_Slot);
+               C : Word := Schild_Sel4_Syscall.NBWait (Schild_Slot_Map.Config_Ping_Ntfn_Slot);
+               F : Word := Schild_Sel4_Syscall.NBWait (Schild_Slot_Map.FS_Ping_Ntfn_Slot);
             begin
                if N > 0 then Record_Heartbeat (Last_Seen, 1, RDTSC); end if;
                if M > 0 then Record_Heartbeat (Last_Seen, 2, RDTSC); end if;
@@ -308,7 +309,7 @@ procedure Schild_Root_Task with SPARK_Mode => On is
                if F > 0 then Record_Heartbeat (Last_Seen, 4, RDTSC); end if;
             end;
             declare
-               B : Word := Schild_Sel4_Syscall.NBWait (Schild_Sel4_Syscall.Timeout_EP_Slot);
+               B : Word := Schild_Sel4_Syscall.NBWait (Schild_Slot_Map.Timeout_EP_Slot);
             begin
                if B > 0 then
                   declare
@@ -640,7 +641,7 @@ begin
    begin
       if Stage6_Result = 0 then
          Put_Str ("[Stage6] Fault handler ready. Entering NBRecv poll loop..." & ASCII.CR & ASCII.LF);
-         Fault_Slot := Schild_Sel4_Syscall.Root_Fault_EP_Slot;  -- confirmed slot (above untyped caps)
+         Fault_Slot := Schild_Slot_Map.Root_Fault_EP_Slot;  -- confirmed slot (above untyped caps)
       else
          Put_Str ("[Stage6] WARN: Fault handler init failed (err=");
          Put_Dec (Stage6_Result);
@@ -858,7 +859,7 @@ begin
    -- shared frame / VSpace plumbing for large-data ops is in place.
    if FS_EP_Slot > 0 then
       declare
-         R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_FS_EP_Badged_Slot, 7, 0);
+         R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Slot_Map.Root_FS_EP_Badged_Slot, 7, 0);
          M : Word := Schild_Sel4_Syscall.Read_IPC_MR0;
       begin
          if M = 0 then
@@ -889,7 +890,7 @@ begin
                Unsigned_8 (Character'Pos (Name_Test (I))));
          end loop;
          R := Schild_Sel4_Syscall.Call_IPC4
-           (Schild_Sel4_Syscall.Root_FS_EP_Badged_Slot,
+           (Schild_Slot_Map.Root_FS_EP_Badged_Slot,
             1, Word (Name_Test'Length), 1, 0);
          M := Schild_Sel4_Syscall.Read_IPC_MR0;
          if M = 7 then
@@ -934,11 +935,11 @@ begin
       R  : Word := 0;
    begin
        for J in 1 .. 1_000 loop          -- warm-up: prime endpoint + branch
-          R := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 4, 0);
+          R := Schild_Sel4_Syscall.Call_IPC (Schild_Slot_Map.Root_Net_EP_Badged_Slot, 4, 0);
       end loop;
       T0 := RDTSC;
        for J in 1 .. N loop
-          R := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 4, 0);
+          R := Schild_Sel4_Syscall.Call_IPC (Schild_Slot_Map.Root_Net_EP_Badged_Slot, 4, 0);
        end loop;
       T1 := RDTSC;
       Put_Str ("[BENCH] IPC Call/Reply:" & ASCII.CR & ASCII.LF);
@@ -966,7 +967,7 @@ begin
       Put_Str ("[FLOOD] injecting IPC flood (bench-noop loop)..." & ASCII.CR & ASCII.LF);
       T0 := RDTSC;
       for J in 1 .. N loop
-         R := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 4, 0);
+         R := Schild_Sel4_Syscall.Call_IPC (Schild_Slot_Map.Root_Net_EP_Badged_Slot, 4, 0);
       end loop;
       T1 := RDTSC;
       Record_Heartbeat (Last_Seen, 1, RDTSC);  -- Net domain heartbeat after the flood
@@ -994,7 +995,7 @@ begin
    if Fault_Slot > 0 then
       Put_Str ("[CONTAINMENT] injecting fault into NetServer (op=99)..." & ASCII.CR & ASCII.LF);
       declare
-         R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Net_EP_Badged_Slot, 99, 0);
+         R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Slot_Map.Root_Net_EP_Badged_Slot, 99, 0);
       begin
          Put_Str ("[CONTAINMENT] fault armed (call returned "); Put_Hex (R);
          Put_Str (")" & ASCII.CR & ASCII.LF);
@@ -1017,7 +1018,7 @@ begin
    -- the root task catches it, and Health Monitoring restarts the domain.
    Put_Str ("[CONTAINMENT] injecting fault into MLS server (op=99)..." & ASCII.CR & ASCII.LF);
    declare
-      R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_MLS_EP_Badged_Slot, 99, 0);
+      R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Slot_Map.Root_MLS_EP_Badged_Slot, 99, 0);
    begin
       null;
    end;
@@ -1036,7 +1037,7 @@ begin
    -- (process level) to STOP (partition level).
    Put_Str ("[HM] injecting repeated MLS fault (op=99)..." & ASCII.CR & ASCII.LF);
    declare
-      R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_MLS_EP_Badged_Slot, 99, 0);
+      R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Slot_Map.Root_MLS_EP_Badged_Slot, 99, 0);
    begin
       null;
    end;
@@ -1050,7 +1051,7 @@ begin
 
    Put_Str ("[CONTAINMENT] injecting fault into Config Daemon (op=99)..." & ASCII.CR & ASCII.LF);
     declare
-       R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Config_EP_Badged_Slot, 99, 0);
+       R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Slot_Map.Root_Config_EP_Badged_Slot, 99, 0);
        pragma Unreferenced (R);
     begin
        null;
@@ -1071,7 +1072,7 @@ begin
    if Fault_Slot > 0 then
       Put_Str ("[CONTAINMENT] injecting fault into FS daemon (op=99)..." & ASCII.CR & ASCII.LF);
        declare
-          R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_FS_EP_Badged_Slot, 99, 0);
+          R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Slot_Map.Root_FS_EP_Badged_Slot, 99, 0);
           pragma Unreferenced (R);
        begin
           null;
@@ -1093,7 +1094,7 @@ begin
    -- carrying the SC badge (3 = Config Daemon) in MR[0].
    Put_Str ("[TIMEOUT] injecting budget overrun into Config Daemon (op=98)..." & ASCII.CR & ASCII.LF);
     declare
-       R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Sel4_Syscall.Root_Config_EP_Badged_Slot, 98, 0);
+       R : Word := Schild_Sel4_Syscall.Call_IPC (Schild_Slot_Map.Root_Config_EP_Badged_Slot, 98, 0);
        pragma Unreferenced (R);
     begin
        null;

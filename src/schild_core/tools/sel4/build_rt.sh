@@ -82,9 +82,25 @@ else
     echo "  [RT] public profile: stub commercial modules (TCB scaffold)"
 fi
 
+# Generate the CSpace slot map (DATA — single source slot_map.toml) before the
+# Ada compile so Schild_Sel4_Syscall / Schild_Root_Task / Schild_Bootstrap can
+# `with Schild_Slot_Map`.  A duplicate name/offset aborts the build here.
+if ! python3 ../../scripts/gen_slot_map.py; then
+    echo "  [RT] ERROR: gen_slot_map.py"
+    exit 1
+fi
+
 echo "  [RT] Building Ada root task..."
 
 # Ada compilation
+# Schild_Slot_Map (generated spec-only package; yields an empty elaboration .o).
+if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
+    -I"$OBJ" -Isrc \
+    -o "$OBJ/schild_slot_map.o" src/schild_slot_map.ads 2>&1; then
+    echo "  [RT] ERROR: schild_slot_map.ads"
+    exit 1
+fi
+
 # SHA-256 compression core (proved) — dependency of HMAC-SHA256; compile first.
 if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
     -I"$OBJ" -Isrc -I../../src -I../../src/03_crypto \
@@ -263,6 +279,7 @@ done
 # Link
 "$TOOL/ld" -T src/rt_linker.ld -o root_task.elf \
     "$OBJ/rt_start.o" \
+    "$OBJ/schild_slot_map.o" \
     "$OBJ/schild_sha256_compress.o" \
     "$OBJ/schild_hmac_sha256.o" \
     "$OBJ/schild_mls_policy.o" \
@@ -325,6 +342,7 @@ echo "  [RT] root_task.elf: $(wc -c < root_task.elf) bytes"
 "$TOOL/ld" -r -b binary root_task.elf -o "$OBJ/root_task_blob.o" 2>&1
 "$TOOL/ld" -T src/rt_linker.ld -o "$OBJ/bootstrap.elf" \
     "$OBJ/bootstrap.o" \
+    "$OBJ/schild_slot_map.o" \
     "$OBJ/schild_bootstrap.o" \
     "$OBJ/schild_sha256_compress.o" \
     "$OBJ/schild_hmac_sha256.o" \

@@ -14,6 +14,7 @@
 
 with Interfaces; use Interfaces;
 with System;
+with Schild_Slot_Map; use Schild_Slot_Map;
 
 package Schild_Sel4_Syscall
   with SPARK_Mode => On
@@ -24,105 +25,18 @@ is
    subtype Word is Unsigned_64;
    subtype Cap_Ref is Word;
    subtype Message_Info is Word;
-
    -- ========================================================================
    --  Root-task CSpace slot map
    --
-   --  The root CNode is 2^19 slots (524288).  The boot-time untyped-cap region
-   --  occupies slots [Untyped_Start .. Untyped_End); with the 32 GB T580 and
-   --  CONFIG_MAX_NUM_BOOTINFO_UNTYPED_CAPS=500 that region ends at ~577 (the
-   --  measured Untyped_Start on this build is 77).  Every dynamically-created
-   --  object (endpoints, TCBs, frames, VSpace structures, frame regions) is
-   --  placed at a slot >= Slot_Base so it can never collide with the untyped
-   --  region, no matter how fragmented the platform memory map is.
+   --  The root CNode is 2^19 slots (524288); the boot-time untyped-cap region
+   --  ends well below Slot_Base.  Every dynamically-created object is placed
+   --  at a slot >= Slot_Base so it can never collide with the untyped region.
+   --
+   --  The slot constants are DATA, not hand-maintained lists: they are
+   --  generated from tools/sel4/src/slot_map.toml (single source of truth)
+   --  by scripts/gen_slot_map.py into Schild_Slot_Map, re-exported here via
+   --  `use Schild_Slot_Map`.  Slot_Base and every Xxx_Slot live in that package.
    -- ========================================================================
-   Slot_Base : constant Cap_Ref := 4096;
-
-   -- MLS server (Stage 7.7)
-   MLS_EP_Slot         : constant Cap_Ref := Slot_Base + 0;   -- 4096
-   MLS_Fault_Slot      : constant Cap_Ref := Slot_Base + 1;   -- 4097
-   MLS_TCB_Slot        : constant Cap_Ref := Slot_Base + 2;   -- 4098
-   MLS_IPC_Frame_Slot  : constant Cap_Ref := Slot_Base + 3;   -- 4099
-   MLS_SC_Slot         : constant Cap_Ref := Slot_Base + 4;   -- 4100
-   MLS_Reply_Slot      : constant Cap_Ref := Slot_Base + 5;   -- 4101
-
-   -- NetServer (Stage 8.1/8.2)
-   Net_EP_Slot         : constant Cap_Ref := Slot_Base + 6;   -- 4102
-   Net_TCB_Slot        : constant Cap_Ref := Slot_Base + 7;   -- 4103
-   Net_IPC_Slot        : constant Cap_Ref := Slot_Base + 8;   -- 4104
-   Net_CSpace_Slot     : constant Cap_Ref := Slot_Base + 9;   -- 4105
-   Net_PML4_Slot       : constant Cap_Ref := Slot_Base + 10;  -- 4106
-   Net_PDPT_Slot       : constant Cap_Ref := Slot_Base + 11;  -- 4107
-   Net_PD_Slot         : constant Cap_Ref := Slot_Base + 12;  -- 4108
-   Net_PT_Lo_Slot      : constant Cap_Ref := Slot_Base + 13;  -- 4109
-   Net_PT_Mmio_Slot    : constant Cap_Ref := Slot_Base + 14;  -- 4110
-   Net_SC_Slot         : constant Cap_Ref := Slot_Base + 15;  -- 4111
-   Net_Reply_Slot      : constant Cap_Ref := Slot_Base + 16;  -- 4112
-   Net_Fault_Root_Slot : constant Cap_Ref := Slot_Base + 17;  -- 4113
-
-   -- Root task fault handler + IRQ (Stage 6 / 8.3)
-   Root_Fault_EP_Slot  : constant Cap_Ref := Slot_Base + 18;  -- 4114
-   Timeout_EP_Slot     : constant Cap_Ref := Slot_Base + 19;  -- 4115
-   IRQ_Ntfn_Slot       : constant Cap_Ref := Slot_Base + 20;  -- 4116
-   IRQ_Handler_Slot    : constant Cap_Ref := Slot_Base + 21;  -- 4117
-   IRQ_Ntfn_Badged_Slot : constant Cap_Ref := Slot_Base + 22; -- 4118
-
-   -- Passive server (Stage 8.5): Service_EP + Reply + IRQ scheduling context,
-   -- retyped from the tail non-device untyped at the start of the passive loop.
-   -- Static slots (not BI.Empty_Start-derived) so their >0 Pre is provable.
-   Service_EP_Slot : constant Cap_Ref := Slot_Base + 2048;  -- 6144
-   Reply_Obj_Slot  : constant Cap_Ref := Slot_Base + 2049;  -- 6145
-   IRQ_SC_Slot     : constant Cap_Ref := Slot_Base + 2050;  -- 6146
-   -- R15 Step 1: slot where the PIT IOPort cap (0x40..0x43) is issued.
-   PIT_IOPort_Slot : constant Cap_Ref := Slot_Base + 2051;  -- 6147
-   -- R15 Step 4: flooder test client (second TCB in the root VSpace).
-   Flooder_EP_Slot       : constant Cap_Ref := Slot_Base + 2052;  -- 6148
-   Flooder_TCB_Slot      : constant Cap_Ref := Slot_Base + 2053;  -- 6149
-   Flooder_IPC_Frame_Slot : constant Cap_Ref := Slot_Base + 2054; -- 6150
-   Flooder_Reply_Slot    : constant Cap_Ref := Slot_Base + 2055; -- 6151
-   Flooder_CSpace_Slot   : constant Cap_Ref := Slot_Base + 2056; -- 6152
-   Flooder_Stack_Frame_Slot : constant Cap_Ref := Slot_Base + 2057; -- 6153
-   Flooder_SC_Slot       : constant Cap_Ref := Slot_Base + 2058; -- 6154
-     Timer_IRQ_Handler_Slot : constant Cap_Ref := Slot_Base + 2059; -- 6155
-     Ntfn_Timer_Badged_Slot : constant Cap_Ref := Slot_Base + 2060; -- 6156
-     Drop_Reply_Obj_Slot    : constant Cap_Ref := Slot_Base + 2061; -- 6157
-
-   -- Config Daemon (R3)
-   Config_EP_Slot      : constant Cap_Ref := Slot_Base + 23;  -- 4119
-   Config_Fault_Slot   : constant Cap_Ref := Slot_Base + 24;  -- 4120
-   Config_TCB_Slot     : constant Cap_Ref := Slot_Base + 25;  -- 4121
-   Config_IPC_Frame_Slot : constant Cap_Ref := Slot_Base + 26; -- 4122
-   Config_SC_Slot      : constant Cap_Ref := Slot_Base + 27;  -- 4123
-   Config_Reply_Slot   : constant Cap_Ref := Slot_Base + 28;  -- 4124
-
-   -- H112: own CSpace for MLS/Config (was root CNode=2). A compromised
-   -- MLS/Config could Signal IRQ_Ntfn/Timeout_EP/Root_Fault_EP in the root
-   -- CSpace; the own CNode holds only the minimal caps.
-   MLS_CSpace_Slot     : constant Cap_Ref := Slot_Base + 32;  -- 4128
-   Config_CSpace_Slot  : constant Cap_Ref := Slot_Base + 33;  -- 4129
-
-   -- Shared DMA frame (Stage 8.4)
-   Shared_Frame_Slot      : constant Cap_Ref := Slot_Base + 29; -- 4125
-   Shared_Frame_Copy_Slot : constant Cap_Ref := Slot_Base + 30; -- 4126
-
-   -- W2: ECAM (MMCONFIG) window frames — 64 x 2 MiB large pages (128 MiB,
-   -- bus 0..0x7F; T580 NVMe sits on bus 0x6C behind root port 1d.0).
-   Ecam_Frame_Slot        : constant Cap_Ref := Slot_Base + 31; -- 4127
-   -- W2: NVMe BAR0 frames retyped early (T580: NVMe sits in the same
-   -- device-untyped as the NIC, BEFORE the NIC BAR0).
-   Nvme_Frame_Slot        : constant Cap_Ref := Slot_Base + 93; -- 4189
-   Ecam_Frames_Base       : constant Cap_Ref := Slot_Base + 8192; -- 12288
-
-   -- R4 per-level MLS rings: frames/mints (20 slots, 4130..4149)
-   MLS_Rings_Data_Base      : constant Cap_Ref := Slot_Base + 34; -- 4130
-   MLS_Rings_Head_Base      : constant Cap_Ref := Slot_Base + 39; -- 4135
-   MLS_Rings_Data_Mint_Base : constant Cap_Ref := Slot_Base + 44; -- 4140
-   MLS_Rings_Head_Mint_Base : constant Cap_Ref := Slot_Base + 49; -- 4145
-
-   -- Large frame regions (image frames + MMIO frames).
-   Image_Frame_Base : constant Cap_Ref := Slot_Base + 128;  -- 4224
-   MMIO_Frame_Base  : constant Cap_Ref := Slot_Base + 512;  -- 4608
-
 
    -- ========================================================================
    --  Basic Syscalls
@@ -618,40 +532,6 @@ is
    function Launch_Config_Daemon return Word
      with Global => null;
 
-   -- Audit H65/H86 Stage 1: FS daemon (SchildFS + NVMe) in Ring 3.
-   -- Own CSpace/TCB/endpoint/SC/Reply, separate PML4 (NetServer pattern).
-   -- Slots +64..+75: above the MLS ring objects (+34..+53), so a future daemon
-   -- cannot repeat the v0.19 collision (`Slot #4140 non-empty`).
-   FS_EP_Slot          : constant Cap_Ref := Slot_Base + 64;  -- 4160
-   FS_TCB_Slot         : constant Cap_Ref := Slot_Base + 65;  -- 4161
-   FS_IPC_Slot         : constant Cap_Ref := Slot_Base + 66;  -- 4162
-   FS_CSpace_Slot      : constant Cap_Ref := Slot_Base + 67;  -- 4163
-   FS_SC_Slot          : constant Cap_Ref := Slot_Base + 68;  -- 4164
-   FS_Reply_Slot       : constant Cap_Ref := Slot_Base + 69;  -- 4165
-   FS_Fault_Root_Slot  : constant Cap_Ref := Slot_Base + 70;  -- 4166
-   FS_PML4_Slot        : constant Cap_Ref := Slot_Base + 71;  -- 4167
-   FS_PDPT_Slot        : constant Cap_Ref := Slot_Base + 72;  -- 4168
-   FS_PD_Slot          : constant Cap_Ref := Slot_Base + 73;  -- 4169
-   FS_PT_Lo_Slot       : constant Cap_Ref := Slot_Base + 74;  -- 4170
-   -- H86: PT for the MMIO window at 0x600000 (NVMe BAR0 @ 0x620000).
-   FS_PT_Mmio_Slot     : constant Cap_Ref := Slot_Base + 75;  -- 4171
-   -- H92: third copy of the shared DMA frame, mapped into the FS VSpace @
-   -- 0x52A000 so Fs_Open/Read/Write/Append can exchange name/bytes with the
-   -- root task.  Access is serialized by the single-threaded root task, so the
-   -- three VSpaces never touch the frame concurrently.
-   FS_Shared_Frame_Copy_Slot : constant Cap_Ref := Slot_Base + 76;  -- 4172
-   -- FS image frames live above the Net image (Net starts +128). The image grew
-   -- to ~131 frames with the mls blob (and will grow more with config/netserver
-   -- blobs), so +256 collided with the Net image minting (slot 4352 non-empty).
-   -- +384 = 4480 leaves room for the image while staying under MMIO (+512).
-   FS_Image_Frame_Base : constant Cap_Ref := Slot_Base + 384;  -- 4480
-   -- H86: fallback base for the NVMe BAR0 frame caps in the FS daemon VSpace.
-   -- In practice the root task continues from the dynamic Next_Free_Slot above
-   -- the NIC MMIO frames: the BAR0 can sit hundreds of frames into the shared
-   -- device-untyped, so a fixed window between +256 and +512 is too small.
-   FS_Nvme_Frame_Base  : constant Cap_Ref := Slot_Base + 1024;  -- fallback
-
-
    --  H88: MLS IPC enforcement — role/level for endpoint badges.
    --  Badge = (role << 8) | level. Role_Root=0 triggers R2 bypass
    --  in Authorize_IPC_Levels (root task orchestrator).
@@ -669,95 +549,10 @@ is
    Level_Config : constant Word := 3;   -- Secret
    Level_Net    : constant Word := 1;   -- Internal
 
-   --  H88: badged copies of daemon endpoints in the root CSpace, so
-   --  Call_IPC carries (role << 8) | level to the receiver. The original
-   --  endpoints (unbadged) remain in the daemon CSpace.
-   Root_MLS_EP_Badged_Slot    : constant Cap_Ref := Slot_Base + 80;  -- 4176
-   Root_Net_EP_Badged_Slot    : constant Cap_Ref := Slot_Base + 81;  -- 4177
-   Root_Config_EP_Badged_Slot : constant Cap_Ref := Slot_Base + 82;  -- 4178
-   Root_FS_EP_Badged_Slot     : constant Cap_Ref := Slot_Base + 83;  -- 4179
-
-   -- C9 heartbeat ping notifications: one object PER domain (avoids the seL4
-   -- notification badge-OR demux trap). Net/FS mint a badged copy (badge=1)
-   -- into their own CSpace CPtr=2; MLS/Config run in the root CNode so they
-   -- get a badged copy (badge=1) at the slots below.
-   Net_Ping_Ntfn_Slot         : constant Cap_Ref := Slot_Base + 77;  -- 4173
-   MLS_Ping_Ntfn_Slot         : constant Cap_Ref := Slot_Base + 78;  -- 4174
-   Config_Ping_Ntfn_Slot      : constant Cap_Ref := Slot_Base + 79;  -- 4175
-   FS_Ping_Ntfn_Slot          : constant Cap_Ref := Slot_Base + 89;  -- 4185
-   MLS_Ping_Ntfn_Badged_Slot   : constant Cap_Ref := Slot_Base + 90;  -- 4186
-   Config_Ping_Ntfn_Badged_Slot : constant Cap_Ref := Slot_Base + 91; -- 4187
-
-   -- C9 HPET calibration: one 4K device frame mapped at 0x07F00000.
-     Hpet_Frame_Slot : constant Cap_Ref := Slot_Base + 92;  -- 4188
-     Lapic_Frame_Slot : constant Cap_Ref := Slot_Base + 2062; -- 6158
-    -- W2: temporary IOPort cap for the PCI config ports 0xCF8..0xCFF (issued
-    -- by Port_Io_Discover_NIC, revoked right after the scan).
-    PCI_IOPort_Slot : constant Cap_Ref := Slot_Base + 2063;  -- 6159
-   --  H87 MLS Stage 1: dedicated shared frame for MLS ep/reply (before Load_Elf).
-   MLS_Shared_Frame_Slot : constant Cap_Ref := Slot_Base + 84;  -- 4180
-   --  H87s1 fix: minted copy of MLS shared frame (frame cap maps once per cap).
-   --  +54 sits between MLS_Rings_Head_Mint (+49..+53) and FS_EP (+64);
-   --  +91 collides with Load_Elf image frames (base +90, ~9 pages for 33 KB ELF).
-   MLS_Shared_Frame_Copy_Slot : constant Cap_Ref := Slot_Base + 54;  -- 4150
-   --  H87 MLS Stage 2 (Phase B): separate PML4 + page tables + image frames.
-   MLS_PML4_Slot        : constant Cap_Ref := Slot_Base + 85;  -- 4181
-   MLS_PDPT_Slot        : constant Cap_Ref := Slot_Base + 86;  -- 4182
-   MLS_PD_Slot          : constant Cap_Ref := Slot_Base + 87;  -- 4183
-   MLS_PT_Lo_Slot       : constant Cap_Ref := Slot_Base + 88;  -- 4184
-   --  H87s1 fix: Load_Segment mints a copy at Frame_Slot+64 per page.
-   --  Base +90 (4186) -> minted 4250..4254 collides with Image_Frame_Base
-   --  (4224..4354 root image).  +55 (4151) -> minted 4215..4219 < 4224;
-   --  leaves 9 slots of headroom before FS_EP (+64).
-   MLS_Image_Frame_Base : constant Cap_Ref := Slot_Base + 55;  -- 4151
-
-   --  H87 Config Stage 1/2: separate shared frame + PML4 + image frames.
-   --  Root image (NetServer minting) spans 4224..~4390 (167 frames, root_task.elf
-   --  ~680KB incl. config blob). Free window ~4391..4479 (before FS_Image_Frame_Base
-   --  4480). Image frames +300..+308 (4396..4404); Load_Segment mint (+64) lands at
-   --  +364..+372 (4460..4468) — both inside the free window, no collision.
-   Config_Shared_Frame_Slot      : constant Cap_Ref := Slot_Base + 310;  -- 4406
-   Config_Shared_Frame_Copy_Slot : constant Cap_Ref := Slot_Base + 311;  -- 4407
-   Config_PML4_Slot        : constant Cap_Ref := Slot_Base + 312;  -- 4408
-   Config_PDPT_Slot        : constant Cap_Ref := Slot_Base + 313;  -- 4409
-   Config_PD_Slot          : constant Cap_Ref := Slot_Base + 314;  -- 4410
-   Config_PT_Lo_Slot       : constant Cap_Ref := Slot_Base + 315;  -- 4411
-   Config_Image_Frame_Base : constant Cap_Ref := Slot_Base + 300;  -- 4396
-
-   --  H87 NetServer Stage 1/2: image frames + shared frame + mint offset.
-   --  netserver.elf = 40 pages (4412..4451); mint (offset 3200) lands at
-   --  7612..7651 — above the MMIO PCI window (4608..~7455), no collision.
-   Net_Image_Frame_Base      : constant Cap_Ref := Slot_Base + 316;  -- 4412
-   Net_Shared_Frame_Slot     : constant Cap_Ref := Slot_Base + 356;  -- 4452
-   Net_Shared_Frame_Copy_Slot : constant Cap_Ref := Slot_Base + 357; -- 4453
-   --  9 x 4K DMA window (e1000e RX/TX rings + buffers) @ VA 0x520000.
-   --  #5596..5604 — ABOVE the MMIO window.  MMIO's Slot_Cur runs 4608 + Big_B(64)
-   --  + Small_R(504) + Net_Pages(32) = up to #5208, so anything below ~#5217
-   --  collides (#4454=Config, #4546=FS, #4616/#5096=MMIO).  #5596 is below
-   --  Service_EP_Slot (#6144).
-   Net_DMA_Frame_Base         : constant Cap_Ref := Slot_Base + 1500; -- 5596..5604
+   -- H87 NetServer: per-page mint offset (slot placements live in Schild_Slot_Map).
    Net_Mint_Offset           : constant Cap_Ref := 3200;
 
-   --  H87-L (Phase B): mini-bootstrap slots for the root task's own VSpace.
-   --  CNode 14 (16384 slots) freed the window above the Net mint (7651).
-   --  root_task.elf = ~1087 pages (7660..8746); mint (offset 1200) -> 8860..9946.
-   Bootstrap_PML4_Slot      : constant Cap_Ref := Slot_Base + 3556;  -- 7652
-   Bootstrap_PDPT_Slot      : constant Cap_Ref := Slot_Base + 3557;  -- 7653
-   Bootstrap_PD_Slot        : constant Cap_Ref := Slot_Base + 3558;  -- 7654
-   Bootstrap_PT_Lo_Slot     : constant Cap_Ref := Slot_Base + 3559;  -- 7655
-   Bootstrap_TCB_Slot       : constant Cap_Ref := Slot_Base + 3560;  -- 7656
-   Bootstrap_SC_Slot        : constant Cap_Ref := Slot_Base + 3561;  -- 7657
-   Bootstrap_Reply_Slot     : constant Cap_Ref := Slot_Base + 3562;  -- 7658
-   Bootstrap_IPC_Frame_Slot : constant Cap_Ref := Slot_Base + 3563;  -- 7659
-   Bootstrap_PT_Hi_Slot     : constant Cap_Ref := Slot_Base + 3564;  -- 7660
-   Bootstrap_PT_Hi2_Slot    : constant Cap_Ref := Slot_Base + 3565;  -- 7661
-   Bootstrap_BootInfo_Copy_Slot : constant Cap_Ref := Slot_Base + 3566; -- 7662
-   Bootstrap_Fault_EP_Slot  : constant Cap_Ref := Slot_Base + 3567;  -- 7663
-   Bootstrap_BootInfo_Frame_Slot  : constant Cap_Ref := Slot_Base + 3568; -- 7664
-   Bootstrap_BootInfo_Frame2_Slot : constant Cap_Ref := Slot_Base + 3569; -- 7665
-    Bootstrap_BootInfo_Copy2_Slot  : constant Cap_Ref := Slot_Base + 3570; -- 7666
-    Bootstrap_Image_Frame_Base : constant Cap_Ref := Slot_Base + 3571; -- 7667
-    Bootstrap_Unbind_Ntfn_Slot : constant Cap_Ref := Slot_Base + 5400; -- 9496 (free: above ELF frames 7667..7904 + mints 8867..9104, below ECAM 12288)
+   -- H87-L (Phase B): bootstrap mint offset (slot placements live in Schild_Slot_Map).
     Bootstrap_Mint_Offset    : constant Cap_Ref := 1200;
 
    function Launch_FS_Daemon return Word
