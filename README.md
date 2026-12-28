@@ -31,6 +31,8 @@ Schild TCB is a research prototype of a microkernel-based trusted computing base
 
 **This is not a product, not a Linux replacement, and not a certified system.** It is an open reference architecture and methodology for building trusted computing bases on seL4. The value is in the approach, the assurance case, and the documented engineering decisions, not in shipping a ready-to-use OS.
 
+**Positioning (niche).** Schild's realistic target is a *verifiable platform for a narrow class of tasks* — a one-way data gateway (data diode, see [`DEVELOPMENT_VECTORS.md`](docs/technical/DEVELOPMENT_VECTORS.md) §7) and safety-critical embedded systems — where the differentiator is the proved isolation (MLS, capability, containment), not feature count. General-purpose-OS surfaces (full POSIX, USB, Wi-Fi, graphics, audio) are **not the current focus** and remain *possible in the future* — only behind a concrete need, and never at the cost of the verification discipline.
+
 ## Method & Roles
 
 This repository is produced by a documented **human–machine pipeline**, not a lone developer:
