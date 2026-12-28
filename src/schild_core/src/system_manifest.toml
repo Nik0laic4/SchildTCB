@@ -972,8 +972,6 @@ kind = "core"
 tier = "B"
 body = "on_proved"
 platform = "t580"
-identical = true
-canonical = true
 spark = "On"
 dir = "src/02_security"
 files = ["schild_badge_epoch.ads", "schild_badge_epoch.adb"]
@@ -1194,8 +1192,6 @@ name = "schild_passive_dispatcher"
 kind = "core"
 tier = "A"
 platform = "t580"
-identical = true
-canonical = true
 spark = "On"
 dir = "src/02_security"
 files = ["schild_passive_dispatcher.ads", "schild_passive_dispatcher.adb"]
@@ -1253,7 +1249,7 @@ role = "root_task"
 platform = "t580"
 counterpart = true
 spark = "On"
-dir = "src/02_security"
+dir = "src/00_root_task"
 files = ["schild_root_task.ads", "schild_root_task.adb"]
 
 [[module]]
@@ -1347,8 +1343,6 @@ kind = "core"
 tier = "B"
 body = "on_proved"
 platform = "t580"
-identical = true
-canonical = true
 spark = "On"
 dir = "src/02_security"
 files = ["schild_token_bucket.ads", "schild_token_bucket.adb"]
@@ -2106,18 +2100,6 @@ dir = "tools/sel4/src"
 files = ["schild_audit_logger.ads", "schild_audit_logger.adb"]
 
 [[module]]
-name = "schild_badge_epoch"
-kind = "core"
-tier = "B"
-body = "on_proved"
-platform = "t580"
-identical = true
-mirror = true
-spark = "On"
-dir = "tools/sel4/src"
-files = ["schild_badge_epoch.ads", "schild_badge_epoch.adb"]
-
-[[module]]
 name = "schild_boot_manager"
 kind = "core"
 tier = "A"
@@ -2189,32 +2171,6 @@ dir = "tools/sel4/src"
 files = ["schild_hm_model.ads", "schild_hm_model.adb"]
 
 [[module]]
-name = "schild_ipc_mr"
-kind = "core"
-tier = "C"
-platform = "t580"
-identical = true
-mirror = true
-shared_target = "src/common"
-spark = "On"
-dir = "tools/sel4/src"
-files = ["schild_ipc_mr.ads", "schild_ipc_mr.adb"]
-
-[[module]]
-name = "schild_ipc_mr_c"
-kind = "core"
-tier = "B"
-body = "off_ledgered"
-platform = "pi4"
-identical = true
-mirror = true
-shared_target = "src/common"
-spark = "Off"
-witness = "ipc_mr_oracle"
-dir = "tools/sel4/src"
-files = ["schild_ipc_mr_c.ads", "schild_ipc_mr_c.adb"]
-
-[[module]]
 name = "schild_launch_model"
 kind = "core"
 tier = "B"
@@ -2243,17 +2199,6 @@ dir = "tools/sel4/src"
 files = ["schild_net_server.ads", "schild_net_server.adb"]
 
 [[module]]
-name = "schild_passive_dispatcher"
-kind = "core"
-tier = "A"
-platform = "t580"
-identical = true
-mirror = true
-spark = "On"
-dir = "tools/sel4/src"
-files = ["schild_passive_dispatcher.ads", "schild_passive_dispatcher.adb"]
-
-[[module]]
 name = "schild_sel4_bootinfo"
 kind = "core"
 tier = "B"
@@ -2273,18 +2218,6 @@ platform = "t580"
 spark = "On (spec) / Off (body)"
 dir = "tools/sel4/src"
 files = ["schild_sel4_syscall.ads", "schild_sel4_syscall.adb"]
-
-[[module]]
-name = "schild_token_bucket"
-kind = "core"
-tier = "B"
-body = "on_proved"
-platform = "t580"
-identical = true
-mirror = true
-spark = "On"
-dir = "tools/sel4/src"
-files = ["schild_token_bucket.ads", "schild_token_bucket.adb"]
 
 [[module]]
 name = "schild_watchdog"
@@ -2526,28 +2459,22 @@ files = ["schild_boot_math.ads", "schild_boot_math.adb"]
 
 [[module]]
 name = "schild_ipc_mr"
-kind = "platform"
+kind = "core"
 tier = "C"
-platform = "pi4"
-identical = true
-canonical = true
-shared_target = "src/common"
+platform = "common"
 spark = "On"
-dir = "arm64/ada"
+dir = "src/common"
 files = ["schild_ipc_mr.ads", "schild_ipc_mr.adb"]
 
 [[module]]
 name = "schild_ipc_mr_c"
-kind = "platform"
+kind = "core"
 tier = "B"
 body = "off_ledgered"
-platform = "pi4"
-identical = true
-canonical = true
-shared_target = "src/common"
+platform = "common"
 spark = "Off"
 witness = "ipc_mr_oracle"
-dir = "arm64/ada"
+dir = "src/common"
 files = ["schild_ipc_mr_c.ads", "schild_ipc_mr_c.adb"]
 
 [[module]]

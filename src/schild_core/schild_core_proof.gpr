@@ -10,6 +10,7 @@
 
 project Schild_Core_Proof is
    for Source_Dirs use ("src",
+                        "src/00_root_task",
                         "src/01_hardware",
                         "src/02_security",
                         "src/03_crypto",

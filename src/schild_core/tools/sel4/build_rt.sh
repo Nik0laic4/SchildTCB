@@ -129,8 +129,17 @@ fi
 for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boot_manager schild_hm_model schild_launch_model schild_watchdog schild_badge_epoch schild_token_bucket schild_passive_dispatcher schild_root_task schild_sel4_syscall schild_sel4_bootinfo schild_net_server schild_elf_loader schild_bootstrap schild_ipc_mr schild_ipc_mr_c; do
     SF="src/${src}.adb"
     [ -f "$OVERLAY/${src}.adb" ] && SF="$OVERLAY/${src}.adb"
+    # H67/P5 dedup: the byte-identical twins previously mirrored under
+    # tools/sel4/src/ were deleted; resolve each canonical source from its own
+    # tree (02_security for the security trio, src/common for the MR layer).
+    case "$src" in
+      schild_badge_epoch|schild_token_bucket|schild_passive_dispatcher)
+        SF="../../src/02_security/${src}.adb" ;;
+      schild_ipc_mr|schild_ipc_mr_c)
+        SF="../../src/common/${src}.adb" ;;
+    esac
     if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
-        -I"$OBJ" -I../../arm64/ada -I../../hal/t580 -I../../hal/common -Isrc -I../../src -I../../src/03_crypto -I../../src/01_hardware -I../../src/04_userland \
+        -I"$OBJ" -I../../arm64/ada -I../../hal/t580 -I../../hal/common -Isrc -I../../src -I../../src/02_security -I../../src/common -I../../src/03_crypto -I../../src/01_hardware -I../../src/04_userland \
         -o "$OBJ/${src}.o" "$SF" 2>&1; then
         echo "  [RT] ERROR: ${src}.adb"
         exit 1

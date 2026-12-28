@@ -24,10 +24,12 @@ TIER = os.path.join(ROOT, "src", "tier_manifest.toml")
 # source dir -> (platform, kind)
 DIRS = [
     (os.path.join(ROOT, "src"), "t580", "core"),
+    (os.path.join(ROOT, "src", "00_root_task"), "t580", "core"),
     (os.path.join(ROOT, "src", "01_hardware"), "t580", "platform"),
     (os.path.join(ROOT, "src", "02_security"), "t580", "core"),
     (os.path.join(ROOT, "src", "03_crypto"), "t580", "core"),
     (os.path.join(ROOT, "src", "04_userland"), "t580", "optional"),
+    (os.path.join(ROOT, "src", "common"), "common", "core"),
     (os.path.join(ROOT, "tools", "sel4", "src"), "t580", "core"),
     (os.path.join(ROOT, "arm64", "ada"), "pi4", "platform"),
 ]
@@ -40,13 +42,10 @@ ROLE = {
 
 # twin plan (Q3 review): canonical instance + where shared twins should live.
 # shared_target = None -> "dedup now" (drop the mirror); else "move to shared dir".
-TWIN_PLAN = {
-    "schildbadgeepoch":        {"canonical": "src/02_security", "shared_target": None},
-    "schildpassivedispatcher": {"canonical": "src/02_security", "shared_target": None},
-    "schildtokenbucket":       {"canonical": "src/02_security", "shared_target": None},
-    "schildipcmr":             {"canonical": "arm64/ada", "shared_target": "src/common"},
-    "schildipcmrc":            {"canonical": "arm64/ada", "shared_target": "src/common"},
-}
+# H67 closed: the 5 byte-identical twin pairs were deduped into a single source
+# each (badge_epoch / passive_dispatcher / token_bucket -> src/02_security;
+# ipc_mr / ipc_mr_c -> src/common), so no twin-plan entries remain.
+TWIN_PLAN = {}
 
 
 def norm(name: str) -> str:

@@ -69,7 +69,7 @@ end Schild_Net_Config;
 EOF
    echo "  (net: SCHILD_IP=$SCHILD_IP -> $IP_HEX)"
 fi
-ADA_DIRS="src src/01_hardware src/02_security src/03_crypto src/04_userland"
+ADA_DIRS="src src/00_root_task src/01_hardware src/02_security src/03_crypto src/04_userland"
 errors=0
 for d in $ADA_DIRS; do
   for f in "$d"/*.adb; do
@@ -83,7 +83,7 @@ for d in $ADA_DIRS; do
        esac
     fi
     "$TOOL/gcc" -c --RTS="$RTS" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
-      $GEN_INC -I"$O" -Iarm64/ada -Isrc -Isrc/01_hardware -Isrc/02_security -Isrc/03_crypto -Isrc/04_userland -Ihal/t580 -Ihal/common \
+      $GEN_INC -I"$O" -Iarm64/ada -Isrc -Isrc/00_root_task -Isrc/01_hardware -Isrc/02_security -Isrc/03_crypto -Isrc/04_userland -Ihal/t580 -Ihal/common \
       -o "$O/${base}.o" "$f" >"$O/${base}.log" 2>&1
     if [ $? -ne 0 ]; then
        echo "  ERROR: $f"
@@ -96,7 +96,7 @@ done
 # x86 net_stack now calls it, so compile it into the bare-metal object dir too
 # (the bare-metal link uses a wildcard over $O/*.o).
 "$TOOL/gcc" -c --RTS="$RTS" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
-  $GEN_INC -I"$O" -Iarm64/ada -Isrc -Isrc/01_hardware -Isrc/02_security -Isrc/03_crypto -Isrc/04_userland -Ihal/t580 -Ihal/common \
+  $GEN_INC -I"$O" -Iarm64/ada -Isrc -Isrc/00_root_task -Isrc/01_hardware -Isrc/02_security -Isrc/03_crypto -Isrc/04_userland -Ihal/t580 -Ihal/common \
   -o "$O/schild_net_core.o" arm64/ada/schild_net_core.adb >"$O/schild_net_core.log" 2>&1
 if [ $? -ne 0 ]; then
   echo "  ERROR: arm64/ada/schild_net_core.adb"
