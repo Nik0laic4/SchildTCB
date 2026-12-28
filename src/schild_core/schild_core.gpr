@@ -25,6 +25,7 @@ project Schild_Core is
       "src/02_security",
       "src/03_crypto",
       "src/04_userland",
+      "src/common",
       "."
    );
 

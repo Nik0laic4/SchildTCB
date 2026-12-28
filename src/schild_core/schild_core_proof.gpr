@@ -15,6 +15,7 @@ project Schild_Core_Proof is
                         "src/02_security",
                         "src/03_crypto",
                         "src/04_userland",
+                        "src/common",
                         "hal/common",
                         "hal/t580");
    for Object_Dir use "obj/proof";

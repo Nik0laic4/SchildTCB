@@ -69,10 +69,12 @@ for ((i=0; i<TOTAL; i+=BATCH)); do
   cat > /tmp/proof_batch.gpr <<EOF
 project Proof_Batch is
    for Source_Dirs use ("$ROOT_DIR/src",
+                        "$ROOT_DIR/src/00_root_task",
                         "$ROOT_DIR/src/01_hardware",
                         "$ROOT_DIR/src/02_security",
                         "$ROOT_DIR/src/03_crypto",
                         "$ROOT_DIR/src/04_userland",
+                        "$ROOT_DIR/src/common",
                         "$ROOT_DIR/hal/common",
                         "$ROOT_DIR/hal/t580",
                         "$ROOT_DIR/arm64/ada");
