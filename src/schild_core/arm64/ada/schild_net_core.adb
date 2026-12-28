@@ -111,10 +111,13 @@ package body Schild_Net_Core with SPARK_Mode => On is
       pragma Assert (Ihl in 0 .. 60);
       pragma Assert (Doff in 0 .. 60);
       return (Valid       => Valid,
+              Src_Port    => (Frame (Tcp_Off), Frame (Tcp_Off + 1)),
+              Dst_Port    => (Frame (Tcp_Off + 2), Frame (Tcp_Off + 3)),
               Seq         => (Frame (Tcp_Off + 4), Frame (Tcp_Off + 5),
                               Frame (Tcp_Off + 6), Frame (Tcp_Off + 7)),
               Ack         => (Frame (Tcp_Off + 8), Frame (Tcp_Off + 9),
                               Frame (Tcp_Off + 10), Frame (Tcp_Off + 11)),
+              Data_Off    => Frame (Tcp_Off + 12),
               Flags       => Frame (Tcp_Off + 13),
               Total_Len   => (Frame (16), Frame (17)),
               Payload_Off => Tcp_Off + Doff);

@@ -28,6 +28,15 @@ package Schild_Net_Glue with SPARK_Mode => On is
                                    or Shift_Left (Unsigned_32 (B (2)), 8)
                                    or Unsigned_32 (B (3)));
 
+   --  Combine a 4-byte big-endian field (e.g. a TCP Seq/Ack) into a 32-bit
+   --  value.  Same proved combination as To_U32 (IPv4_Address), overloaded for
+   --  the crate's U32_Bytes.
+   function To_U32 (B : U32_Bytes) return Unsigned_32
+     with Post => To_U32'Result = (Shift_Left (Unsigned_32 (B (0)), 24)
+                                   or Shift_Left (Unsigned_32 (B (1)), 16)
+                                   or Shift_Left (Unsigned_32 (B (2)), 8)
+                                   or Unsigned_32 (B (3)));
+
    --  IP header checksum (RFC 1071) over the 20-byte IPv4 header at
    --  Frame(14..33): sum the ten 16-bit words, fold the carries, and return
    --  the one's complement of the low 16 bits.
@@ -45,5 +54,32 @@ package Schild_Net_Glue with SPARK_Mode => On is
    function Ipv4_Header_Valid (Frame : Byte_Array) return Boolean
      with Pre => Frame'Length >= 34,
           Post => Ipv4_Header_Valid'Result = (Ipv4_Checksum (Frame) = 0);
+
+   --  TCP segment length in bytes: the IPv4 total length (Frame 16..17) minus
+   --  the IPv4 header length (IHL * 4 = Tcp_Header_Off - 14).
+   function Tcp_Seg_Len (Frame : Byte_Array) return Integer is
+     (Integer (To_U16 ((Frame (16), Frame (17)))) - (Tcp_Header_Off (Frame) - 14))
+   with Pre => Frame'Length >= Tcp_Min_Len;
+
+   --  TCP checksum (RFC 793 pseudo-header + segment, the segment's stored
+   --  checksum field included).  Same one's-complement folded style as
+   --  Ipv4_Checksum; the pseudo-header is src IP + dst IP + zero/proto 6 + the
+   --  TCP length, then the segment bytes are summed as big-endian 16-bit words
+   --  (a trailing odd byte is shifted into the high half).
+   function Tcp_Checksum (Frame : Byte_Array; Len : Natural) return Unsigned_16
+     with Pre => Len >= Tcp_Min_Len
+                 and Len <= 2048
+                 and Tcp_Seg_Len (Frame) >= 20
+                 and Tcp_Header_Off (Frame) + Tcp_Seg_Len (Frame) <= Len;
+
+   --  Tcp_Header_Valid: the TCP checksum validates (the one's-complement
+   --  folded 16-bit sum over the pseudo-header + segment equals 0).  This is
+   --  the validity PREDICATE callers must use, mirroring Ipv4_Header_Valid.
+   function Tcp_Header_Valid (Frame : Byte_Array; Len : Natural) return Boolean
+     with Pre => Len >= Tcp_Min_Len
+                 and Len <= 2048
+                 and Tcp_Seg_Len (Frame) >= 20
+                 and Tcp_Header_Off (Frame) + Tcp_Seg_Len (Frame) <= Len,
+          Post => Tcp_Header_Valid'Result = (Tcp_Checksum (Frame, Len) = 0);
 
 end Schild_Net_Glue;

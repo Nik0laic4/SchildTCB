@@ -154,7 +154,12 @@ package Schild_Net_Core with SPARK_Mode => On is
           Post => (if not Extract_Dns_A'Result.Valid then
                       Extract_Dns_A'Result.Ip = (0, 0, 0, 0));
 
-   Tcp_Min_Len : constant := 88;
+   --  True minimum to locate the TCP header: Ethernet (14) + IPv4 header (20).
+   --  The parser then reads the TCP header through the Flags byte, so the Pre
+   --  additionally requires Len >= Tcp_Header_Off (Frame) + 14 (honest about
+   --  the IHL-dependent offset); a 20-byte-header SYN (54-byte frame) now
+   --  satisfies it.
+   Tcp_Min_Len : constant := 34;
 
    --  TCP header offset (after the IPv4 header): 14 + IHL*4.
    function Tcp_Header_Off (Frame : Byte_Array) return Integer is
@@ -163,18 +168,26 @@ package Schild_Net_Core with SPARK_Mode => On is
 
    type Tcp_Segment is record
       Valid       : Boolean;
+      Src_Port    : U16_Bytes;
+      Dst_Port    : U16_Bytes;
       Seq         : U32_Bytes;
       Ack         : U32_Bytes;
+      Data_Off    : Unsigned_8;
       Flags       : Unsigned_8;
       Total_Len   : U16_Bytes;
       Payload_Off : Integer;
    end record;
 
    function Parse_Tcp (Frame : Byte_Array; Len : Natural) return Tcp_Segment
-     with Pre  => Len >= Tcp_Min_Len,
+     with Pre  => Len >= Tcp_Min_Len
+                  and Len >= Tcp_Header_Off (Frame) + 14,
           Post => (Parse_Tcp'Result.Valid =
                      ((Frame (12) = 16#08#) and (Frame (13) = 16#00#)
                       and (Frame (23) = 16#06#)))
+                  and Parse_Tcp'Result.Src_Port (0) = Frame (Tcp_Header_Off (Frame))
+                  and Parse_Tcp'Result.Src_Port (1) = Frame (Tcp_Header_Off (Frame) + 1)
+                  and Parse_Tcp'Result.Dst_Port (0) = Frame (Tcp_Header_Off (Frame) + 2)
+                  and Parse_Tcp'Result.Dst_Port (1) = Frame (Tcp_Header_Off (Frame) + 3)
                   and Parse_Tcp'Result.Seq (0) = Frame (Tcp_Header_Off (Frame) + 4)
                   and Parse_Tcp'Result.Seq (1) = Frame (Tcp_Header_Off (Frame) + 5)
                   and Parse_Tcp'Result.Seq (2) = Frame (Tcp_Header_Off (Frame) + 6)
@@ -183,6 +196,7 @@ package Schild_Net_Core with SPARK_Mode => On is
                   and Parse_Tcp'Result.Ack (1) = Frame (Tcp_Header_Off (Frame) + 9)
                   and Parse_Tcp'Result.Ack (2) = Frame (Tcp_Header_Off (Frame) + 10)
                   and Parse_Tcp'Result.Ack (3) = Frame (Tcp_Header_Off (Frame) + 11)
+                  and Parse_Tcp'Result.Data_Off = Frame (Tcp_Header_Off (Frame) + 12)
                   and Parse_Tcp'Result.Flags = Frame (Tcp_Header_Off (Frame) + 13)
                   and Parse_Tcp'Result.Payload_Off in 14 .. 134;
 

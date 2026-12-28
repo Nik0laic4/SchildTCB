@@ -254,6 +254,8 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
       POff : constant Integer := Integer (Ipv4_Res.Payload_Off);
       PLen : constant Integer := Integer (Ipv4_Res.Payload_Len);
       Dst_MAC, Src_MAC : Schild_Ipv4_Handler.Unsigned_8_Array_6;
+      Crate_Buf : Schild_Net_Core.Byte_Array;
+      Tcp_Seg   : Schild_Net_Core.Tcp_Segment;
       Tcp_Raw : B (0 .. PLen - 1);
       Tcp_Hdr : Schild_Tcp_Handler.Tcp_Header;
       Tcp_OK  : Boolean;
@@ -269,9 +271,26 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
          C_Putln (M'Address, M'Length);
       end;
       for J in Tcp_Raw'Range loop Tcp_Raw (J) := Ipv4_Raw (POff + J); end loop;
+      -- Option A: copy the full frame once for the proved crate parser (which
+      -- reads Ethernet + IPv4 + TCP at absolute offsets) and the proved
+      -- checksum predicate.
+      for J in 0 .. 2047 loop Crate_Buf (J) := Rx_Buf (J); end loop;
       -- Reply: Dst = sender's MAC (Rx_Buf 6..11), Src = our MAC (Rx_Buf 0..5).
       for J in 0 .. 5 loop Dst_MAC (J) := Rx_Buf (6 + J); Src_MAC (J) := Rx_Buf (J); end loop;
-      Schild_Tcp_Handler.Parse_Tcp (Tcp_Raw, Tcp_Hdr, Tcp_OK);
+      -- A TCP header is at least 20 bytes; drop short segments before the
+      -- byte-level parse so the crate parser and the checksum stay inside the
+      -- received frame (the crate's Parse_Tcp reads through the Flags byte).
+      if Tcp_Raw'Length < 20 then
+         declare
+            M : constant String := "[TCP] parse FAIL len=";
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Unsigned_32 (Tcp_Raw'Length));
+         end;
+         return;
+      end if;
+      Tcp_Seg := Schild_Net_Core.Parse_Tcp (Crate_Buf, Natural (14 + POff + PLen));
+      Tcp_OK  := Tcp_Seg.Valid;
       if not Tcp_OK then
          declare
             M : constant String := "[TCP] parse FAIL len=";
@@ -281,6 +300,16 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
          end;
          return;
       end if;
+      -- Populate the FSM's Tcp_Header from the proved byte-level parse: the
+      -- ports / seq / ack / data-offset / flags are proved; Window, Checksum
+      -- and Urgent_Ptr are not consumed by the FSM and are left zero.
+      Tcp_Hdr := (Src_Port => Schild_Net_Glue.To_U16 (Tcp_Seg.Src_Port),
+                  Dst_Port => Schild_Net_Glue.To_U16 (Tcp_Seg.Dst_Port),
+                  Seq_Num  => Schild_Net_Glue.To_U32 (Tcp_Seg.Seq),
+                  Ack_Num  => Schild_Net_Glue.To_U32 (Tcp_Seg.Ack),
+                  Data_Off => Tcp_Seg.Data_Off,
+                  Flags    => Tcp_Seg.Flags,
+                  Window   => 0, Checksum => 0, Urgent_Ptr => 0);
       Data_Off := (Integer (Tcp_Hdr.Data_Off) / 16) * 4;
       if Data_Off < 20 then Data_Off := 20; end if;
       --  Upper-bound guard: reject segments whose header offset exceeds the
@@ -294,11 +323,9 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
          end;
          return;
       end if;
-      -- Validate the TCP checksum (pseudo-header + header + payload) before
-      -- touching connection state, so corrupted segments are dropped.
-      if not Schild_Tcp_Handler.Validate_Tcp_Checksum
-        (Ipv4_Res.Header.Src_IP, Ipv4_Res.Header.Dst_IP, Tcp_Raw)
-      then
+      -- Proved TCP checksum predicate (pseudo-header + segment, folded sum
+      -- == 0), replacing the local handler's Validate_Tcp_Checksum.
+      if not Schild_Net_Glue.Tcp_Header_Valid (Crate_Buf, Natural (14 + POff + PLen)) then
          declare
             M : constant String := "[TCP] checksum FAIL";
          begin

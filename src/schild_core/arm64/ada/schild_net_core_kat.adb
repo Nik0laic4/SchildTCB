@@ -86,6 +86,9 @@ begin
    begin
       Check (R.Valid, "TCP Valid");
       Check (R.Flags = 16#12#, "TCP flags SYN+ACK");
+      Check (R.Src_Port = (16#00#, 16#80#), "TCP src port bytes");
+      Check (R.Dst_Port = (16#00#, 16#01#), "TCP dst port bytes");
+      Check (R.Data_Off = 16#50#, "TCP data-offset byte");
       Check (R.Seq = (16#00#, 16#00#, 16#00#, 16#00#), "TCP seq bytes");
       Check (R.Ack = (16#00#, 16#00#, 16#00#, 16#01#), "TCP ack bytes");
    end;
