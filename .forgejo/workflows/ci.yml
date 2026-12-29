@@ -127,3 +127,44 @@ jobs:
         run: |
           cd src/schild_core
           bash scripts/check_metrics_consistency.sh
+
+  # gnatcov statement coverage of every host KAT.  Informational: it reports
+  # per-module stmt coverage; the honest residuals (unreachable defensive
+  # branches, hardware drivers) are documented in the coverage scripts.
+  coverage:
+    runs-on: docker
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Alire
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 5 --retry-delay 10 -o alr.zip https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-linux.zip
+          unzip -o alr.zip -d alr-dist
+          ALR_BIN="$(find alr-dist -name alr -type f | head -1)"
+          cp "$ALR_BIN" "$HOME/.local/bin/alr"
+          chmod +x "$HOME/.local/bin/alr"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Ada toolchain
+        run: |
+          set -e
+          for i in 1 2 3 4 5; do
+            if alr -n toolchain --select gnat_native=14.2.1; then break; fi
+            echo "gnat_native download failed (attempt $i), retrying in 10s ..."
+            sleep 10
+            if [ "$i" -eq 5 ]; then exit 1; fi
+          done
+          alr -n toolchain --select gprbuild=22.0.1
+          echo "$HOME/.alire/bin" >> "$GITHUB_PATH"
+
+      - name: Setup gnatcov runtime (26.2)
+        run: |
+          cd src/schild_core
+          bash scripts/setup_gnatcov.sh
+
+      - name: Coverage (all host KATs)
+        run: |
+          cd src/schild_core
+          bash scripts/run_all_coverage.sh
