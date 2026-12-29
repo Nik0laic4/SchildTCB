@@ -98,9 +98,9 @@ FS-демон — Tier B, **не** часть Верифицированного
 > `Post => A or not A` — чист, а `Post => True` — pre-commit гейт (`forbidden_check.sh`).
 
 > **ML-KEM доверенные швы.** Постквантовый KEM разбит как AES: доказуемая арифметика
-> (`schild_mlkem_*_reduce`, `poly`, `ser`, `msg`, `compress`, `pvc`, `rej`, `sym`,
+> (`schild_mlkem_*_reduce`, `poly`, `ser`, `msg`, `compress`, `pvc`, `sym`,
 > `noise`, `cbd`) — `SPARK_Mode => On`; proof-недружелюбные тела — NTT-цикл
-> (`schild_mlkem_ntt`), XOF rejection-retry (`schild_mlkem_uni`, `schild_mlkem_pv`),
+> (`schild_mlkem_ntt`), XOF fail-closed retry (`schild_mlkem_pv`),
 > PKE (`schild_mlkem_indcpa`) и KEM Фудзисаки–Окамото (`schild_mlkem_kem`) —
 > `SPARK_Mode => Off`. Их тела без SPARK-контрактов, поэтому числовые предусловия
 > вызываемых On-подпрограмм (напр. входы `Poly_Add` в −8192..8192) *не* сняты

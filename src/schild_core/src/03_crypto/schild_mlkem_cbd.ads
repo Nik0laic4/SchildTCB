@@ -24,13 +24,7 @@ is
    --  eta=2 input: 2 * 256 / 4 = 128 bytes.
    subtype Buf_Eta2 is Schild_Shake.Byte_Array (0 .. 127);
 
-   --  eta=3 input: 3 * 256 / 4 = 192 bytes.
-   subtype Buf_Eta3 is Schild_Shake.Byte_Array (0 .. 191);
-
    --  Centered binomial, eta=2 (ML-KEM-768/1024).
    procedure Poly_Cbd_Eta2 (R : out Poly; Buf : Buf_Eta2);
-
-   --  Centered binomial, eta=3 (ML-KEM-512).
-   procedure Poly_Cbd_Eta3 (R : out Poly; Buf : Buf_Eta3);
 
 end Schild_Mlkem_Cbd;

@@ -100,9 +100,9 @@ Accounting: `swept` = all modules; `in_proof` = `swept` − `scaffold_excluded`;
 
 > **ML-KEM trusted seams.** The post-quantum KEM splits the way AES does: the
 > provable arithmetic (`schild_mlkem_*_reduce`, `poly`, `ser`, `msg`,
-> `compress`, `pvc`, `rej`, `sym`, `noise`, `cbd`) is `SPARK_Mode => On`;
+> `compress`, `pvc`, `sym`, `noise`, `cbd`) is `SPARK_Mode => On`;
 > the proof-hostile bodies — the NTT loop (`schild_mlkem_ntt`), the XOF
-> rejection retry (`schild_mlkem_uni`, `schild_mlkem_pv`), the PKE
+> fail-closed retry (`schild_mlkem_pv`), the PKE
 > (`schild_mlkem_indcpa`) and the Fujisaki–Okamoto KEM (`schild_mlkem_kem`) —
 > are `SPARK_Mode => Off`. Their bodies carry no SPARK contracts, so the
 > numeric preconditions of the On subprograms they call (e.g. `Poly_Add`

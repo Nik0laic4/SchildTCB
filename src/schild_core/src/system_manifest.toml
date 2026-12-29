@@ -1647,15 +1647,6 @@ dir = "src/03_crypto"
 files = ["schild_mlkem_pvc.ads", "schild_mlkem_pvc.adb"]
 
 [[module]]
-name = "schild_mlkem_rej"
-kind = "core"
-tier = "C"
-platform = "t580"
-spark = "On"
-dir = "src/03_crypto"
-files = ["schild_mlkem_rej.ads", "schild_mlkem_rej.adb"]
-
-[[module]]
 name = "schild_mlkem_ser"
 kind = "core"
 tier = "C"
@@ -1672,15 +1663,6 @@ platform = "t580"
 spark = "On"
 dir = "src/03_crypto"
 files = ["schild_mlkem_sym.ads", "schild_mlkem_sym.adb"]
-
-[[module]]
-name = "schild_mlkem_uni"
-kind = "core"
-tier = "C"
-platform = "t580"
-spark = "On (spec) / Off (body)"
-dir = "src/03_crypto"
-files = ["schild_mlkem_uni.ads", "schild_mlkem_uni.adb"]
 
 [[module]]
 name = "schild_module_verifier"

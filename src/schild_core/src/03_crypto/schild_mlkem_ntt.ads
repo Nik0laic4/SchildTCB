@@ -36,9 +36,6 @@ is
    --  poly_invntt_tomont (Kyber poly_invntt_tomont).
    procedure Poly_Invntt_Tomont (P : in out Poly);
 
-   --  Full multiplication: invntt(basemul(ntt(a), ntt(b))) = a * b in R_q.
-   procedure Poly_Mul (R : out Poly; A, B : Poly);
-
    --  Raw NTT-domain basemul: R = A ∘ B pointwise (inputs already NTT'd).
    --  No inverse transform — used by the matrix-vector product.
    procedure Poly_Basemul (R : out Poly; A, B : Poly);

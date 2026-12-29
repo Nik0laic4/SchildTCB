@@ -95,6 +95,35 @@ procedure Mlkem_KAT is
       Check (Ss = SsE, "ss");
    end Nist_Vector;
 
+   --  Nonzero-message round-trip: the all-zero Roundtrip above never sets a
+   --  message bit, so Poly_Tomsg's "bit = 1" branch stays uncovered.  A
+   --  nonzero message exercises it.
+   procedure Roundtrip_Nonzero is
+      Coins : Buf_64 := (others => 0);
+      Msg   : Seed_32 := (others => 16#AA#);
+      Pk : Buf_1184; Sk : Buf_2400; Ct : Buf_1088; Ss1, Ss2 : Seed_32;
+   begin
+      Kem_Keypair (Pk, Sk, Coins);
+      Kem_Encaps (Ct, Ss1, Pk, Msg);
+      Kem_Decaps (Ss2, Ct, Sk);
+      Check (Ss1 = Ss2, "nonzero-msg roundtrip ss");
+   end Roundtrip_Nonzero;
+
+   --  Ciphertext malleability: flip one byte of a valid ciphertext, then
+   --  decapsulate.  The implicit-rejection branch (J(z || c)) must run and
+   --  return without crashing, and the rejected shared secret must differ
+   --  from the valid one (overwhelming probability).
+   procedure Rejection is
+      Coins : Buf_64 := (others => 0);
+      Pk : Buf_1184; Sk : Buf_2400; Ct : Buf_1088; Ss1, Ss2 : Seed_32;
+   begin
+      Kem_Keypair (Pk, Sk, Coins);
+      Kem_Encaps (Ct, Ss1, Pk, Coins (0 .. 31));
+      Ct (0) := Ct (0) xor 16#01#;
+      Kem_Decaps (Ss2, Ct, Sk);
+      Check (Ss1 /= Ss2, "implicit rejection differs");
+   end Rejection;
+
    --  NIST KAT count = 0
    D0 : constant String :=
      "7C9935A0B07694AA0C6D10E4DB6B1ADD2FD81A25CCB148032DCD739936737F2D";
@@ -428,6 +457,8 @@ procedure Mlkem_KAT is
 
 begin
    Roundtrip;
+   Roundtrip_Nonzero;
+   Rejection;
 
    Nist_Vector (D0, Z0, M0, Pk0, Sk0, Ct0, Ss0);
    Nist_Vector (D1, Z1, M1, Pk1, Sk1, Ct1, Ss1);
