@@ -41,14 +41,16 @@ ring 3:  Ada root task (SPARK On где возможно) + 4 daemon ELF (H87, o
 
 ## 4. Что осталось для финальной версии (Block 4)
 
-- **Coverage — явный gap.** `gnatcov` (statement/decision, Ada) + `gcov` (C-шимы)
-  **не прогнано**. Пилот 2026-12-29: source-instrumentation **работает** (пробы
-  `GNATcov_RTS.Buffers.Witness`, буферы, компиляция, линковка, запуск), но **автодамп
-  не пишет trace** (`atexit`/`main-end` не дают trace-файл; `manual`-триггер убирает
-  dump-обвязку — нужен ручной вызов `GNATcov_RTS.Traces.Output.*`). Прежняя запись про
-  `-fpreserve-control-flow` + valgrind — **неточна** (флага нет в GCC 14.2, valgrind для
-  bare-metal не релевантен). Fallback: «runtime + host-KAT, без gnatcov». Приемлемо для
-  research prototype, НЕ для сертифицированного продукта (DO-178C требует покрытие на
-  уровне объектного кода).
+- **Coverage — РАБОТАЕТ (рецепт закрыт 2026-12-29).** `gnatcov` **26.2 (FSF)** +
+  рантайм Ada-only (`gnatcov_rts`, собран `gnatcov setup`; при установке нужен симлинк
+  `share/gnatcoverage/gnatcov_rts → gnatcov_ada_rts` из-за stale-рантайма 2021).
+  Рабочий рецепт: `instrument --dump-channel=base64-stdout --dump-trigger=manual` +
+  явный `GCVRT.DB_manual_<proj>.Dump_Buffers ("<prefix>")` перед `end main` +
+  `gprbuild --src-subdirs=<instr-dir> --implicit-with=gnatcov_rts.gpr` → запуск
+  (base64 в stdout) → `extract-base64-trace` → `coverage --level=stmt -cstmt`.
+  **Не работают:** `bin-file` (нужен полный рантайм `gnatcov_rts_full`, не Ada-only),
+  `atexit`/`main-end` (рантайм GNAT выходит через `exit_group` мимо atexit).
+  `base64-stdout` + `manual` — канон и для bare-metal. `gcov` (C) — пилот есть.
+  Покрытие заявлено per-module, не агрегатным %.
 - Фиксация **точных версий** инструментов (sha256) в `RELEASE_NOTES` при v1.0.0.
 - Ревью каждого пункта §1 перед включением в Assurance Case.
