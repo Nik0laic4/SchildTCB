@@ -80,8 +80,14 @@ is
      (Table    : in out Cap_Table;
       Slot     : in     Cap_Index)
    with
-     Pre  => Well_Founded (Table),
-     Post => Is_Null (Table (Slot));
+     --  Slot /= 0: slot 0 is Null_Cap_Id (the "no parent"/null-cap marker), so
+     --  revoking it is a no-op and its reachability is ambiguous with the null
+     --  stop of Reach_Ancestor.  A revoke targets a real cap, not the null.
+     Pre  => Well_Founded (Table) and Slot /= 0,
+     Post => Is_Null (Table (Slot))
+               and (for all I in Cap_Index =>
+                      (if Is_Derived_From (Table'Old, I, Slot)
+                       then Is_Null (Table (I))));
 
    procedure Cap_Delete
      (Table    : in out Cap_Table;
@@ -124,9 +130,30 @@ is
    function Is_Valid (Node : Cap_Node) return Boolean is (Node.The_Kind /= Cap_Null);
    function Has_Right (Node : Cap_Node; R : Cap_Rights) return Boolean is
      ((Node.Rights and R) = R);
+
+   --  Bounded reachability over the Parent chain: `Reach_Ancestor` holds when
+   --  `Node`, or an ancestor of `Node` reached in at most `Steps` parent-steps,
+   --  equals `Ancestor`.  `Steps` strictly decreases at each recursive step, so
+   --  the function terminates even for a non-well-founded (cyclic) table, which
+   --  keeps `Is_Derived_From` total without imposing `Well_Founded` here.
+   function Reach_Ancestor
+     (Table    : Cap_Table;
+      Node     : Parent_Id;
+      Ancestor : Cap_Index;
+      Steps    : Cap_Depth) return Boolean
+   with
+     Subprogram_Variant => (Decreases => Steps),
+     Post => Reach_Ancestor'Result =
+       (if Steps = 0 then False
+        elsif Node = Cap_Id (Ancestor) then True
+        elsif Node = Null_Cap_Id then False
+        else Reach_Ancestor (Table, Table (Cap_Index (Node)).Parent,
+                             Ancestor, Steps - 1));
+
    function Is_Derived_From (Table : Cap_Table; Child, Ancestor : Cap_Index) return Boolean
    with
-     Post => (if Table (Child).Parent = Cap_Id (Ancestor) then Is_Derived_From'Result);
+     Post => Is_Derived_From'Result =
+       Reach_Ancestor (Table, Table (Child).Parent, Ancestor, Cap_Depth'Last);
 
    --  Well-foundedness: every non-root capability's depth is one more than its
    --  parent's, so the Parent chain strictly decreases in Depth (no cycles and
