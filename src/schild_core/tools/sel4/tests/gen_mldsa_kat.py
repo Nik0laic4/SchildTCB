@@ -127,10 +127,18 @@ begin
       Mldsa_Sign (Sm, M, Sk, Rnd);
       Check ("ML-DSA-65 sign sm", Sm = Decode (Sm_Hex));
       Check ("ML-DSA-65 verify", Mldsa_Verify (Sm, M, Pk));
+
+      --  A tampered signature must fail verification.
+      declare
+         Sm2 : Buf_Sig := Sm;
+      begin
+         Sm2 (0) := Sm2 (0) xor 16#01#;
+         Check ("ML-DSA-65 verify tampered -> False", not Mldsa_Verify (Sm2, M, Pk));
+      end;
    end;
 
    if Failures = 0 then
-      Ada.Text_IO.Put_Line ("ML-DSA-65 KAT: ALL PASS (4 checks)");
+      Ada.Text_IO.Put_Line ("ML-DSA-65 KAT: ALL PASS (5 checks)");
    else
       Ada.Text_IO.Put_Line
         ("ML-DSA-65 KAT: " & Natural'Image (Failures) & " FAILED");
