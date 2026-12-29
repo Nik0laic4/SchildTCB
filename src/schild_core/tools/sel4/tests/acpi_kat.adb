@@ -132,8 +132,87 @@ begin
               Ok and then Base = 16#FED91000#);
    end;
 
+   --  Malformed-table guards: too-short and wrong-signature inputs must be
+   --  rejected by every parser without faulting.
+   declare
+      Short : constant Byte_Array := Hex ("00000000");
+      Bad36 : constant Byte_Array := Hex
+        ("585858585858585858585858585858585858585858585858585858585858585858585858");
+      Xsdt  : Unsigned_64;
+      Ok    : Boolean;
+      Cnt   : Natural;
+      Base  : Unsigned_64;
+   begin
+      Parse_Rsdp (Short, Xsdt, Ok);
+      Report ("RSDP too short rejected", not Ok);
+      Parse_Rsdp (Bad36, Xsdt, Ok);
+      Report ("RSDP bad signature rejected", not Ok);
+      Parse_Xsdt_Header (Short, Cnt, Ok);
+      Report ("XSDT too short rejected", not Ok);
+      Parse_Xsdt_Header (Bad36, Cnt, Ok);
+      Report ("XSDT bad signature rejected", not Ok);
+      Parse_Dmar_Table (Short, Base, Ok);
+      Report ("DMAR too short rejected", not Ok);
+      Parse_Dmar_Table (Bad36, Base, Ok);
+      Report ("DMAR bad signature rejected", not Ok);
+   end;
+
+   --  XSDT with a header length below the minimum (36) -> rejected.
+   declare
+      Bad : constant Byte_Array := Hex
+        ("58534454" & "04000000" &
+         "00000000000000000000000000000000000000000000000000000000");
+      Cnt : Natural;
+      Ok  : Boolean;
+   begin
+      Parse_Xsdt_Header (Bad, Cnt, Ok);
+      Report ("XSDT bad length rejected", not Ok);
+   end;
+
+   --  DMAR whose first structure is not a DRHD (type 1) -> the parser advances
+   --  past it and reports no register base.
+   declare
+      Dmar : constant Byte_Array := Hex
+        ("444D4152" & "40000000" & "01" & "00" & "000000000000" &
+         "0000000000000000" & "00000000" & "00000000" & "00000000" &
+         "2F" & "00" & "00000000000000000000" &
+         "0100" & "1000" & "01" & "00" & "0000" & "0010D9FE00000000");
+      Base : Unsigned_64;
+      Ok   : Boolean;
+   begin
+      Parse_Dmar_Table (Dmar, Base, Ok);
+      Report ("DMAR non-DRHD first -> no base", not Ok);
+   end;
+
+   --  DMAR header length exceeding the buffer is clamped to the buffer length.
+   declare
+      Dmar : constant Byte_Array := Hex
+        ("444D4152" & "64000000" & "01" & "00" & "000000000000" &
+         "0000000000000000" & "00000000" & "00000000" & "00000000" &
+         "2F" & "00" & "00000000000000000000");
+      Base : Unsigned_64;
+      Ok   : Boolean;
+   begin
+      Parse_Dmar_Table (Dmar, Base, Ok);
+      Report ("DMAR length > buffer clamped", not Ok);
+   end;
+
+   --  A zero-length structure advances by one byte (no infinite loop).
+   declare
+      Dmar : constant Byte_Array := Hex
+        ("444D4152" & "3C000000" & "01" & "00" & "000000000000" &
+         "0000000000000000" & "00000000" & "00000000" & "00000000" &
+         "2F" & "00" & "00000000000000000000" &
+         "0100" & "0000" & "0000000000000000");
+      Base : Unsigned_64;
+      Ok   : Boolean;
+   begin
+      Parse_Dmar_Table (Dmar, Base, Ok);
+      Report ("DMAR zero-length structure advanced", not Ok);
+   end;
+
    if Failures = 0 then
-      Ada.Text_IO.Put_Line ("ACPI KAT: ALL PASS (4 checks)");
+      Ada.Text_IO.Put_Line ("ACPI KAT: ALL PASS (14 checks)");
    else
       Ada.Text_IO.Put_Line ("ACPI KAT:" & Natural'Image (Failures) & " FAILURE(S)");
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
