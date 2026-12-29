@@ -30,7 +30,7 @@ run_one () {
 
 # ---- table: kat, main, src_dir, modules -------------------------------------
 {
-  run_one fs_core_kat  Fs_Core_KAT      src/04_userland schild_fs_core.ads schild_fs_core.adb
+  run_one fs_core_kat  Fs_Core_KAT      src/04_userland:src/03_crypto schild_fs_core.ads schild_fs_core.adb schild_hmac_sha256.ads schild_hmac_sha256.adb schild_sha256_compress.ads schild_sha256_compress.adb
   run_one hmac_kat     Hmac_KAT         src/03_crypto   schild_hmac_sha256.ads schild_hmac_sha256.adb schild_sha256_compress.ads schild_sha256_compress.adb
   run_one aes_kat      Aes_KAT          src/03_crypto   schild_aes_soft_core.ads schild_aes_soft_core.adb
   run_one mlkem_kat    Mlkem_KAT        src/03_crypto   schild_mlkem_kem.ads schild_mlkem_kem.adb schild_mlkem_indcpa.ads schild_mlkem_indcpa.adb schild_mlkem_sym.ads schild_mlkem_sym.adb schild_mlkem_cbd.ads schild_mlkem_cbd.adb schild_mlkem_ntt.ads schild_mlkem_ntt.adb schild_mlkem_ntt_reduce.ads schild_mlkem_ntt_reduce.adb schild_mlkem_poly.ads schild_mlkem_poly.adb schild_mlkem_msg.ads schild_mlkem_msg.adb schild_mlkem_compress.ads schild_mlkem_compress.adb schild_mlkem_pvc.ads schild_mlkem_pvc.adb schild_mlkem_pv.ads schild_mlkem_pv.adb schild_mlkem_ser.ads schild_mlkem_ser.adb schild_mlkem_noise.ads schild_mlkem_noise.adb schild_shake.ads schild_shake.adb schild_keccak_1600.ads schild_keccak_1600.adb
@@ -40,6 +40,11 @@ run_one () {
   run_one two_level_kat Two_Level_KAT   src/01_hardware schild_scheduler.ads schild_scheduler.adb schild_mtf.ads schild_mtf.adb schild_timer.ads schild_timer.adb
   run_one ipc_kat      Ipc_KAT          src/02_security schild_ipc_ports.ads schild_ipc_ports.adb
   run_one acpi_kat     Acpi_KAT         src/01_hardware schild_acpi_tables.ads schild_acpi_tables.adb
-} | sort -u
+} | awk '{
+  m=$1; p=$2; sub(/%/,"",p);
+  if (!(m in best) || p+0 > best[m]) best[m]=p+0;
+} END {
+  for (m in best) printf "%-28s %d%%\n", m, best[m];
+}' | sort
 
 echo "== end coverage summary =="

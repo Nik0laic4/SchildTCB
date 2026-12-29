@@ -31,7 +31,8 @@ fi
 
 KAT="$1"; MAIN_PROC="$2"; shift 2
 MODS=("$@")                                   # module .ads/.adb files (bodies)
-SRC_DIRS=("${SRC_DIR:-src/03_crypto}" "tools/sel4/tests")
+IFS=':' read -ra _sdirs <<< "${SRC_DIR:-src/03_crypto}"
+SRC_DIRS=("${_sdirs[@]}" "tools/sel4/tests")
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
