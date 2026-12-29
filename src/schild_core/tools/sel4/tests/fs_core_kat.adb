@@ -84,6 +84,16 @@ begin
       Check ("dir-entry checksum round-trip", Ent2.Checksum = 16#CAFE_BABE#);
    end;
 
+   -- 4. Non-printable byte in the dir-entry name is blanked (defensive branch).
+   declare
+      Ent3 : Dir_Entry;
+      Raw  : Block_Buf := [others => 0];
+   begin
+      Raw (0) := 16#00#;  -- NUL (not in 0x20..0x7E) -> must map to ' '
+      Bytes_To_Dir_Entry (Raw, 0, Ent3);
+      Check ("dir-entry non-printable blanked", Ent3.Name (1) = ' ');
+   end;
+
    Ada.Text_IO.Put_Line
      ("fs-core-kat: " & (if Failures = 0 then "PASS" else "FAIL")
       & " (" & Natural'Image (Failures) & " failures)");
