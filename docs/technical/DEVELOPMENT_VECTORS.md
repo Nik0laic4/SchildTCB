@@ -108,7 +108,7 @@
 | # | Действие | Направление | Метка |
 |---|---|---|---|
 | 1 | Требования + трассируемость ✅ (ARM64 net + boot/reliability) | high-assurance | `[сделано]` — `REQUIREMENTS_ARM64_NET.md`, `REQUIREMENTS_BOOT_RELIABILITY.md` |
-| 2 | Покрытие кода (gcov/gnatcov) в CI | high-assurance | `[сейчас]` |
+| 2 | Покрытие кода (gcov/gnatcov) в CI ✅ | high-assurance | `[сделано]` — job `coverage` (`setup_gnatcov.sh` + `run_all_coverage.sh`), информационный |
 | 3 | Конспект дизайна GENET ✅ `GENET_DRIVER_DESIGN.md` | референтные базы | `[сейчас]` |
 | 4 | Сверка нашего virtio-net с L4Re ✅ `VIRTIO_NET_L4RE_COMPARISON.md` | референтные базы | `[сейчас]` |
 | 5 | Драйвер GENET (порт под seL4) | референтные базы | ✅ done — `schild-genet-core` v1.0.0 |

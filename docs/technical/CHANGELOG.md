@@ -12,6 +12,26 @@
 > The re-base was deliberate: `v0.x` numbers a new ARM64/Pi-4 + hardening
 > milestone track, not a regression from `v1.0.0-pre`.
 
+## v0.90 (2026-12-29) — gnatcov 26.2 coverage-aудит + удаление мёртвого proved-кода + CI coverage
+
+**Покрытие statement закрыто для всех host-KAT; мёртвый proved-код удалён; coverage в CI.**
+
+- **gnatcov 26.2 (FSF)** — тул + Ada-рантайм собраны (`setup_gnatcov.sh`); рабочий рецепт
+  `instrument --dump-channel=base64-stdout --dump-trigger=manual` + явный `Dump_Buffers` +
+  `extract-base64-trace` + `coverage`. (bin-file требует полный `gnatcov_rts_full`;
+  atexit/main-end пропускаются рантаймом GNAT через `exit_group`.)
+- **Coverage host-KAT (per-module, statement)** — fs_core/HMAC/AES/ML-KEM/SHAKE/ELF/IPC/ACPI
+  100%; MTF 93%; sha256_compress 98% (остатки — unreachable defensive-ветки +
+  hardware-драйверы, задокументированы в `run_coverage.sh`).
+- **Мёртвый proved-код удалён** (кросс-проверено, нет вызовов во всём дереве):
+  `schild_mlkem_rej`/`uni`, `Poly_Cbd_Eta3`+`Load24`, `Poly_Mul`, `Find_Next_Task` (flat),
+  `Save_Task_Context`. §4.8 (снижение proved-VC) зафиксировано в commit-сообщениях.
+- **KAT-расширения** — негативные ACPI-векторы (malformed tables), SHA3-512 + full-block
+  SHAKE, ML-KEM implicit-rejection + nonzero-msg, MTF zero-period, fs_core non-printable.
+- **CI** — job `coverage` (информационный): `setup_gnatcov.sh` + `run_all_coverage.sh`. ✅
+
+**gates:** build `Done` (0 `[RT] ERROR`); verify `0 unproved`; run_tests PASS; coverage job ✅.
+
 ## v0.89 (2026-12-28) — VA-map from `_end` + HAL-3 TCP proof + assurance docs sync
 
 **H87 закрыт гейтом; TCP-парсинг доказан; assurance-доки синхронизированы.**
