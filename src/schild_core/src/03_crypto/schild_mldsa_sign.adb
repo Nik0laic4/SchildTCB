@@ -276,7 +276,8 @@ package body Schild_Mldsa_Sign is
       Pack_Sk (Sk, Rho, Key, Tr, T0, S1, S2);
    end Mldsa_Keypair;
 
-   procedure Mldsa_Sign (Sig : out Buf_Sig; M : Msg_33; Sk : Buf_Sk) is
+   procedure Mldsa_Sign (Sig : out Buf_Sig; M : Msg_33; Sk : Buf_Sk;
+                         Rnd : Seed_32 := (others => 0)) is
       Rho, Key : Seed_32;
       Tr, Rhoprime, Mu : Seed_64;
       T0, S2, W1, W0, H : Polyveck;
@@ -285,7 +286,6 @@ package body Schild_Mldsa_Sign is
       Cp : Poly;
       Cseed : Schild_Mldsa_Sample.Seed_48;
       W1p : Schild_Shake.Byte_Array (0 .. K * 128 - 1);
-      Rnd : Seed_32 := (others => 0);
       Muin : Schild_Shake.Byte_Array (0 .. 98);
       Rhoin : Schild_Shake.Byte_Array (0 .. 127);
       N : Integer_32;
