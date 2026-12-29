@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#07111A" media="(prefers-color-scheme: dark)">
   <!-- Соцсети/мессенджеры: превью-карточка (абсолютные адреса под GitHub Pages). -->
   <meta property="og:title" content="SchildTCB — математически доказанная защита">
-  <meta property="og:description" content="Защитное ядро на seL4 + Ada/SPARK: корректность доказана формальным верификатором. <!-- METRICS:OG:START -->0 недоказанных VCs в proof-скоупе, 157 доказанных модулей<!-- METRICS:OG:END -->.">
+  <meta property="og:description" content="Защитное ядро на seL4 + Ada/SPARK: корректность доказана формальным верификатором. <!-- METRICS:OG:START -->0 недоказанных VCs в proof-скоупе, 156 доказанных модулей<!-- METRICS:OG:END -->.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://Nik0laic4.github.io/SchildTCB/">
   <meta property="og:image" content="https://Nik0laic4.github.io/SchildTCB/og-image.png">
@@ -205,6 +205,13 @@
       <div class="news">
         <div class="news-inner">
           <span aria-hidden="true">✓</span>
+          <span data-lang="ru">29.12.2026 — покрытие кода (gnatcov 26.2) закрыто для всех host-KAT (fs_core/HMAC/AES/ML-KEM/SHAKE/ELF/IPC/ACPI 100%, MTF 93%, sha256 98%) + ML-DSA-65 подпись сведена с NIST-вектором (hedged rnd); удалён мёртвый proved-код; coverage-job в CI</span>
+          <span data-lang="en">Dec 29, 2026 — code coverage (gnatcov 26.2) closed for all host KATs (fs_core/HMAC/AES/ML-KEM/SHAKE/ELF/IPC/ACPI 100%, MTF 93%, sha256 98%) + ML-DSA-65 signature matched the NIST vector (hedged rnd); dead proved code removed; coverage CI job</span>
+        </div>
+      </div>
+      <div class="news">
+        <div class="news-inner">
+          <span aria-hidden="true">✓</span>
           <span data-lang="ru">27.12.2026 — run_tests снова полностью зелёный (31/31): найден и устранён первопричинный баг — R12 (reply-регистр MCS) переиспользовался как scratch в inline-asm seL4-обёрток, что ломало DMA-адреса при росте образа на страницу; восстановлен AS9 RAM-zeroing; в CI добавлены 3 runtime-гейта (fuzz / manifest-drift / slot-layout)</span>
           <span data-lang="en">Dec 27, 2026 — run_tests fully green again (31/31): root-caused and fixed the R12 (MCS reply register) reused as scratch in the seL4 inline-asm wrappers, which corrupted DMA addresses when the image grew one page; restored AS9 RAM-zeroing; added 3 runtime CI gates (fuzz / manifest-drift / slot-layout)</span>
         </div>
@@ -276,7 +283,7 @@
           </div>
         </div>
         <div>
-          <div class="metric-val"><!-- METRICS:PROVED:START -->157<!-- METRICS:PROVED:END --></div>
+          <div class="metric-val"><!-- METRICS:PROVED:START -->156<!-- METRICS:PROVED:END --></div>
           <div class="metric-label">
             <span data-lang="ru">доказанных модулей (SPARK Level 4)</span>
             <span data-lang="en">proved modules (SPARK Level 4)</span>
@@ -451,7 +458,7 @@
           <strong>Границы применимости:</strong> SchildTCB — исследовательский прототип. Проект открыто фиксирует свои текущие ограничения: аппаратная защита от прямого доступа к памяти (IOMMU/DMA) на уровне железа и повторная машинная верификация локальных патчей самого ядра seL4 вынесены за рамки текущего этапа.
         </p>
         <p data-lang="ru">
-          <strong>Метрики верификации (proof-скоуп):</strong> <!-- METRICS:RU:START -->из 222 проверяемых модулей доказаны 157 (SPARK Level 4, 0 недоказанных VCs). Ещё 55 модуля классифицированы как skipped, 10 scaffold-модулей исключены из proof-скоупа — они не считаются доказанными<!-- METRICS:RU:END -->.
+          <strong>Метрики верификации (proof-скоуп):</strong> <!-- METRICS:RU:START -->из 220 проверяемых модулей доказаны 156 (SPARK Level 4, 0 недоказанных VCs). Ещё 54 модуля классифицированы как skipped, 10 scaffold-модулей исключены из proof-скоупа — они не считаются доказанными<!-- METRICS:RU:END -->.
         </p>
         <p data-lang="ru">
           <strong>Автор:</strong> Aleksandr Irganov • Репозиторий и документация: <a href="https://github.com/Nik0laic4/SchildTCB" target="_blank" rel="noopener">GitHub</a> (основной) • <a href="https://codeberg.org/Nik0laic4/SchildTCB" target="_blank" rel="noopener">Codeberg</a> (зеркало)
@@ -463,7 +470,7 @@
           <strong>Scope &amp; Limitations:</strong> SchildTCB is a research prototype. Current boundaries are explicitly documented: hardware-level IOMMU/DMA isolation and re-running the full seL4 proof chain on local kernel patches remain outside the current verification scope.
         </p>
         <p data-lang="en">
-          <strong>Verification metrics (proof scope):</strong> <!-- METRICS:EN:START -->of 222 swept modules, 157 are proved (SPARK Level 4, 0 unproved VCs). Another 55 modules are classified as skipped and 10 scaffold modules are excluded from the proof scope — these are not counted as proved<!-- METRICS:EN:END -->.
+          <strong>Verification metrics (proof scope):</strong> <!-- METRICS:EN:START -->of 220 swept modules, 156 are proved (SPARK Level 4, 0 unproved VCs). Another 54 modules are classified as skipped and 10 scaffold modules are excluded from the proof scope — these are not counted as proved<!-- METRICS:EN:END -->.
         </p>
         <p data-lang="en">
           <strong>Author:</strong> Aleksandr Irganov • Repository &amp; documentation: <a href="https://github.com/Nik0laic4/SchildTCB" target="_blank" rel="noopener">GitHub</a> (primary) • <a href="https://codeberg.org/Nik0laic4/SchildTCB" target="_blank" rel="noopener">Codeberg</a> (mirror)

@@ -81,7 +81,7 @@ body = "on_proved"
 
 # C/ASM shims (second B pass) — off_ledgered seams, witnesses verified against
 # real artifacts (run_tests.sh containment markers; tools/sel4/fuzz manual harness;
-# arm64-net.yml). sel4_mmio is a coarse seam (2090 lines) — split deferred.
+# arm64-net.yml). sel4_mmio split done — SPARK-visible slice is Schild_MMIO_Ops (+ Schild_MMIO_Ops_C shim).
 [tier_b.units.NetServer]
 body = "off_ledgered"
 witness = "run_tests.sh (containment)"

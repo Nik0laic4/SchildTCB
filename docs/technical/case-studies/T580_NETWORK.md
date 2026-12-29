@@ -96,9 +96,10 @@ physical-address bands (`< 0x20000000` / `>= 0x800000`) and landed on occupied r
 **Fault handler clobbers the IPC buffer.** The deeper cause: between Stage 6 and C9, the fault
 handler / `Map_Hpet` overwrote the BootInfo page (the `IPC_Buffer` field @`0x20`), so
 `schild_ipc_buf_addr = 0` and `set_mr`/`raw_send` wrote to NULL — a page fault the fault
-handler parked silently. **Workaround:** `Saved_IPC_Buf` — snapshot the IPC-buffer address
-right after Stage 6 and restore it before the C9 retype. **Open (honest):** *why* the fault
-handler writes into BootInfo/`.bss` is still unfixed — the workaround masks it, it is not the fix.
+   handler parked silently. **Workaround:** `Saved_IPC_Buf` — snapshot the IPC-buffer address
+   right after Stage 6 and restore it before the C9 retype. **Fixed later (`0ee9fe7`):** the root
+   cause was `.bss` aliasing; the workaround was deleted and the fixed-VA maps moved out of the
+   `.bss` growth range (see Limitations).
 
 ### 4. MSI and bound-notification (the last blocker)
 
@@ -173,9 +174,8 @@ full e1000e re-reset (`[E1000E] Init OK`) + `[NET] Stack ready. Listening on :80
 
 - **TCP retransmit/timer** — a residual `HTTP=000 t≈3s` on some requests (separate reliability
   task, does not block the cycle).
-- **`sel4_mmio.c` is a coarse seam** (2090 lines) — `off_ledgered` in the manifest; splitting the
-  SPARK-visible slice (`schild_map_mmio_4k`, `alloc_dma_2m`, `page_clean`, `page_invalidate`) is
-  deferred.
+- **`sel4_mmio.c` was a coarse seam** (2090 lines) — the SPARK-visible slice (`Schild_MMIO_Ops`
+  + the `Schild_MMIO_Ops_C` shim) was extracted and proved; the GENET logic remains a seam.
 - **The fault-handler IPC-buffer clobber (`Saved_IPC_Buf`) was the same `.bss` aliasing class** —
    `schild_ipc_buf_addr` landed inside a device frame; the workaround was deleted and the fixed-VA
    maps moved out of the `.bss` growth range (`0ee9fe7`).
