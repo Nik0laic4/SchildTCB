@@ -24,9 +24,4 @@ is
      with Pre  => -Q < A and A < Q,
           Post => 0 <= Caddq'Result and Caddq'Result < Q;
 
-   --  Standard representative: A mod^+ Q (in 0 .. Q-1).
-   function Freeze (A : Integer_32) return Integer_32
-     with Pre  => A in -2**29 .. 2**29,
-          Post => 0 <= Freeze'Result and Freeze'Result < Q;
-
 end Schild_Mldsa_Reduce;

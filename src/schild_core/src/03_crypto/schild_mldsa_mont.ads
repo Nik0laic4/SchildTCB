@@ -13,7 +13,4 @@ is
    --  r ≡ A * 2^-32 (mod Q), with -Q < r < Q.
    function Montgomery_Reduce (A : Integer_64) return Integer_32;
 
-   --  Montgomery multiply: A * B * 2^-32 mod Q.
-   function Fqmul (A, B : Integer_32) return Integer_32;
-
 end Schild_Mldsa_Mont;

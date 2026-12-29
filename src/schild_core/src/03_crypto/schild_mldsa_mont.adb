@@ -18,9 +18,4 @@ package body Schild_Mldsa_Mont is
       return Integer_32 ((A - T * Integer_64 (Schild_Mldsa_Reduce.Q)) / R2);
    end Montgomery_Reduce;
 
-   function Fqmul (A, B : Integer_32) return Integer_32 is
-   begin
-      return Montgomery_Reduce (Integer_64 (A) * Integer_64 (B));
-   end Fqmul;
-
 end Schild_Mldsa_Mont;

@@ -27,9 +27,4 @@ package body Schild_Mldsa_Reduce is
       end if;
    end Caddq;
 
-   function Freeze (A : Integer_32) return Integer_32 is
-   begin
-      return Caddq (Reduce32 (A));
-   end Freeze;
-
 end Schild_Mldsa_Reduce;
