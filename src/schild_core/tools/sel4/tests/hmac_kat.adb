@@ -190,8 +190,37 @@ begin
       Data ("This is a test using a larger than block-size key and a larger than block-size data. The key needs to be hashed before being used by the HMAC algorithm."),
       Digest ("9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2"));
 
+   --  NIST SHA-256 two-block vector: a 56-byte message leaves Tail = 56 > 55,
+   --  forcing the two-block padding path of SHA256_Core.
+   Check_SHA
+     ("SHA256(56-byte two-block)",
+      Data ("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+      Digest ("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"));
+
+   --  Legacy entry point: SHA-256 of the eight big-endian bytes of Data.
+   Check
+     ("SHA256_Block == SHA256(8B)",
+      SHA256_Block (16#0001020304050607#),
+      SHA256 (From_Hex ("0001020304050607")));
+
+   --  Legacy entry point: pre-padded 64-byte key + 8-byte message must equal
+   --  the general HMAC_SHA256 over the same key block and message.
+   declare
+      K64 : HMAC_Key := (others => 0);
+      KB  : Byte_Array (1 .. 64) := (others => 0);
+   begin
+      for I in 0 .. 63 loop
+         K64 (I) := Unsigned_8 (I);
+         KB (I + 1) := Unsigned_8 (I);
+      end loop;
+      Check
+        ("Compute_HMAC == HMAC_SHA256(8B)",
+         Compute_HMAC (K64, 16#0001020304050607#, 8),
+         HMAC_SHA256 (KB, From_Hex ("0001020304050607")));
+   end;
+
    if Failures = 0 then
-      Ada.Text_IO.Put_Line ("HMAC-SHA256 KAT: ALL PASS (9 vectors)");
+      Ada.Text_IO.Put_Line ("HMAC-SHA256 KAT: ALL PASS (12 vectors)");
    else
       Ada.Text_IO.Put_Line
         ("HMAC-SHA256 KAT: " & Natural'Image (Failures) & " FAILED");
