@@ -65,9 +65,13 @@ procedure Shake_Kat is
       16#69#,16#6a#,16#6b#,16#6c#,16#6a#,16#6b#,16#6c#,16#6d#,
       16#6b#,16#6c#,16#6d#,16#6e#,16#6c#,16#6d#,16#6e#,16#6f#,
       16#6d#,16#6e#,16#6f#,16#70#,16#6e#,16#6f#,16#70#,16#71#);
+   --  136 'a' bytes: one full SHA3-256/SHAKE256 rate block (rate = 136 bytes),
+   --  exercises the absorb full-block path of Sponge.
+   Msg136 : constant Byte_Array := (1 .. 136 => 16#61#);
 
    Out32 : Byte_Array (0 .. 31);
    Out64 : Byte_Array (0 .. 63);
+   Out168 : Byte_Array (0 .. 167);
 begin
    Check ("SHA3-256 empty",
           SHA3_256 (Empty),
@@ -85,8 +89,26 @@ begin
 
    SHAKE256 (Empty, Out64);
    Check ("SHAKE256 empty 512 bits", Out64,
-          "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762f"
-        & "d75dc4ddd8c0f200cb05019d67b592f6fc821c49479ab48640292eacb3b7c4be");
+           "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762f"
+         & "d75dc4ddd8c0f200cb05019d67b592f6fc821c49479ab48640292eacb3b7c4be");
+
+   Check ("SHA3-512 abc",
+          SHA3_512 (Abc),
+          "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e"
+        & "10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0");
+
+   Check ("SHA3-256 136-byte",
+          SHA3_256 (Msg136),
+          "3fc5559f14db8e453a0a3091edbd2bc25e11528d81c66fa570a4efdcc2695ee1");
+
+   SHAKE256 (Abc, Out168);
+   Check ("SHAKE256 abc 168 bytes", Out168,
+          "483366601360a8771c6863080cc4114d8db44530f8f1e1ee4f94ea37e78b5739"
+        & "d5a15bef186a5386c75744c0527e1faa9f8726e462a12a4feb06bd8801e751e4"
+        & "1385141204f329979fd3047a13c5657724ada64d2470157b3cdc288620944d78"
+        & "dbcddbd912993f0913f164fb2ce95131a2d09a3e6d51cbfc622720d7a75c6334"
+        & "e8a2d7ec71a7cc29cf0ea610eeff1a588290a53000faa79932becec0bd3cd0b3"
+        & "3a7e5d397fed1ada");
 
    if Failures = 0 then
       Ada.Text_IO.Put_Line ("All SHAKE/SHA3 KAT vectors passed.");
