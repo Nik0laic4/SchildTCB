@@ -63,7 +63,7 @@
 | SPARK/Ada + формальное доказательство (Level 4) | ✅ `prove_kernel.sh` → `not-proved: 0` (Tier A 124/263) |
 | Модульная архитектура (root task + daemons + child-домены) | ✅ |
 | Требования с ID + трассируемость | ✅ пилоты (`REQUIREMENTS_ARM64_NET.md` §6, `REQUIREMENTS_BOOT_RELIABILITY.md`) + `TRACEABILITY.md` + ID-комментарии в коде; **формальных spec (DO-178-смысл) ещё нет** |
-| Покрытие кода (statement/branch/MC-DC) | ⚠️ `gcov` (C) — пилот есть; `gnatcov` (Ada, MC/DC) — курс держим, но toolchain-блок (`-fpreserve-control-flow` нет в GNAT 14.2.1 + нет valgrind) |
+| Покрытие кода (statement/branch/MC-DC) | ⚠️ `gcov` (C) — пилот есть; `gnatcov` (Ada) — source-instrumentation работает, но автодамп не пишет trace (пилот 2026-12-29) |
 | Квалификация инструментов | ⚠️ `TOOL_QUALIFICATION.md` v0.1 (заготовка: версии, детерминизм, недетерминизм `gnatprove -j8`) |
 | Процесс / PSAC / независимость верификации | ❌ осознанно «не делаем» (нужен заказчик + сертифицирующий орган) |
 
@@ -74,9 +74,11 @@
    `REQUIREMENTS_BOOT_RELIABILITY.md` + `TRACEABILITY.md` (матрица) + ID-комментарии
    в коде. Осталось: распространить ID-комментарии на x86_64-код (пока в основном ARM64).
 2. **Покрытие кода в CI**: `gcov` (C) ✅ пилот `build_proto_test.sh` (`net_test.c`);
-   `gnatcov` (Ada, MC/DC) — **держим курс** (см. установку выше), но заблокировано
-   toolchain'ом: `-fpreserve-control-flow` нет в GNAT 14.2.1 + нет valgrind
-   (`TOOL_QUALIFICATION.md` §4). Снятие блока — отдельная задача, не блокер.
+   `gnatcov` (Ada, MC/DC) — **держим курс** (см. установку выше). Пилот 2026-12-29:
+   source-instrumentation работает (пробы/буферы/линковка), но **дамп не пишет trace**
+   (`atexit`/`main-end` — нет trace-файла; `manual` — нужна ручная обвязка
+   `GNATcov_RTS.Traces.Output.*`). Прежняя запись про `-fpreserve-control-flow` + valgrind
+   — неточна. Снятие блока — отдельная задача, не блокер.
 3. **DO-333**: расширить SPARK-доказательства на большее число модулей
    (замена части тестирования формальным доказательством). `[позже]` — по мере роста кода.
 4. **План квалификации инструментов**: ✅ `TOOL_QUALIFICATION.md` — зафиксированы версии

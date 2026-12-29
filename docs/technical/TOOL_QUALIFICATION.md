@@ -41,12 +41,14 @@ ring 3:  Ada root task (SPARK On где возможно) + 4 daemon ELF (H87, o
 
 ## 4. Что осталось для финальной версии (Block 4)
 
-- **Coverage — явный gap.** `gnatcov` покрытие (statement/decision) для Ada +
-  `gcov` для C-шимов **не прогнано**: `gnatcov` 22.0.1 установлен, но
-  source-instrumentation не выдаёт trace, binary-trace требует
-  `-fpreserve-control-flow` (не в GNAT 14.2.1) + `valgrind` (отсутствует).
-  Fallback: «runtime + host-KAT, без gnatcov». Это приемлемо для research
-  prototype, НО НЕ для сертифицированного продукта (DO-178C требует покрытие на
+- **Coverage — явный gap.** `gnatcov` (statement/decision, Ada) + `gcov` (C-шимы)
+  **не прогнано**. Пилот 2026-12-29: source-instrumentation **работает** (пробы
+  `GNATcov_RTS.Buffers.Witness`, буферы, компиляция, линковка, запуск), но **автодамп
+  не пишет trace** (`atexit`/`main-end` не дают trace-файл; `manual`-триггер убирает
+  dump-обвязку — нужен ручной вызов `GNATcov_RTS.Traces.Output.*`). Прежняя запись про
+  `-fpreserve-control-flow` + valgrind — **неточна** (флага нет в GCC 14.2, valgrind для
+  bare-metal не релевантен). Fallback: «runtime + host-KAT, без gnatcov». Приемлемо для
+  research prototype, НЕ для сертифицированного продукта (DO-178C требует покрытие на
   уровне объектного кода).
 - Фиксация **точных версий** инструментов (sha256) в `RELEASE_NOTES` при v1.0.0.
 - Ревью каждого пункта §1 перед включением в Assurance Case.
