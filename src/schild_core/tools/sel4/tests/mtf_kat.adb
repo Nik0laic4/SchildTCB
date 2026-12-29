@@ -51,8 +51,19 @@ begin
       Ada.Text_IO.Put_Line ("PASS  period = 100 ticks");
    end if;
 
+   --  Degenerate schedule: zero total period (all windows empty).  Exercises
+   --  the "Period = 0" guard of Partition_For_Tick.
+   declare
+      Empty : constant MTF_Schedule :=
+        (1 => (Partition => 1, Duration => 0),
+         2 => (Partition => 2, Duration => 0));
+   begin
+      Check ("empty period -> first partition",
+             Partition_For_Tick (Empty, 0), 1);
+   end;
+
    if Failures = 0 then
-      Ada.Text_IO.Put_Line ("MTF KAT: ALL PASS (12 checks)");
+      Ada.Text_IO.Put_Line ("MTF KAT: ALL PASS (13 checks)");
    else
       Ada.Text_IO.Put_Line
         ("MTF KAT: " & Natural'Image (Failures) & " FAILED");
