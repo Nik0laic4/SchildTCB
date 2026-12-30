@@ -62,6 +62,32 @@ package body Schild_Mldsa_Sign is
       end loop;
    end Matrix_Pointwise;
 
+   --  Fused expand+pointwise: derive one matrix row (a Polyvecl) from Rho at a
+   --  time and accumulate, so a function caller (Mldsa_Verify, which cannot use
+   --  the package-level Mat_Buf) only needs a 5 KB row instead of the 30 KB
+   --  full matrix on its stack.
+   procedure Matrix_Pointwise_Expand (T : out Polyveck; Rho : Seed_32; V : Polyvecl) is
+      Row : Polyvecl;
+      Acc : Poly;
+   begin
+      for I in 0 .. K - 1 loop
+         for J in 0 .. L - 1 loop
+            Schild_Mldsa_Sample.Poly_Uniform
+              (Row (J), Rho, Unsigned_16 (Shift_Left (Unsigned_16 (I), 8) + Unsigned_16 (J)));
+         end loop;
+         Schild_Mldsa_Ntt.Poly_Pointwise_Montgomery (Acc, Row (0), V (0));
+         for J in 1 .. L - 1 loop
+            declare
+               P : Poly;
+            begin
+               Schild_Mldsa_Ntt.Poly_Pointwise_Montgomery (P, Row (J), V (J));
+               Schild_Mldsa_Poly.Poly_Add (Acc, Acc, P);
+            end;
+         end loop;
+         T (I) := Acc;
+      end loop;
+   end Matrix_Pointwise_Expand;
+
    procedure Polyvecl_Ntt (V : in out Polyvecl) is
    begin
       for I in 0 .. L - 1 loop
@@ -399,7 +425,6 @@ package body Schild_Mldsa_Sign is
       Rho : Seed_32;
       T1, W1, H : Polyveck;
       Z : Polyvecl;
-      Mat : Polyvecl_Matrix;
       Cp : Poly;
       C, C2 : Schild_Mldsa_Sample.Seed_48;
       Mu : Seed_64;
@@ -424,10 +449,9 @@ package body Schild_Mldsa_Sign is
       Schild_Shake.SHAKE256 (Muin, Mu);
 
       Schild_Mldsa_Sample.Poly_Challenge (Cp, C);
-      Matrix_Expand (Mat, Rho);
 
       Polyvecl_Ntt (Z);
-      Matrix_Pointwise (W1, Mat, Z);
+      Matrix_Pointwise_Expand (W1, Rho, Z);
 
       Schild_Mldsa_Ntt.Ntt (Cp);
       Schild_Mldsa_Polyvec.Polyveck_Shiftl (T1);
