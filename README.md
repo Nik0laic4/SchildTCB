@@ -33,6 +33,8 @@ Schild TCB is a research prototype of a microkernel-based trusted computing base
 
 **Positioning (niche).** Schild's realistic target is a *verifiable safety/security kernel* — the base for a one-way data gateway (data diode, see [`DEVELOPMENT_VECTORS.md`](docs/technical/DEVELOPMENT_VECTORS.md) §7) and for safety-critical applications (ARINC-653-style avionics, DO-178C-certifiable) — where the differentiator is the proved isolation (MLS, capability, temporal containment), not feature count. General-purpose-OS surfaces (full POSIX, USB, Wi-Fi, graphics, audio) are **not the current focus** and remain *possible in the future* — only behind a concrete need, and never at the cost of the verification discipline.
 
+**Why seL4, not a simpler MPU kernel (eChronos-class).** On an MMU-less / MPU-only core the kernel cannot isolate itself from user code, nor user code from each other, so a verified MPU kernel's guarantee is *conditional* on user code behaving non-maliciously. Schild's threat model (P1–P4) needs isolation that holds *independently* of user-space behaviour — the property seL4's capability/MMU model provides, beyond functional correctness.
+
 ## Method & Roles
 
 This repository is produced by a documented **human–machine pipeline**, not a lone developer:

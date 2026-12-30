@@ -68,6 +68,8 @@ the attacker is — it is **not** a fifth class.
 | **P3 — Malicious / compromised peripheral** | A DMA-capable device (NIC, NVMe) that lies or writes memory directly. | analyzed, **not fully mitigated** (§8) |
 | **P4 — Attacker with local build/deploy access** | Can replace images, write update slots, or flip the boot counter. | partially — rollback/malicious update (§8); full supply-chain **out of scope** |
 
+**Foundation — why MMU-based seL4, not an MPU kernel (eChronos-class).** The P2 containment story rests entirely on the MMU: on an MPU-only core the kernel cannot isolate itself from user code, nor user code from each other, so a verified MPU kernel's guarantee is *conditional* on user code being non-malicious. seL4's capability/MMU model provides isolation *independent* of user-space behaviour — which is what makes P2 a mitigatable class rather than a "trust the user code" assumption.
+
 ### 3.2 The AI-agent cascade (capability axis, applies to P1–P4)
 
 Autonomous AI agents (single- or multi-agent "cascades") do not create a new
