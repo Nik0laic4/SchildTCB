@@ -10,7 +10,7 @@ package body Schild_Msi_Allocator is
       Is_Alloc_Valid :    out Boolean)
    is
    begin
-      if Vector >= MIN_HW_VECTOR and then Vector <= MAX_HW_VECTOR then
+      if Vector >= MIN_HW_VECTOR then
          --  Address = base + (APIC id << 12).
          Msg_Address := APIC_BASE_DELIVERY_ADDR + (Msg_Address_64(Target_Apic_ID) * 2**12);
          

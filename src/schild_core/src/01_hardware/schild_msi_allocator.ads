@@ -13,9 +13,8 @@ package Schild_Msi_Allocator is
    --  Mask isolating the APIC base address field.
    APIC_ADDR_MASK          : constant Msg_Address_64 := 16#FFFF_FFFF_FFF0_0000#;
 
-   --  Vectors 32..255 are available for MSI/MSI-X.
+   --  Vectors 32 and above are available for MSI/MSI-X (the type is 0 .. 255).
    MIN_HW_VECTOR : constant Vector_Type := 32;
-   MAX_HW_VECTOR : constant Vector_Type := 255;
 
    --  Compute the MSI address/data for a vector and target APIC.
    procedure Allocate_Msi_Vector
@@ -31,9 +30,9 @@ package Schild_Msi_Allocator is
                  Is_Alloc_Valid => Vector),
      Post    => (if Is_Alloc_Valid then
                    (Msg_Address and APIC_ADDR_MASK) = APIC_BASE_DELIVERY_ADDR and
-                   Vector >= MIN_HW_VECTOR and Vector <= MAX_HW_VECTOR and
+                   Vector >= MIN_HW_VECTOR and
                    Msg_Data = Msg_Data_32(Vector)
                  else
-                   Vector < MIN_HW_VECTOR or Vector > MAX_HW_VECTOR);
+                   Vector < MIN_HW_VECTOR);
 
 end Schild_Msi_Allocator;

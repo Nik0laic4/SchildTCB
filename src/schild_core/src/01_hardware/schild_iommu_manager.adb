@@ -16,6 +16,7 @@ is
    --  Context table: 256 x 128-bit entries (two parallel 64-bit arrays).
    Ctx_Lo : array (0 .. 255) of U64 with Alignment => 4096;
    Ctx_Hi : array (0 .. 255) of U64 with Alignment => 4096;
+   pragma Unreferenced (Ctx_Hi);  --  upper context half: VT-d remap incomplete
    --  Four-level I/O page table: single PML4/PDPT nodes + full PD + full PT.
    Pml4 : U64                  with Alignment => 4096;
    Pdpt : U64                  with Alignment => 4096;

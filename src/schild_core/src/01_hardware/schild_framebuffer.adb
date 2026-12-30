@@ -9,6 +9,7 @@ package body Schild_Framebuffer is
    use Interfaces;
 
    Fb_Width  : Unsigned_32 := 0;
+   pragma Unreferenced (Fb_Width);  --  scaffold: captured, not yet rendered
    Fb_Height : Unsigned_32 := 0;
    Fb_Pitch  : Unsigned_32 := 0;
    Cur_X     : Natural := 0;

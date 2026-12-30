@@ -11,7 +11,6 @@ package body Schild_Ioapic_Core is
       Result : Redirection_Entry_64;
    begin
       if Vector >= MIN_HARDWARE_VECTOR and then
-         Vector <= MAX_HARDWARE_VECTOR and then
          Target_Apic_ID <= MAX_CORE_ID
       then
          --  Compose the redirection entry.

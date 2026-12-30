@@ -53,6 +53,7 @@ package body Schild_Nvme with SPARK_Mode => Off is
    -- NVMe doorbell stride + external ACQ flag
    DB_Stride    : Unsigned_32 := 4;
    Use_Ext_ACQ  : Boolean := False;
+   pragma Unreferenced (Use_Ext_ACQ);  --  external ACQ support not yet wired up
 
    procedure Mmio_Write (Off : Unsigned_32; Val : Unsigned_32) is
       A : constant Unsigned_64 := MMIO + Unsigned_64 (Off);
@@ -492,4 +493,3 @@ package body Schild_Nvme with SPARK_Mode => Off is
    end Flush_Log_To_Nvme;
 
 end Schild_Nvme;
-

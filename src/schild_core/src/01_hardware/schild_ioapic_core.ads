@@ -9,7 +9,6 @@ package Schild_Ioapic_Core is
 
    --  Vectors below 32 are reserved for CPU exceptions.
    MIN_HARDWARE_VECTOR : constant Vector_Type := 32;
-   MAX_HARDWARE_VECTOR : constant Vector_Type := 255;
 
    --  Maximum local APIC id supported.
    MAX_CORE_ID : constant Apic_ID_Type := 16;
@@ -25,12 +24,10 @@ package Schild_Ioapic_Core is
      Depends => (Entry_Value => (Vector, Target_Apic_ID), Is_Valid => (Vector, Target_Apic_ID)),
      Post    => (if Is_Valid then
                    Vector >= MIN_HARDWARE_VECTOR and
-                   Vector <= MAX_HARDWARE_VECTOR and
                    Target_Apic_ID <= MAX_CORE_ID and
                    Entry_Value = Redirection_Entry_64(Vector) + (Redirection_Entry_64(Target_Apic_ID) * 2**56)
                  else
                    Vector < MIN_HARDWARE_VECTOR or
-                   Vector > MAX_HARDWARE_VECTOR or
                    Target_Apic_ID > MAX_CORE_ID);
 
 end Schild_Ioapic_Core;
