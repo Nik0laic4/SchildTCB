@@ -72,6 +72,7 @@ package body Schild_Mldsa_Poly is
    procedure Poly_Make_Hint (H : out Poly; Count : out Integer_32; A0, A1 : Poly) is
       S : Integer_32 := 0;
    begin
+      H := (others => 0);
       for I in 0 .. 255 loop
          H (I) := Schild_Mldsa_Rounding.Make_Hint (A0 (I), A1 (I));
          S := S + H (I);

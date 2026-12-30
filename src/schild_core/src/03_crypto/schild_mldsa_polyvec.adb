@@ -83,6 +83,7 @@ package body Schild_Mldsa_Polyvec is
       S : Integer_32 := 0;
       C : Integer_32;
    begin
+      H := (others => (others => 0));
       for I in 0 .. K - 1 loop
          Schild_Mldsa_Poly.Poly_Make_Hint (H (I), C, V0 (I), V1 (I));
          S := S + C;
