@@ -14,6 +14,12 @@ package body Schild_Mlkem_Indcpa is
    --  Single-threaded use (the TCB crypto is not reentrant).
    A_Buf : Schild_Mlkem_Pv.Matrix;
 
+   --  Static polynomial-vector / polynomial workspace (single-threaded; shared
+   --  by Indcpa_Keypair/Enc/Dec).  Keeps the large Polyvec/Poly working buffers
+   --  out of the per-call stack frame.
+   Wk_V : array (1 .. 4) of Schild_Mlkem_Pv.Polyvec;  -- S/Sp/Bvec(1) E/Ep/Skpv(2) T/Bvec(3) Pkpv(4)
+   Wk_P : array (1 .. 3) of Schild_Mlkem_Ntt.Poly;    -- Tmp/V(1) Kpoly/Mp(2) Epp(3)
+
    --  hash_g(coins || K) = SHA3-512 -> rho || sigma.
    procedure Hash_G (Coins : Schild_Mlkem_Sym.Seed_32;
                      Rho, Sigma : out Schild_Mlkem_Sym.Seed_32)
@@ -32,8 +38,10 @@ package body Schild_Mlkem_Indcpa is
                              Coins : Schild_Mlkem_Sym.Seed_32)
    is
       Rho, Sigma : Schild_Mlkem_Sym.Seed_32;
-      S, E, T : Schild_Mlkem_Pv.Polyvec;
-      Tmp : Schild_Mlkem_Ntt.Poly;
+      S   : Schild_Mlkem_Pv.Polyvec renames Wk_V(1);
+      E   : Schild_Mlkem_Pv.Polyvec renames Wk_V(2);
+      T   : Schild_Mlkem_Pv.Polyvec renames Wk_V(3);
+      Tmp : Schild_Mlkem_Ntt.Poly renames Wk_P(1);
       B : Schild_Mlkem_Pvc.Buf_1152;
    begin
       Hash_G (Coins, Rho, Sigma);
@@ -69,9 +77,13 @@ package body Schild_Mlkem_Indcpa is
                          Pk : Buf_1184; Coins : Schild_Mlkem_Sym.Seed_32)
    is
       Seed2 : Schild_Mlkem_Sym.Seed_32;
-      Sp, Ep, Bvec : Schild_Mlkem_Pv.Polyvec;
-      V, Kpoly, Epp : Schild_Mlkem_Ntt.Poly;
-      Pkpv : Schild_Mlkem_Pv.Polyvec;
+      Sp   : Schild_Mlkem_Pv.Polyvec renames Wk_V(1);
+      Ep   : Schild_Mlkem_Pv.Polyvec renames Wk_V(2);
+      Bvec : Schild_Mlkem_Pv.Polyvec renames Wk_V(3);
+      Pkpv : Schild_Mlkem_Pv.Polyvec renames Wk_V(4);
+      V     : Schild_Mlkem_Ntt.Poly renames Wk_P(1);
+      Kpoly : Schild_Mlkem_Ntt.Poly renames Wk_P(2);
+      Epp   : Schild_Mlkem_Ntt.Poly renames Wk_P(3);
       Bufv : Schild_Mlkem_Pvc.Buf_1152;
       Bufc : Schild_Mlkem_Pvc.Buf_960;
       Bufp : Schild_Mlkem_Compress.Buf_128;
@@ -116,8 +128,10 @@ package body Schild_Mlkem_Indcpa is
    procedure Indcpa_Dec (M : out Schild_Mlkem_Msg.Msg_32; C : Buf_1088;
                          Sk : Schild_Mlkem_Pvc.Buf_1152)
    is
-      Bvec, Skpv : Schild_Mlkem_Pv.Polyvec;
-      V, Mp : Schild_Mlkem_Ntt.Poly;
+      Bvec : Schild_Mlkem_Pv.Polyvec renames Wk_V(1);
+      Skpv : Schild_Mlkem_Pv.Polyvec renames Wk_V(2);
+      V    : Schild_Mlkem_Ntt.Poly renames Wk_P(1);
+      Mp   : Schild_Mlkem_Ntt.Poly renames Wk_P(2);
       Bufc : Schild_Mlkem_Pvc.Buf_960;
       Bufp : Schild_Mlkem_Compress.Buf_128;
    begin
