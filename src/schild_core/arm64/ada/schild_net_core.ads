@@ -152,7 +152,7 @@ package Schild_Net_Core with SPARK_Mode => On is
      return Dns_A_Result
      with Pre  => Len >= Dns_Min_Len and Udp_Len in 0 .. 65535 and Udp_Len <= Len,
           Post => (if not Extract_Dns_A'Result.Valid then
-                      Extract_Dns_A'Result.Ip = (0, 0, 0, 0));
+                      Extract_Dns_A'Result.Ip = [0, 0, 0, 0]);
 
    --  True minimum to locate the TCP header: Ethernet (14) + IPv4 header (20).
    --  The parser then reads the TCP header through the Flags byte, so the Pre

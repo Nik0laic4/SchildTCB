@@ -96,7 +96,7 @@ package body Schild_Http_Server with SPARK_Mode => Off is
          return;
       end if;
       declare
-         Req : Schild_Http_Core.Request_Buffer := (others => 0);
+         Req : Schild_Http_Core.Request_Buffer := [others => 0];
       begin
          for J in Request'Range loop
             Req (J - Request'First) := Request (J);

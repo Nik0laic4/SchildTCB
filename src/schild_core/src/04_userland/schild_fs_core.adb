@@ -74,7 +74,7 @@ package body Schild_Fs_Core with SPARK_Mode => On is
    -- Serialize the superblock header (little-endian, bytes 0..35, rest 0).
    procedure Superblock_To_Bytes (SB : Superblock; Raw : out Block_Buf) is
    begin
-      Raw := (others => 0);
+      Raw := [others => 0];
       Raw (0) := Unsigned_8 (SB.Magic and 255);
       Raw (1) := Unsigned_8 (Shift_Right (SB.Magic, 8) and 255);
       Raw (2) := Unsigned_8 (Shift_Right (SB.Magic, 16) and 255);
@@ -138,7 +138,7 @@ package body Schild_Fs_Core with SPARK_Mode => On is
    procedure Bytes_To_Dir_Entry
      (Raw : Block_Buf; Off : Natural; Ent : out Dir_Entry) is
    begin
-      Ent := (Name => (others => ' '), Start_LBA => 0, Size => 0, Checksum => 0,
+      Ent := (Name => [others => ' '], Start_LBA => 0, Size => 0, Checksum => 0,
               Level => 0, Owner => 0);
       for I in 0 .. 23 loop
          declare

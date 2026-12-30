@@ -56,7 +56,7 @@ is
    type Role_Level_Map is array (Server_Role) of Security_Level;
 
    Default_Policy : constant Role_Level_Map :=
-     (Role_Root_Task       => Level_Top_Secret,
+     [Role_Root_Task       => Level_Top_Secret,
       Role_Init_Manager    => Level_Secret,
       Role_Crypto_Engine   => Level_Secret,
       Role_KDF_Service     => Level_Secret,
@@ -73,7 +73,7 @@ is
       --  H88: FS daemon (NVMe + SchildFS + audit.log) — same clearance as the
       --  audit sink.  Root task (Top_Secret) reads down; user workers (Internal)
       --  may read, cannot write up.
-      Role_FS_Server       => Level_Top_Secret);
+      Role_FS_Server       => Level_Top_Secret];
 
    -- ============================================================
    --  Bell-LaPadula access rules.

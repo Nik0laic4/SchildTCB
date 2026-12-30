@@ -14,7 +14,7 @@ package Schild_Arp_Handler with SPARK_Mode => On is
    type Mac_Addr is array (0 .. 5) of Unsigned_8;
 
    type Arp_Entry is record
-      IP : Unsigned_32 := 0; MAC : Mac_Addr := (others => 0); Valid : Boolean := False;
+      IP : Unsigned_32 := 0; MAC : Mac_Addr := [others => 0]; Valid : Boolean := False;
    end record;
    type Arp_Table is array (0 .. 7) of Arp_Entry;
 
@@ -24,8 +24,8 @@ package Schild_Arp_Handler with SPARK_Mode => On is
       HW_Type : Unsigned_16 := 0; Proto_Type : Unsigned_16 := 0;
       HW_Len : Unsigned_8 := 6; Proto_Len : Unsigned_8 := 4;
       Operation : Unsigned_16 := 0;
-      Sender_MAC : Mac_Addr := (others => 0); Sender_IP : Unsigned_32 := 0;
-      Target_MAC : Mac_Addr := (others => 0); Target_IP : Unsigned_32 := 0;
+      Sender_MAC : Mac_Addr := [others => 0]; Sender_IP : Unsigned_32 := 0;
+      Target_MAC : Mac_Addr := [others => 0]; Target_IP : Unsigned_32 := 0;
    end record;
 
    procedure Parse_Arp (Raw : in Unsigned_8_Array; Arp : out Arp_Packet; Valid : out Boolean)

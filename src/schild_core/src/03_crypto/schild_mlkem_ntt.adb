@@ -14,7 +14,7 @@ package body Schild_Mlkem_Ntt is
 
    --  Twiddle factors (FIPS 203 / Kyber), 128 values indexed 0..127.
    Zetas : constant array (0 .. 127) of Coeff :=
-     (-1044,  -758,  -359, -1517,  1493,  1422,   287,   202,
+     [-1044,  -758,  -359, -1517,  1493,  1422,   287,   202,
        -171,   622,  1577,   182,   962, -1202, -1474,  1468,
         573, -1325,   264,   383,  -829,  1458, -1602,  -130,
        -681,  1017,   732,   608, -1542,   411,  -205, -1571,
@@ -29,10 +29,10 @@ package body Schild_Mlkem_Ntt is
         817,  1097,   603,   610,  1322, -1285, -1465,   384,
       -1215,  -136,  1218, -1335,  -874,   220, -1187, -1659,
       -1185, -1530, -1278,   794, -1510,  -854,  -870,   478,
-       -108,  -308,   996,   991,   958, -1460,  1522,  1628);
+       -108,  -308,   996,   991,   958, -1460,  1522,  1628];
 
-   Lens_Fwd : constant array (0 .. 6) of Natural := (128, 64, 32, 16, 8, 4, 2);
-   Lens_Inv : constant array (0 .. 6) of Natural := (2, 4, 8, 16, 32, 64, 128);
+   Lens_Fwd : constant array (0 .. 6) of Natural := [128, 64, 32, 16, 8, 4, 2];
+   Lens_Inv : constant array (0 .. 6) of Natural := [2, 4, 8, 16, 32, 64, 128];
 
    procedure Ntt (P : in out Poly) is
       K : Natural := 1;
@@ -123,7 +123,7 @@ package body Schild_Mlkem_Ntt is
 
    procedure Poly_Basemul (R : out Poly; A, B : Poly) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 63 loop
          Basemul (R (4 * I),     R (4 * I + 1),
                   A (4 * I),     A (4 * I + 1),

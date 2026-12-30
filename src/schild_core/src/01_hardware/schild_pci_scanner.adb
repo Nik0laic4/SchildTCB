@@ -27,8 +27,8 @@ package body Schild_Pci_Scanner with SPARK_Mode => Off is
       System.Machine_Code.Asm (
         "outl %0, %1; nop; nop",
         Outputs => System.Machine_Code.No_Output_Operands,
-        Inputs  => (Unsigned_32'Asm_Input ("a", A),
-                     Unsigned_32'Asm_Input ("Nd", 16#CF8#)),
+        Inputs  => [Unsigned_32'Asm_Input ("a", A),
+                     Unsigned_32'Asm_Input ("Nd", 16#CF8#)],
         Volatile => True);
       System.Machine_Code.Asm (
         "inl %1, %0",
@@ -44,14 +44,14 @@ package body Schild_Pci_Scanner with SPARK_Mode => Off is
       System.Machine_Code.Asm (
         "outl %0, %1; nop; nop",
         Outputs => System.Machine_Code.No_Output_Operands,
-        Inputs  => (Unsigned_32'Asm_Input ("a", A),
-                    Unsigned_32'Asm_Input ("Nd", 16#CF8#)),
+        Inputs  => [Unsigned_32'Asm_Input ("a", A),
+                    Unsigned_32'Asm_Input ("Nd", 16#CF8#)],
         Volatile => True);
       System.Machine_Code.Asm (
         "outl %0, %1",
         Outputs => System.Machine_Code.No_Output_Operands,
-        Inputs  => (Unsigned_32'Asm_Input ("a", Val),
-                    Unsigned_32'Asm_Input ("Nd", 16#CFC#)),
+        Inputs  => [Unsigned_32'Asm_Input ("a", Val),
+                    Unsigned_32'Asm_Input ("Nd", 16#CFC#)],
         Volatile => True);
    end Legacy_Write;
 
@@ -120,8 +120,8 @@ package body Schild_Pci_Scanner with SPARK_Mode => Off is
       end if;
       System.Machine_Code.Asm ("movl %0, (%1)",
         Outputs => System.Machine_Code.No_Output_Operands,
-        Inputs  => (Unsigned_32'Asm_Input ("r", Val),
-                    Unsigned_64'Asm_Input ("r", Addr)),
+        Inputs  => [Unsigned_32'Asm_Input ("r", Val),
+                    Unsigned_64'Asm_Input ("r", Addr)],
         Volatile => True);
    end Ecam_Write;
 

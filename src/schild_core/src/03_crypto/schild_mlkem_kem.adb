@@ -56,7 +56,7 @@ package body Schild_Mlkem_Kem is
       if Fail then
          Zc (0 .. 31) := Z;
          Zc (32 .. 1119) := Ct;
-         Ss := (others => 0);
+         Ss := [others => 0];
          SHAKE256 (Zc, Ss);                --  J(z || c)
       else
          Ss := Kr (0 .. 31);

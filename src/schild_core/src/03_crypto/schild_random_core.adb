@@ -22,8 +22,8 @@ is
       --  Issue RDRAND and capture the carry flag as the success indicator.
       --  Volatile: the instruction must not be reordered or elided.
       Asm (Template => "rdrand %0; setc %1",
-           Outputs  => (Interfaces.Unsigned_64'Asm_Output ("=r", Val),
-                        Boolean'Asm_Output ("=q", Hard_Ok)),
+           Outputs  => [Interfaces.Unsigned_64'Asm_Output ("=r", Val),
+                        Boolean'Asm_Output ("=q", Hard_Ok)],
            Volatile => True);
 
       if Hard_Ok then

@@ -51,13 +51,13 @@ is
            "movq %%rax, %0",
          Outputs  => Unsigned_64'Asm_Output ("=r", Result),
          Inputs   =>
-           (Integer'Asm_Input  ("a", Syscall_No),
+           [Integer'Asm_Input  ("a", Syscall_No),
             Unsigned_64'Asm_Input ("D", Info),
             Unsigned_64'Asm_Input ("S", MR0),
             Unsigned_64'Asm_Input ("d", MR1),
             Unsigned_64'Asm_Input ("c", MR2),
             Unsigned_64'Asm_Input ("r", MR3),
-            Unsigned_64'Asm_Input ("r", MR4)),
+            Unsigned_64'Asm_Input ("r", MR4)],
          Clobber  => "memory",
          Volatile => True);
       return Result;

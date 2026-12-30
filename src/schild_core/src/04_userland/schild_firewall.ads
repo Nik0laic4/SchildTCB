@@ -32,7 +32,7 @@ is
       Total_Allowed  : Natural := 0;
       Total_Dropped  : Natural := 0;
       Session_Active : Boolean := False;
-      Blocked_Ports  : Port_Table := (others => 1);
+      Blocked_Ports  : Port_Table := [others => 1];
       Num_Blocked    : Natural range 0 .. Max_Blocked_Ports := 0;
    end record;
 

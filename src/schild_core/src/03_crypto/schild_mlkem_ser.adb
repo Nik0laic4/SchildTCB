@@ -11,7 +11,7 @@ package body Schild_Mlkem_Ser is
       T0 : Integer_32;
       T1 : Integer_32;
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 127 loop
          --  Map to a positive representative in 0 .. Q-1.
          T0 := Integer_32 (A (2 * I)) mod 3329;
@@ -26,7 +26,7 @@ package body Schild_Mlkem_Ser is
 
    procedure Poly_Frombytes (R : out Poly; A : Buf_384) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 127 loop
          R (2 * I) := Schild_Mlkem_Ntt_Reduce.Coeff
            (Integer_32 ((Unsigned_16 (A (3 * I))

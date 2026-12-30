@@ -51,8 +51,8 @@ package body Schild_Smp_Bootstrap with SPARK_Mode => Off is
         "movl $0xFEE00000, %%eax;" &
         "addl %0, %%eax;"          &
         "movl %1, (%%eax)",
-        Inputs => (Unsigned_32'Asm_Input ("r", Off),
-                    Unsigned_32'Asm_Input ("r", Val)),
+        Inputs => [Unsigned_32'Asm_Input ("r", Off),
+                    Unsigned_32'Asm_Input ("r", Val)],
         Clobber => "eax", Volatile => True);
    end Lapic_Write;
 

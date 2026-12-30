@@ -257,7 +257,7 @@ package body Schild_Tcp_Handler with SPARK_Mode => On, Refined_State => (Entropy
                Generate_Isn (Conn.Our_Seq);
                Build_Tcp_Reply (Conn, Flag_SYN or Flag_ACK,
                  Conn.Our_Seq, Conn.Client_Seq + 1,
-                 (0 .. -1 => 0), Reply_Buf, Reply_Len);
+                 [0 .. -1 => 0], Reply_Buf, Reply_Len);
                -- SYN consumes one sequence number: advance past it so the
                -- data/ACK segments carry the correct Seq_Num.
                Conn.Our_Seq := Conn.Our_Seq + 1;
@@ -274,12 +274,12 @@ package body Schild_Tcp_Handler with SPARK_Mode => On, Refined_State => (Entropy
                Conn.State := LAST_ACK;
                Build_Tcp_Reply (Conn, Flag_FIN or Flag_ACK,
                  Conn.Our_Seq, Tcp_Hdr.Seq_Num + 1,
-                 (0 .. -1 => 0), Reply_Buf, Reply_Len);
+                 [0 .. -1 => 0], Reply_Buf, Reply_Len);
             elsif Payload'Length > 0 then
                Conn.Client_Seq := Tcp_Hdr.Seq_Num + Unsigned_32 (Payload'Length);
                Build_Tcp_Reply (Conn, Flag_ACK,
                  Conn.Our_Seq, Conn.Client_Seq,
-                 (0 .. -1 => 0), Reply_Buf, Reply_Len);
+                 [0 .. -1 => 0], Reply_Buf, Reply_Len);
                Has_Data := True;
             end if;
 
@@ -295,14 +295,14 @@ package body Schild_Tcp_Handler with SPARK_Mode => On, Refined_State => (Entropy
                --  Simultaneous close: peer FIN'd before ACKing our FIN.
                Conn.State := CLOSED;
                Build_Tcp_Reply (Conn, Flag_ACK, Conn.Our_Seq,
-                 Tcp_Hdr.Seq_Num + 1, (0 .. -1 => 0), Reply_Buf, Reply_Len);
+                 Tcp_Hdr.Seq_Num + 1, [0 .. -1 => 0], Reply_Buf, Reply_Len);
             end if;
 
          when FIN_WAIT_2 =>
             if (Tcp_Hdr.Flags and Flag_FIN) /= 0 then
                Conn.State := CLOSED;
                Build_Tcp_Reply (Conn, Flag_ACK, Conn.Our_Seq,
-                 Tcp_Hdr.Seq_Num + 1, (0 .. -1 => 0), Reply_Buf, Reply_Len);
+                 Tcp_Hdr.Seq_Num + 1, [0 .. -1 => 0], Reply_Buf, Reply_Len);
             end if;
 
          when others => null;
@@ -318,7 +318,7 @@ package body Schild_Tcp_Handler with SPARK_Mode => On, Refined_State => (Entropy
       if Conn.State = ESTABLISHED then
          Conn.State := FIN_WAIT_1;
          Build_Tcp_Reply (Conn, Flag_FIN or Flag_ACK,
-           Conn.Our_Seq, Conn.Client_Seq, (0 .. -1 => 0), Reply_Buf, Reply_Len);
+           Conn.Our_Seq, Conn.Client_Seq, [0 .. -1 => 0], Reply_Buf, Reply_Len);
          --  FIN consumes one sequence number.
          Conn.Our_Seq := Conn.Our_Seq + 1;
       end if;

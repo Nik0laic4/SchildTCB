@@ -8,7 +8,7 @@ is
    subtype Path_Length_Type is Positive range 1 .. 255;
    type Virtual_Path_String is record
       Length : Path_Length_Type := 1;
-      Data   : String (1 .. 255) := (others => ' ');
+      Data   : String (1 .. 255) := [others => ' '];
    end record;
 
    type Vfs_Status_Type is (Vfs_Access_Granted, Vfs_Path_Traversal_Detected, Vfs_Invalid_Path);

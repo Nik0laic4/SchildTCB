@@ -58,7 +58,7 @@ package Schild_Net_Glue with SPARK_Mode => On is
    --  TCP segment length in bytes: the IPv4 total length (Frame 16..17) minus
    --  the IPv4 header length (IHL * 4 = Tcp_Header_Off - 14).
    function Tcp_Seg_Len (Frame : Byte_Array) return Integer is
-     (Integer (To_U16 ((Frame (16), Frame (17)))) - (Tcp_Header_Off (Frame) - 14))
+     (Integer (To_U16 ([Frame (16), Frame (17)])) - (Tcp_Header_Off (Frame) - 14))
    with Pre => Frame'Length >= Tcp_Min_Len;
 
    --  TCP checksum (RFC 793 pseudo-header + segment, the segment's stored

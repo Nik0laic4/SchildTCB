@@ -12,7 +12,7 @@ package Schild_Interrupts with SPARK_Mode is
 
    --  A simple interrupt controller: pending mask + active count.
    type Interrupt_Controller is record
-      Pending_Mask : Interrupt_Mask := (others => IRQ_Inactive);
+      Pending_Mask : Interrupt_Mask := [others => IRQ_Inactive];
       Active_Count : Integer range 0 .. Max_IRQ := 0; --  Number of currently pending IRQs.
    end record;
 

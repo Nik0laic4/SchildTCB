@@ -13,7 +13,7 @@ package Schild_Hardware with SPARK_Mode is
    type Video_Memory_Type is array (MMIO_Index) of Hardware_Byte;
 
    type VGA_Screen is record
-      Memory : Video_Memory_Type := (others => 0);
+      Memory : Video_Memory_Type := [others => 0];
       Cursor : Valid_Cursor       := 1;
    end record;
 

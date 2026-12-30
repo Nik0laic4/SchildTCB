@@ -19,8 +19,8 @@ is
 
    --  Initial hash values (FIPS 180-4, section 5.3.3).
    Initial_H : constant U32_Array_8 :=
-     (16#6a09e667#, 16#bb67ae85#, 16#3c6ef372#, 16#a54ff53a#,
-      16#510e527f#, 16#9b05688c#, 16#1f83d9ab#, 16#5be0cd19#);
+     [16#6a09e667#, 16#bb67ae85#, 16#3c6ef372#, 16#a54ff53a#,
+      16#510e527f#, 16#9b05688c#, 16#1f83d9ab#, 16#5be0cd19#];
 
    --  Feed one 64-byte block (big-endian words) into the compression function.
    procedure Compress_Bytes (Msg : U8_Array_64; State : in out U32_Array_8)
@@ -39,10 +39,10 @@ is
    --  Pack the eight 32-bit state words into the four-word digest.
    function Pack (State : U32_Array_8) return SHA256_Hash is
    begin
-      return (0 => U64 (State (0)) * 16#100000000# + U64 (State (1)),
+      return [0 => U64 (State (0)) * 16#100000000# + U64 (State (1)),
               1 => U64 (State (2)) * 16#100000000# + U64 (State (3)),
               2 => U64 (State (4)) * 16#100000000# + U64 (State (5)),
-              3 => U64 (State (6)) * 16#100000000# + U64 (State (7)));
+              3 => U64 (State (6)) * 16#100000000# + U64 (State (7))];
    end Pack;
 
    --  Process the tail of a message, apply padding and the 64-bit big-endian
@@ -74,7 +74,7 @@ is
       --  block is required (FIPS 180-4, section 5.1.1).
       if Tail <= 55 then
          declare
-            Blk : U8_Array_64 := (others => 0);
+            Blk : U8_Array_64 := [others => 0];
          begin
             for I in 1 .. Tail loop
                Blk (I - 1) := Data (Data'First + Full * 64 + (I - 1));
@@ -88,7 +88,7 @@ is
          end;
       else
          declare
-            Blk : U8_Array_64 := (others => 0);
+            Blk : U8_Array_64 := [others => 0];
          begin
             for I in 1 .. Tail loop
                Blk (I - 1) := Data (Data'First + Full * 64 + (I - 1));
@@ -97,7 +97,7 @@ is
             Compress_Bytes (Blk, S);
          end;
          declare
-            Blk : U8_Array_64 := (others => 0);
+            Blk : U8_Array_64 := [others => 0];
          begin
             for I in 0 .. 7 loop
                Blk (56 + I) :=
@@ -158,7 +158,7 @@ is
    function HMAC_SHA256 (Key : Byte_Array; Data : Byte_Array)
       return SHA256_Hash
    is
-      Kpad : U8_Array_64 := (others => 0);
+      Kpad : U8_Array_64 := [others => 0];
    begin
       if Key'Length > 64 then
          declare
@@ -191,7 +191,7 @@ is
       Msg_Bytes : Natural) return SHA256_Hash
    is
       Kpad : U8_Array_64;
-      Msg  : U8_Array_8 := (others => 0);
+      Msg  : U8_Array_8 := [others => 0];
    begin
       for I in 0 .. 63 loop
          Kpad (I) := Key (I);
@@ -205,7 +205,7 @@ is
 
    --  Legacy: SHA-256 of the eight bytes of Data (big-endian).
    function SHA256_Block (Data : Unsigned_64) return SHA256_Hash is
-      Msg : U8_Array_8 := (others => 0);
+      Msg : U8_Array_8 := [others => 0];
    begin
       for I in 0 .. 7 loop
          Msg (I) := U8 (Shift_Right (Data, (7 - I) * 8) and 16#FF#);

@@ -232,7 +232,7 @@ package body Schild_Mldsa_Sign is
          Schild_Mldsa_Pack.Polyz_Unpack (Z (V), B);
       end loop;
       for I in 0 .. K - 1 loop
-         H (I) := (others => 0);
+         H (I) := [others => 0];
       end loop;
       Kk := 0;
       for I in 0 .. K - 1 loop
@@ -290,7 +290,7 @@ package body Schild_Mldsa_Sign is
    end Mldsa_Keypair;
 
    procedure Mldsa_Sign (Sig : out Buf_Sig; M : Msg_33; Sk : Buf_Sk;
-                         Rnd : Seed_32 := (others => 0)) is
+                         Rnd : Seed_32 := [others => 0]) is
       Rho, Key : Seed_32;
       Tr, Rhoprime, Mu : Seed_64;
       T0 : Polyveck renames Wk_K(3);

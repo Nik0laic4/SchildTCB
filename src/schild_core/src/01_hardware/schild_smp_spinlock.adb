@@ -17,8 +17,8 @@ is
    is
    begin
       Asm (Template => "xchgl %0, %1",
-           Outputs  => (Unsigned_32'Asm_Output ("=a", Old),
-                        Unsigned_32'Asm_Output ("+m", Word)),
+           Outputs  => [Unsigned_32'Asm_Output ("=a", Old),
+                        Unsigned_32'Asm_Output ("+m", Word)],
            Inputs   => Unsigned_32'Asm_Input ("0", Value),
            Volatile => True);
    end Atomic_Exchange;

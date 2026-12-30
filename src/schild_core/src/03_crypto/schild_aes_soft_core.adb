@@ -7,7 +7,7 @@ package body Schild_Aes_Soft_Core is
 
    --  AES S-box (FIPS-197, section 5.1.1), indexed 0..255.
    SBox : constant array (Unsigned_8) of Unsigned_8 :=
-     (16#63#,16#7C#,16#77#,16#7B#,16#F2#,16#6B#,16#6F#,16#C5#,
+     [16#63#,16#7C#,16#77#,16#7B#,16#F2#,16#6B#,16#6F#,16#C5#,
       16#30#,16#01#,16#67#,16#2B#,16#FE#,16#D7#,16#AB#,16#76#,
       16#CA#,16#82#,16#C9#,16#7D#,16#FA#,16#59#,16#47#,16#F0#,
       16#AD#,16#D4#,16#A2#,16#AF#,16#9C#,16#A4#,16#72#,16#C0#,
@@ -38,11 +38,11 @@ package body Schild_Aes_Soft_Core is
       16#E1#,16#F8#,16#98#,16#11#,16#69#,16#D9#,16#8E#,16#94#,
       16#9B#,16#1E#,16#87#,16#E9#,16#CE#,16#55#,16#28#,16#DF#,
       16#8C#,16#A1#,16#89#,16#0D#,16#BF#,16#E6#,16#42#,16#68#,
-      16#41#,16#99#,16#2D#,16#0F#,16#B0#,16#54#,16#BB#,16#16#);
+      16#41#,16#99#,16#2D#,16#0F#,16#B0#,16#54#,16#BB#,16#16#];
 
    --  Round constants for AES-128 key expansion (rounds 1..10).
    Rcon : constant array (1 .. 10) of Unsigned_8 :=
-     (16#01#,16#02#,16#04#,16#08#,16#10#,16#20#,16#40#,16#80#,16#1B#,16#36#);
+     [16#01#,16#02#,16#04#,16#08#,16#10#,16#20#,16#40#,16#80#,16#1B#,16#36#];
 
    type Round_Keys_Type is array (0 .. 10) of Aes_Block_Type;
 
@@ -64,10 +64,10 @@ package body Schild_Aes_Soft_Core is
      (Key : in  Aes_Block_Type;
       RK  : out Round_Keys_Type)
    is
-      W : array (0 .. 175) of Unsigned_8 := (others => 0);
-      T : array (0 .. 3) of Unsigned_8 := (others => 0);
+      W : array (0 .. 175) of Unsigned_8 := [others => 0];
+      T : array (0 .. 3) of Unsigned_8 := [others => 0];
    begin
-      RK := (others => (others => 0));
+      RK := [others => [others => 0]];
       for I in 0 .. 15 loop
          W (I) := Key (I);
       end loop;
@@ -77,7 +77,7 @@ package body Schild_Aes_Soft_Core is
          end loop;
          if I mod 4 = 0 then
             --  RotWord, SubWord, then xor the round constant.
-            T := (T (1), T (2), T (3), T (0));
+            T := [T (1), T (2), T (3), T (0)];
             for J in 0 .. 3 loop
                T (J) := SBox (T (J));
             end loop;

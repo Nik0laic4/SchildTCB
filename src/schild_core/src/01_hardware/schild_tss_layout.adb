@@ -14,7 +14,7 @@ is
       High_Part : constant Unsigned_32 := Unsigned_32 (Shift_Right (Rsp0_Addr, 32) and 16#FFFF_FFFF#);
    begin
       --  Zero the TSS, then fill the RSP0 slots (words 2/3).
-      Tss_Struct := (others => 0);
+      Tss_Struct := [others => 0];
       Tss_Struct (2) := Low_Part;
       Tss_Struct (3) := High_Part;
 

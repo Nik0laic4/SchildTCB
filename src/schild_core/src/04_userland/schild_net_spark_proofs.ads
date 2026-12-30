@@ -61,7 +61,7 @@ package Schild_Net_Spark_Proofs with SPARK_Mode => On is
 
    type Arp_Entry is record
       IP    : Unsigned_32 := 0;
-      MAC   : Mac_Addr    := (others => 0);
+      MAC   : Mac_Addr    := [others => 0];
       Valid : Boolean     := False;
    end record;
 

@@ -9,7 +9,7 @@ package body Schild_IPC with SPARK_Mode is
    --  Execute a syscall through the IPC window.
    procedure Execute_Syscall (Window : in out IPC_Window; Slot : Slot_Index) is
    begin
-      Window.Buffer := (others => 0);
+      Window.Buffer := [others => 0];
       Window.Buffer (1) := 200;
       Window.Buffer (2) := 0;
       Window.Buffer (3) := 0;

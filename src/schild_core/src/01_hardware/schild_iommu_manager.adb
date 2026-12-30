@@ -95,10 +95,10 @@ is
       Nic_Idx : constant Integer := 31 * 8 + 6;
    begin
       --  1) Zero all translation structures.
-      Root   := (others => 0);
-      Ctx_Lo := (others => 0);
-      Ctx_Hi := (others => 0);
-      Pml4 := 0;  Pdpt := 0;  Pd := (others => 0);  Pt := (others => 0);
+      Root   := [others => 0];
+      Ctx_Lo := [others => 0];
+      Ctx_Hi := [others => 0];
+      Pml4 := 0;  Pdpt := 0;  Pd := [others => 0];  Pt := [others => 0];
 
       --  2) Build the I/O page table: identity-map ONLY the shared window.
       --     Shared window = pages 0x520..0x529 => PT indices 288..297.

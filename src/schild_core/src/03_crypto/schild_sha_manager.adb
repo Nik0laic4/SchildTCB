@@ -9,10 +9,10 @@ package body Schild_Sha_Manager is
    is
    begin
       if Buffer /= 0 then
-         Digest  := (others => 16#EFBE_ADDE#);
+         Digest  := [others => 16#EFBE_ADDE#];
          Success := True;
       else
-         Digest  := (others => 0);
+         Digest  := [others => 0];
          Success := False;
       end if;
    end Compute_Sha_Digest;

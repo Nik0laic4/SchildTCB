@@ -18,7 +18,7 @@ package body Schild_Mlkem_Pvc is
    procedure Polyvec_Tobytes (R : out Buf_1152; V : Polyvec) is
       B : Buf_384;
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. K - 1 loop
          Poly_Tobytes (B, V (I));
          for J in 0 .. 383 loop
@@ -42,7 +42,7 @@ package body Schild_Mlkem_Pvc is
       T0, T1, T2, T3 : U16;
       Base : Natural;
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. K - 1 loop
          for J in 0 .. 63 loop
             Base := I * 320 + J * 5;
@@ -66,7 +66,7 @@ package body Schild_Mlkem_Pvc is
       T0, T1, T2, T3 : U16;
       Base : Natural;
    begin
-      V := (others => (others => 0));
+      V := [others => [others => 0]];
       for I in 0 .. K - 1 loop
          for J in 0 .. 63 loop
             Base := I * 320 + J * 5;

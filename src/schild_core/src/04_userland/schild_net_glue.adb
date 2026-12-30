@@ -60,18 +60,18 @@ package body Schild_Net_Glue with SPARK_Mode => On is
 
       --  Pseudo-header (RFC 793): src IP (two 16-bit words), dst IP (two
       --  words), zero + proto 6 (one word), TCP length (one word).
-      Sum := Sum + Unsigned_32 (To_U16 ((Frame (26), Frame (27))));
-      Sum := Sum + Unsigned_32 (To_U16 ((Frame (28), Frame (29))));
-      Sum := Sum + Unsigned_32 (To_U16 ((Frame (30), Frame (31))));
-      Sum := Sum + Unsigned_32 (To_U16 ((Frame (32), Frame (33))));
+      Sum := Sum + Unsigned_32 (To_U16 ([Frame (26), Frame (27)]));
+      Sum := Sum + Unsigned_32 (To_U16 ([Frame (28), Frame (29)]));
+      Sum := Sum + Unsigned_32 (To_U16 ([Frame (30), Frame (31)]));
+      Sum := Sum + Unsigned_32 (To_U16 ([Frame (32), Frame (33)]));
       Sum := Sum + 6;                              -- 0x0006 = zero + proto TCP
       Sum := Sum + Unsigned_32 (Seg_Len);          -- TCP length
 
       --  Segment words (the stored checksum field is included, so a valid
       --  segment folds to 0xFFFF and its complement is 0).
       for I in 0 .. Words - 1 loop
-         Sum := Sum + Unsigned_32 (To_U16 ((Frame (Tcp_Off + 2 * I),
-                                             Frame (Tcp_Off + 2 * I + 1))));
+         Sum := Sum + Unsigned_32 (To_U16 ([Frame (Tcp_Off + 2 * I),
+                                             Frame (Tcp_Off + 2 * I + 1)]));
          pragma Loop_Invariant (Sum <= Unsigned_32 (6 + I + 1) * 65535);
       end loop;
 

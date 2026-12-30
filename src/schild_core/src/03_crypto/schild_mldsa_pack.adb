@@ -19,7 +19,7 @@ package body Schild_Mldsa_Pack is
 
    procedure Polyeta_Unpack (R : out Poly; A : Buf_Eta) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 127 loop
          R (2 * I)     := ETA - Integer_32 (A (I) and 16#0F#);
          R (2 * I + 1) := ETA - Integer_32 (Shift_Right (A (I), 4));
@@ -28,7 +28,7 @@ package body Schild_Mldsa_Pack is
 
    procedure Polyt1_Pack (R : out Buf_T1; A : Poly) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 63 loop
          R (5 * I)     := To8 (Unsigned_32 (A (4 * I)));
          R (5 * I + 1) := To8 (Shift_Right (Unsigned_32 (A (4 * I)), 8)
@@ -43,7 +43,7 @@ package body Schild_Mldsa_Pack is
 
    procedure Polyt1_Unpack (R : out Poly; A : Buf_T1) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 63 loop
          R (4 * I)     := Integer_32 ((Unsigned_32 (A (5 * I))
                                         or Shift_Left (Unsigned_32 (A (5 * I + 1)), 8)) and 16#3FF#);
@@ -59,7 +59,7 @@ package body Schild_Mldsa_Pack is
    procedure Polyt0_Pack (R : out Buf_T0; A : Poly) is
       T : array (0 .. 7) of Unsigned_32;
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 31 loop
          for J in 0 .. 7 loop
             T (J) := Unsigned_32 (Integer_32 (2**12) - A (8 * I + J));
@@ -82,7 +82,7 @@ package body Schild_Mldsa_Pack is
 
    procedure Polyt0_Unpack (R : out Poly; A : Buf_T0) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 31 loop
          R (8 * I)     := Integer_32 ((Unsigned_32 (A (13 * I))
                                         or Shift_Left (Unsigned_32 (A (13 * I + 1)), 8)) and 16#1FFF#);
@@ -113,7 +113,7 @@ package body Schild_Mldsa_Pack is
    procedure Polyz_Pack (R : out Buf_Z; A : Poly) is
       T0, T1 : Unsigned_32;
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 127 loop
          T0 := Unsigned_32 (GAMMA1 - A (2 * I));
          T1 := Unsigned_32 (GAMMA1 - A (2 * I + 1));
@@ -127,7 +127,7 @@ package body Schild_Mldsa_Pack is
 
    procedure Polyz_Unpack (R : out Poly; A : Buf_Z) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 127 loop
          R (2 * I)     := Integer_32 ((Unsigned_32 (A (5 * I))
                                         or Shift_Left (Unsigned_32 (A (5 * I + 1)), 8)

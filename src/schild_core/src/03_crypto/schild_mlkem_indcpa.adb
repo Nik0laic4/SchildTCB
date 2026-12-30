@@ -24,7 +24,7 @@ package body Schild_Mlkem_Indcpa is
    procedure Hash_G (Coins : Schild_Mlkem_Sym.Seed_32;
                      Rho, Sigma : out Schild_Mlkem_Sym.Seed_32)
    is
-      Buf : Schild_Shake.Byte_Array (0 .. 32) := (others => 0);
+      Buf : Schild_Shake.Byte_Array (0 .. 32) := [others => 0];
       D   : Schild_Shake.Digest_64;
    begin
       Buf (0 .. 31) := Coins;

@@ -139,8 +139,8 @@ is
    begin
       System.Machine_Code.Asm
         (Template => "movl %0, (%1)",
-         Inputs   => (Unsigned_32'Asm_Input ("r", Value),
-                       Unsigned_64'Asm_Input ("r", Addr)),
+         Inputs   => [Unsigned_32'Asm_Input ("r", Value),
+                       Unsigned_64'Asm_Input ("r", Addr)],
          Volatile => True);
    end Mmio_Write32;
 

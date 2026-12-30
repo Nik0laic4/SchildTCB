@@ -6,7 +6,7 @@ package body Schild_Register_Sanitizer is
      (Context_Regs : out Cpu_Context_Array)
    is
    begin
-      Context_Regs := (others => 0);
+      Context_Regs := [others => 0];
    end Sanitize_Context;
 
 end Schild_Register_Sanitizer;

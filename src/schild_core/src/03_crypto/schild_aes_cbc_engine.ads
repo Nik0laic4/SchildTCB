@@ -10,7 +10,7 @@ is
    subtype Iv_Buffer_Type is Cbc_Block_Buffer;
 
    type Crypto_Context_Record is record
-      Initialization_Vector : Iv_Buffer_Type := (others => 0);
+      Initialization_Vector : Iv_Buffer_Type := [others => 0];
       Is_Ready              : Boolean := False;
    end record;
 

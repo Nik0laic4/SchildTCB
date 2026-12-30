@@ -27,7 +27,7 @@ is
 
    procedure Mldsa_Keypair (Pk : out Buf_Pk; Sk : out Buf_Sk; Seed : Seed_32);
    procedure Mldsa_Sign (Sig : out Buf_Sig; M : Msg_33; Sk : Buf_Sk;
-                         Rnd : Seed_32 := (others => 0));
+                         Rnd : Seed_32 := [others => 0]);
    function Mldsa_Verify (Sig : Buf_Sig; M : Msg_33; Pk : Buf_Pk) return Boolean;
 
 end Schild_Mldsa_Sign;

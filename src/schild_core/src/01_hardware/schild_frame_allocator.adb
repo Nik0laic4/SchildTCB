@@ -11,7 +11,7 @@ is
    Frame_Count : constant := 16_384;
    Words       : constant := Frame_Count / 64;
 
-   Bitmap    : array (0 .. Words - 1) of Unsigned_64 := (others => 0);
+   Bitmap    : array (0 .. Words - 1) of Unsigned_64 := [others => 0];
    Next_Hint : Integer := 0;
 
    procedure Allocate_Physical_Frame

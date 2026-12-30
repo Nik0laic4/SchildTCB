@@ -55,7 +55,7 @@ private
    type Queue_Buffer is array (0 .. Max_Capacity - 1) of Element;
 
    type Queuing_Port is record
-      Buf   : Queue_Buffer := (others => 0);
+      Buf   : Queue_Buffer := [others => 0];
       Head  : Natural := 0;   -- consumer index
       Tail  : Natural := 0;   -- producer index
       Count : Natural := 0;   -- number of buffered elements

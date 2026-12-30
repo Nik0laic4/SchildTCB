@@ -15,8 +15,8 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
                              Raw : Block_Buf)
       return Schild_HMAC_SHA256.SHA256_Hash
    is
-      Key_B : Schild_HMAC_SHA256.Byte_Array (0 .. 31) := (others => 0);
-      Data  : Schild_HMAC_SHA256.Byte_Array (0 .. 447) := (others => 0);
+      Key_B : Schild_HMAC_SHA256.Byte_Array (0 .. 31) := [others => 0];
+      Data  : Schild_HMAC_SHA256.Byte_Array (0 .. 447) := [others => 0];
       V : Unsigned_64;
    begin
       for W in 0 .. 3 loop
@@ -39,9 +39,9 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
 
 
    Mounted  : Boolean := False;
-   Root_Dir : Dir_Table := (others => (Name => (others => ' '),
+   Root_Dir : Dir_Table := [others => (Name => [others => ' '],
                                         Start_LBA => 0, Size => 0, Checksum => 0,
-                                        Level => 0, Owner => 0));
+                                        Level => 0, Owner => 0)];
    Entry_Count : Unsigned_32 := 0;
 
    --  Engaged on CRC32 torn-write detection: blocks all write transactions
@@ -112,7 +112,7 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
    -- declaration-before-use for variables; forward decl for procedures.
    Next_Free_LBA : Unsigned_32 := FS_BASE_LBA + 4;
    Block_Bitmap  : Unsigned_32 := 0;  -- H60: used-block bitmap (data region)
-   Hmac_Key      : Schild_HMAC_SHA256.SHA256_Hash := (others => 0);  -- H61
+   Hmac_Key      : Schild_HMAC_SHA256.SHA256_Hash := [others => 0];  -- H61
 
    procedure Write_Block_512 (LBA : Unsigned_64; Data : Block_Buf;
                               Success : out Boolean);
@@ -179,9 +179,9 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
                   Root_Dir_LBA => Dir_Primary_LBA, Root_Entries => 0,
                   Checksum => 0, Dir_Checksum => 0, Generation => 1,
                   Next_Free_LBA => FS_BASE_LBA + 4, Block_Bitmap => 0,
-                  Hmac_Key => (others => 0), Hmac_Tag => (others => 0));
+                  Hmac_Key => [others => 0], Hmac_Tag => [others => 0]);
                SB_Buf : Block_Buf;
-               Dir_Buf : Block_Buf := (others => 0);
+               Dir_Buf : Block_Buf := [others => 0];
                W_OK : Boolean;
             begin
                Schild_Nvme.Fill_Buffer (Schild_Nvme.Block_Buf (Dir_Buf));
@@ -470,7 +470,7 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
    --  slots, then flips the active pointers (atomic A/B commit). The caller
    --  already populated SB's Root_Entries / Next_Free_LBA / Block_Bitmap.
    procedure Commit_Metadata (SB : in out Superblock; Success : out Boolean) is
-      Dir_Buf : Block_Buf := (others => 0);
+      Dir_Buf : Block_Buf := [others => 0];
       SB_Buf  : Block_Buf;
       Dir_CRC : Unsigned_32;
       OK      : Boolean;
@@ -529,7 +529,7 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
          return;
       end if;
       declare
-         Ent : Dir_Entry := (Name => (others => ' '), Start_LBA => Start_LBA, Size => Size, Checksum => 0, Level => Level, Owner => Owner);
+         Ent : Dir_Entry := (Name => [others => ' '], Start_LBA => Start_LBA, Size => Size, Checksum => 0, Level => Level, Owner => Owner);
       begin
          for J in Name'Range loop exit when J > Max_Name_Length;
             Ent.Name (J) := Name (J); end loop;
@@ -539,7 +539,7 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
       --  H60/H73: zero the freshly allocated data blocks (no data leak on
       --  block reuse) and mark them used in the bitmap.
       declare
-         Zero_Buf : Block_Buf := (others => 0);
+         Zero_Buf : Block_Buf := [others => 0];
          OK : Boolean;
       begin
          for I in 0 .. Integer (N) - 1 loop
@@ -566,7 +566,7 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
                              Next_Free_LBA => Next_Free_LBA,
                              Block_Bitmap => Block_Bitmap,
                              Hmac_Key => Hmac_Key,
-                             Hmac_Tag => (others => 0));
+                             Hmac_Tag => [others => 0]);
          OK : Boolean;
       begin
          Commit_Metadata (SB, OK);
@@ -643,7 +643,7 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
                                    Next_Free_LBA => New_NFL,
                                    Block_Bitmap => Block_Bitmap,
                                    Hmac_Key => Hmac_Key,
-                                   Hmac_Tag => (others => 0));
+                                   Hmac_Tag => [others => 0]);
          OK : Boolean;
       begin
          if New_End > Old_End then
@@ -713,7 +713,7 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
          Root_Dir (I) := Root_Dir (I + 1);
       end loop;
       Root_Dir (Integer (Entry_Count) - 1) :=
-        (Name => (others => ' '), Start_LBA => 0, Size => 0, Checksum => 0,
+        (Name => [others => ' '], Start_LBA => 0, Size => 0, Checksum => 0,
          Level => 0, Owner => 0);
       Entry_Count := Entry_Count - 1;
       --  Commit (directory + superblock, A/B atomic).
@@ -726,7 +726,7 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
                              Next_Free_LBA => Next_Free_LBA,
                              Block_Bitmap => Block_Bitmap,
                              Hmac_Key => Hmac_Key,
-                             Hmac_Tag => (others => 0));
+                             Hmac_Tag => [others => 0]);
          OK : Boolean;
       begin
          Commit_Metadata (SB, OK);
@@ -743,7 +743,7 @@ package body Schild_Schild_Fs with SPARK_Mode => Off is
    begin
       if not Mounted or Index >= Entry_Count then
          Success := False;
-         Dir_Ent := (Name => (others => ' '), Start_LBA => 0, Size => 0, Checksum => 0,
+         Dir_Ent := (Name => [others => ' '], Start_LBA => 0, Size => 0, Checksum => 0,
                      Level => 0, Owner => 0);
          return;
       end if;

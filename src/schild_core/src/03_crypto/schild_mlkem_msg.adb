@@ -9,7 +9,7 @@ package body Schild_Mlkem_Msg is
 
    procedure Poly_Frommsg (R : out Poly; Msg : Msg_32) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 31 loop
          for J in 0 .. 7 loop
             if (Shift_Right (U8 (Msg (I)), J) and 1) = 1 then
@@ -24,7 +24,7 @@ package body Schild_Mlkem_Msg is
    procedure Poly_Tomsg (R : out Msg_32; A : Poly) is
       T : Integer_32;
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 31 loop
          for J in 0 .. 7 loop
             T := Integer_32 (A (8 * I + J)) mod 3329;  --  map to positive

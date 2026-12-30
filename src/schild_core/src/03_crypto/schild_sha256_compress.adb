@@ -7,7 +7,7 @@ package body Schild_Sha256_Compress is
 
    --  Round constants (FIPS 180-4, section 4.2.2).
    K : constant array (0 .. 63) of U32 :=
-     (16#428a2f98#, 16#71374491#, 16#b5c0fbcf#, 16#e9b5dba5#,
+     [16#428a2f98#, 16#71374491#, 16#b5c0fbcf#, 16#e9b5dba5#,
       16#3956c25b#, 16#59f111f1#, 16#923f82a4#, 16#ab1c5ed5#,
       16#d807aa98#, 16#12835b01#, 16#243185be#, 16#550c7dc3#,
       16#72be5d74#, 16#80deb1fe#, 16#9bdc06a7#, 16#c19bf174#,
@@ -22,7 +22,7 @@ package body Schild_Sha256_Compress is
       16#19a4c116#, 16#1e376c08#, 16#2748774c#, 16#34b0bcb5#,
       16#391c0cb3#, 16#4ed8aa4a#, 16#5b9cca4f#, 16#682e6ff3#,
       16#748f82ee#, 16#78a5636f#, 16#84c87814#, 16#8cc70208#,
-      16#90befffa#, 16#a4506ceb#, 16#bef9a3f7#, 16#c67178f2#);
+      16#90befffa#, 16#a4506ceb#, 16#bef9a3f7#, 16#c67178f2#];
 
    --  Rotate right by N bits (modular, N in 0 .. 31).
    function ROR (X : U32; N : Natural) return U32 is
@@ -37,7 +37,7 @@ package body Schild_Sha256_Compress is
    --  SHA-256 compression function (FIPS 180-4, section 6.2.2).
    procedure Compress_Block (Block : U32_Array_16; State : in out U32_Array_8)
    is
-      W : array (0 .. 63) of U32 := (others => 0);
+      W : array (0 .. 63) of U32 := [others => 0];
       A, B, C, D, E, F, G, H : U32;
       T1, T2 : U32;
    begin

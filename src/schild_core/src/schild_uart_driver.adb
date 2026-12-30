@@ -24,8 +24,8 @@ is
    begin
       Asm (Template  => "outb %0, %1",
            Outputs   => No_Output_Operands,
-           Inputs    => (Interfaces.Unsigned_8'Asm_Input ("a", Value),
-                         Integer'Asm_Input          ("Nd", Port)),
+           Inputs    => [Interfaces.Unsigned_8'Asm_Input ("a", Value),
+                         Integer'Asm_Input          ("Nd", Port)],
            Volatile  => True);
    end Out_Byte;
 

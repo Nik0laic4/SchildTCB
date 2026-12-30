@@ -29,7 +29,7 @@ package body Schild_Mlkem_Pv is
                Ctr : Natural := 0;
                Pos : Natural := 0;
             begin
-               A (I) (J) := (others => 0);
+               A (I) (J) := [others => 0];
                while Ctr < 256 and Pos + 3 <= 840 loop
                   V0 := (Unsigned_16 (Buf (Pos))
                           or Shift_Left (Unsigned_16 (Buf (Pos + 1)), 8))

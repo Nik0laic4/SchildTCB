@@ -29,8 +29,8 @@ package Schild_Fs_Core with SPARK_Mode => On is
       Generation    : Unsigned_32 := 0;   -- monotonic commit counter (A/B)
       Next_Free_LBA : Unsigned_32 := 0;   -- audit H74: persisted allocator state
       Block_Bitmap  : Unsigned_32 := 0;   -- audit H60: used-block bitmap
-      Hmac_Key      : Schild_HMAC_SHA256.SHA256_Hash := (others => 0);  -- H61
-      Hmac_Tag      : Schild_HMAC_SHA256.SHA256_Hash := (others => 0);  -- H61
+      Hmac_Key      : Schild_HMAC_SHA256.SHA256_Hash := [others => 0];  -- H61
+      Hmac_Tag      : Schild_HMAC_SHA256.SHA256_Hash := [others => 0];  -- H61
    end record
      with Size => 512 * 8;  -- must fit in one 512-byte block
 
@@ -55,7 +55,7 @@ package Schild_Fs_Core with SPARK_Mode => On is
    type Dir_Entry_Name is new String (1 .. Max_Name_Length);
 
    type Dir_Entry is record
-      Name      : Dir_Entry_Name := (others => ' ');
+      Name      : Dir_Entry_Name := [others => ' '];
       Start_LBA : Unsigned_32 := 0;
       Size      : Unsigned_32 := 0;
       Checksum  : Unsigned_32 := 0;   -- H62: CRC32 over the file's data bytes

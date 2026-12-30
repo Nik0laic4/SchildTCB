@@ -16,8 +16,8 @@ package Schild_IPC with SPARK_Mode is
    type C_Space_Type is array (Slot_Index) of Capability_Type;
 
    type IPC_Window is record
-      Buffer  : IPC_Buffer_Type := (others => 0);
-      C_Space : C_Space_Type    := (others => (Kind => Cap_Null));
+      Buffer  : IPC_Buffer_Type := [others => 0];
+      C_Space : C_Space_Type    := [others => (Kind => Cap_Null)];
       Length  : Integer range 0 .. Buffer_Size := 0;
    end record;
 

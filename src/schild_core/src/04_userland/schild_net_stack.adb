@@ -38,7 +38,7 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
    Last_Keepalive_Tsc : Unsigned_64 := 0;
 
    Arp_Table : Schild_Arp_Handler.Arp_Table :=
-     (others => (IP => 0, MAC => (others => 0), Valid => False));
+     [others => (IP => 0, MAC => [others => 0], Valid => False)];
    Tcp_Table : Schild_Tcp_Handler.Tcp_Conn_Table;
 
    --  Static TX/reply buffers (off the 16KB stack): Handle_Tcp's ~13KB of
@@ -162,8 +162,8 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
         and then Target_IP = Schild_Arp_Handler.Our_IP then
          --  Reconstruct the combined request record for the unchanged TX builder.
          Arp_Pkt := (HW_Type => 0, Proto_Type => 0, HW_Len => 6, Proto_Len => 4,
-                     Operation => 0, Sender_MAC => (others => 0),
-                     Sender_IP => 0, Target_MAC => (others => 0), Target_IP => 0);
+                     Operation => 0, Sender_MAC => [others => 0],
+                     Sender_IP => 0, Target_MAC => [others => 0], Target_IP => 0);
          for J in 0 .. 5 loop
             Arp_Pkt.Sender_MAC (J) := Arp_Frame.Sender_Mac (J);
          end loop;
@@ -459,7 +459,7 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
    --  60-byte minimum Ethernet frame.  Used as a keepalive: transmits a small
    --  broadcast so the PHY never goes idle long enough to enter LPI.
    procedure Send_Keepalive is
-      Frame  : E (0 .. 59) := (others => 0);
+      Frame  : E (0 .. 59) := [others => 0];
       Drv_MAC : constant Schild_E1000e.Mac_Addr := Schild_E1000e.Get_MAC;
       Our_MAC : Schild_Arp_Handler.Mac_Addr;
       IP      : constant Unsigned_32 := Schild_Arp_Handler.Our_IP;

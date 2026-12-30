@@ -24,30 +24,30 @@ package body Schild_Nvme with SPARK_Mode => Off is
 
    -- 4KB Identify data buffer (aligned to page)
    type Identify_Data is array (0 .. 4095) of Unsigned_8;
-   Id_Buf : Identify_Data := (others => 0)
+   Id_Buf : Identify_Data := [others => 0]
      with Alignment => 4096;
    Id_Info : Identify_Info;
 
    -- Admin queues (2 entries each = ASQS=1, ACQS=1; 4KB-aligned)
    type SQ_Entry is array (0 .. 63) of Unsigned_8;
    type Admin_SQ_Array is array (0 .. 127) of Unsigned_8;  -- 2 × 64 bytes
-   ASQ : Admin_SQ_Array := (others => 0)
+   ASQ : Admin_SQ_Array := [others => 0]
      with Alignment => 4096;
    type CQ_Entry is array (0 .. 15) of Unsigned_8;
    type Admin_CQ_Array is array (0 .. 31) of Unsigned_8;   -- 2 × 16 bytes
-   ACQ : Admin_CQ_Array := (others => 0)
+   ACQ : Admin_CQ_Array := [others => 0]
      with Alignment => 4096;
 
    -- I/O queues (2 entries each = QSIZE=1, 4KB-aligned)
    type IO_SQ_Array is array (0 .. 127) of Unsigned_8;  -- 2 × 64 bytes
    type IO_CQ_Array is array (0 .. 31) of Unsigned_8;   -- 2 × 16 bytes
-   IOSQ : IO_SQ_Array := (others => 0)
+   IOSQ : IO_SQ_Array := [others => 0]
      with Alignment => 4096;
-   IOCQ : IO_CQ_Array := (others => 0)
+   IOCQ : IO_CQ_Array := [others => 0]
      with Alignment => 4096;
 
    -- Read/Write data buffer (512 bytes, page-aligned for NVMe PRP)
-   RW_Buf : Block_Buf := (others => 0)
+   RW_Buf : Block_Buf := [others => 0]
      with Alignment => 4096;
 
    -- NVMe doorbell stride + external ACQ flag
@@ -58,8 +58,8 @@ package body Schild_Nvme with SPARK_Mode => Off is
       A : constant Unsigned_64 := MMIO + Unsigned_64 (Off);
    begin
       System.Machine_Code.Asm ("movl %0, (%1)",
-        Inputs => (Unsigned_32'Asm_Input ("r", Val),
-                    Unsigned_64'Asm_Input ("r", A)),
+        Inputs => [Unsigned_32'Asm_Input ("r", Val),
+                    Unsigned_64'Asm_Input ("r", A)],
         Volatile => True);
    end;
 
@@ -160,7 +160,7 @@ package body Schild_Nvme with SPARK_Mode => Off is
             Mmio_Write (16#1004#, Db_Head);
          end;
       end if;
-      ACQ := (others => 0);
+      ACQ := [others => 0];
    end Admin_Send;
 
    procedure Init_MMIO (MMIO_Base : Unsigned_64) is
@@ -410,14 +410,14 @@ package body Schild_Nvme with SPARK_Mode => Off is
             Mmio_Write (Cq_Db, Db_Head);
          end;
       end if;
-      IOCQ := (others => 0);
+      IOCQ := [others => 0];
    end Io_Send;
 
    -- Read one 512-byte block from LBA into RW_Buf
    procedure Read_Block (LBA : Unsigned_64; Success : out Boolean) is
       Slot_Base : constant Integer := (Integer (SQ1_Tail) rem 2) * 64;
    begin
-      IOSQ := (others => 0);
+      IOSQ := [others => 0];
       IOSQ (Slot_Base + 0) := 16#02#;  -- Opcode: NVM Read
       IOSQ (Slot_Base + 4) := 1;        -- NSID=1
       Set_PRPS_Io (IOSQ, Unsigned_32 (Slot_Base) + 24, C_Addr (RW_Buf'Address));
@@ -433,7 +433,7 @@ package body Schild_Nvme with SPARK_Mode => Off is
    procedure Write_Block (LBA : Unsigned_64; Success : out Boolean) is
       Slot_Base : constant Integer := (Integer (SQ1_Tail) rem 2) * 64;
    begin
-      IOSQ := (others => 0);
+      IOSQ := [others => 0];
       IOSQ (Slot_Base + 0) := 16#01#;  -- Opcode: NVM Write
       IOSQ (Slot_Base + 4) := 1;
       Set_PRPS_Io (IOSQ, Unsigned_32 (Slot_Base) + 24, C_Addr (RW_Buf'Address));
@@ -472,7 +472,7 @@ package body Schild_Nvme with SPARK_Mode => Off is
          return;
       end if;
       while Off < Log_Len loop
-         Buf := (others => 0);
+         Buf := [others => 0];
          for J in 0 .. 511 loop
             exit when Off + Interfaces.Unsigned_32 (J) >= Log_Len;
             Buf (J) := Log_Buf (Integer (Off) + J);

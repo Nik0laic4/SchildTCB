@@ -31,7 +31,7 @@ package Schild_Scheduler with SPARK_Mode is
    type Task_Table_Type is array (Valid_Task_Id) of TCB;
 
    type Scheduler_Type is record
-      Tasks        : Task_Table_Type := (others => (State => Task_Empty, Priority => 0, Partition => 1, Context => (others => 0)));
+      Tasks        : Task_Table_Type := [others => (State => Task_Empty, Priority => 0, Partition => 1, Context => (others => 0))];
       Current_Task : Task_Id         := 0;
    end record;
 

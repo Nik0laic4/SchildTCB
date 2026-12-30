@@ -8,7 +8,7 @@ package body Schild_Mldsa_Sample is
    Q : constant := 8_380_417;
 
    procedure Poly_Uniform (A : out Poly; Seed : Seed_32; Nonce : Unsigned_16) is
-      Ext : Schild_Shake.Byte_Array (0 .. 33) := (others => 0);
+      Ext : Schild_Shake.Byte_Array (0 .. 33) := [others => 0];
       Buf : Schild_Shake.Byte_Array (0 .. 1007);  --  6 SHAKE128 blocks (336 groups)
       Ctr : Natural := 0;
       Pos : Natural := 0;
@@ -18,7 +18,7 @@ package body Schild_Mldsa_Sample is
       Ext (32) := Unsigned_8 (Nonce and 16#FF#);
       Ext (33) := Unsigned_8 (Shift_Right (Nonce, 8));
       Schild_Shake.SHAKE128 (Ext, Buf);
-      A := (others => 0);
+      A := [others => 0];
       while Ctr < 256 and Pos + 3 <= 1008 loop
          T := Unsigned_32 (Buf (Pos))
               or Shift_Left (Unsigned_32 (Buf (Pos + 1)), 8)
@@ -36,7 +36,7 @@ package body Schild_Mldsa_Sample is
    end Poly_Uniform;
 
    procedure Poly_Uniform_Eta (A : out Poly; Seed : Seed_64; Nonce : Unsigned_16) is
-      Ext : Schild_Shake.Byte_Array (0 .. 65) := (others => 0);
+      Ext : Schild_Shake.Byte_Array (0 .. 65) := [others => 0];
       Buf : Schild_Shake.Byte_Array (0 .. 407);  --  3 SHAKE256 blocks (816 candidates)
       Ctr : Natural := 0;
       Pos : Natural := 0;
@@ -46,7 +46,7 @@ package body Schild_Mldsa_Sample is
       Ext (64) := Unsigned_8 (Nonce and 16#FF#);
       Ext (65) := Unsigned_8 (Shift_Right (Nonce, 8));
       Schild_Shake.SHAKE256 (Ext, Buf);
-      A := (others => 0);
+      A := [others => 0];
       while Ctr < 256 and Pos < 408 loop
          T0 := Unsigned_32 (Buf (Pos)) and 16#0F#;
          T1 := Shift_Right (Unsigned_32 (Buf (Pos)), 4);
@@ -66,7 +66,7 @@ package body Schild_Mldsa_Sample is
    end Poly_Uniform_Eta;
 
    procedure Poly_Uniform_Gamma1 (A : out Poly; Seed : Seed_64; Nonce : Unsigned_16) is
-      Ext : Schild_Shake.Byte_Array (0 .. 65) := (others => 0);
+      Ext : Schild_Shake.Byte_Array (0 .. 65) := [others => 0];
       Buf : Schild_Shake.Byte_Array (0 .. 679);  --  5 SHAKE256 blocks
    begin
       Ext (0 .. 63) := Seed;
@@ -86,7 +86,7 @@ package body Schild_Mldsa_Sample is
       for I in 0 .. 7 loop
          Signs := Signs or Shift_Left (Unsigned_64 (Buf (I)), 8 * I);
       end loop;
-      C := (others => 0);
+      C := [others => 0];
       for I in 256 - TAU .. 255 loop
          loop
             if Pos >= 1360 then

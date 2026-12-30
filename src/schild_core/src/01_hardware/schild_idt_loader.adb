@@ -50,10 +50,10 @@ is
    for Idt_Descriptor'Size use 80;
 
    --  The table itself, zeroed initially.
-   IDT : Idt_Table := (others =>
+   IDT : Idt_Table := [others =>
      (Offset_Low => 0, Selector => 0, IST => 0,
       Attributes => 0, Offset_Mid => 0,
-      Offset_High => 0, Reserved => 0));
+      Offset_High => 0, Reserved => 0)];
 
    Idt_Desc : Idt_Descriptor;
 

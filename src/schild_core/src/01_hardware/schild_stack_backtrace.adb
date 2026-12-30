@@ -11,7 +11,7 @@ is
    is
    begin
       --  Start with a clean trace.
-      Trace       := (others => 0);
+      Trace       := [others => 0];
       Frames_Read := 0;
    end Capture_Kernel_Backtrace;
 

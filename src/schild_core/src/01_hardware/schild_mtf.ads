@@ -27,10 +27,10 @@ package Schild_MTF with SPARK_Mode => On is
 
    -- Default Major Time Frame: 4 partitions, 25 ticks each (~250 ms window).
    Default_Schedule : constant MTF_Schedule :=
-     (1 => (Partition => 1, Duration => 25),
+     [1 => (Partition => 1, Duration => 25),
       2 => (Partition => 2, Duration => 25),
       3 => (Partition => 3, Duration => 25),
-      4 => (Partition => 4, Duration => 25));
+      4 => (Partition => 4, Duration => 25)];
 
    -- Total duration of one Major Time Frame (sum of all slots).
    -- Pure: a given schedule always yields the same period (determinism, T5).

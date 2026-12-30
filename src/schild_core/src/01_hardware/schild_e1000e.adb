@@ -37,7 +37,7 @@ package body Schild_E1000e with SPARK_Mode => Off is
 
    MMIO  : Unsigned_64 := 0;
    Ready : Boolean := False;
-   Cached_MAC : Mac_Addr := (others => 0);
+   Cached_MAC : Mac_Addr := [others => 0];
 
    Msg_TX_TO : constant String := "[E1000E] TX timeout";
 
@@ -99,7 +99,7 @@ package body Schild_E1000e with SPARK_Mode => Off is
       A : constant Unsigned_64 := MMIO + Unsigned_64 (Off);
    begin
       System.Machine_Code.Asm ("movl %0, (%1)",
-        Inputs => (Unsigned_32'Asm_Input ("r", Val), Unsigned_64'Asm_Input ("r", A)),
+        Inputs => [Unsigned_32'Asm_Input ("r", Val), Unsigned_64'Asm_Input ("r", A)],
         Volatile => True);
    end;
 

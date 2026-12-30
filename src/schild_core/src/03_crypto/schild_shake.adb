@@ -38,8 +38,8 @@ package body Schild_Shake is
       Domain  : U8;
       Output  : out Byte_Array)
    is
-      State : State_Type := (others => (others => 0));
-      Block : Byte_Array (0 .. Max_Rate - 1) := (others => 0);
+      State : State_Type := [others => [others => 0]];
+      Block : Byte_Array (0 .. Max_Rate - 1) := [others => 0];
       Pos   : Natural := 0;
 
       procedure Absorb_Block is
@@ -59,7 +59,7 @@ package body Schild_Shake is
          Pos := Pos + 1;
          if Pos = Rate then
             Absorb_Block;
-            Block := (others => 0);
+            Block := [others => 0];
             Pos := 0;
          end if;
       end loop;

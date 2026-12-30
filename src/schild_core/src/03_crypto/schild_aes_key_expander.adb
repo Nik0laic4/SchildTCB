@@ -18,7 +18,7 @@ package body Schild_Aes_Key_Expander is
       Success      :    out Boolean)
    is
    begin
-      Schedule_Ctx := (others => Master_Key);
+      Schedule_Ctx := [others => Master_Key];
       Success      := True;
    end Expand_Master_Key;
 

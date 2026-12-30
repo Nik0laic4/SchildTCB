@@ -18,7 +18,7 @@ package Schild_Schild_Fs with SPARK_Mode => Off is
    -- File handle for opened files
    type File_Info is record
       Valid     : Boolean := False;
-      Name      : Dir_Entry_Name := (others => ' ');
+      Name      : Dir_Entry_Name := [others => ' '];
       Start_LBA : Unsigned_32 := 0;
       Size      : Unsigned_32 := 0;
       Curr_Off  : Unsigned_32 := 0;  -- current read position

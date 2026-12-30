@@ -7,7 +7,7 @@ package body Schild_Mlkem_Compress is
 
    procedure Compress_Poly (R : out Buf_128; A : Poly) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 31 loop
          declare
             T : array (0 .. 7) of U8;
@@ -36,7 +36,7 @@ package body Schild_Mlkem_Compress is
 
    procedure Decompress_Poly (R : out Poly; A : Buf_128) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 127 loop
          declare
             B  : constant U8  := A (I);

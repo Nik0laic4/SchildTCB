@@ -15,7 +15,7 @@ package Schild_CDT with SPARK_Mode is
    type CDT_Table_Type is array (Valid_Cap_Id) of CDT_Node;
 
    type CDT_Manager is record
-      Nodes : CDT_Table_Type := (others => (Status => Cap_Empty, Parent_Id => 0));
+      Nodes : CDT_Table_Type := [others => (Status => Cap_Empty, Parent_Id => 0)];
    end record;
 
    --  Revoke a child capability and its parent in one step.

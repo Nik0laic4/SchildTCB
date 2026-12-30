@@ -83,7 +83,7 @@ is
    Msg_T5_OK   : constant String := "[AUDIT] Test5 MLS Terminate: PASS";
    Msg_T5_FAIL : constant String := "[AUDIT] Test5 MLS Terminate: FAIL";
    Msg_Done    : constant String := "[AUDIT] MLS audit complete";
-   Msg_CRLF    : constant String := (1 => ASCII.CR, 2 => ASCII.LF);
+   Msg_CRLF    : constant String := [1 => ASCII.CR, 2 => ASCII.LF];
 begin
    C_Kbd_Leds (16#02#);  --  NumLock = Ada kernel entry reached
 
@@ -166,12 +166,12 @@ begin
    if Schild_E1000e.Is_Ready then
       declare
          Test_Frame : Schild_E1000e.Unsigned_8_Array (0 .. 63) :=
-           (16#FF#, 16#FF#, 16#FF#, 16#FF#, 16#FF#, 16#FF#,
+           [16#FF#, 16#FF#, 16#FF#, 16#FF#, 16#FF#, 16#FF#,
             16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#01#,
             16#08#, 16#00#,
-            others => 16#00#);
+            others => 16#00#];
          Msg_TX : constant String := "[E1000E] TX: broadcast sent";
-         Rx_Buf : Schild_E1000e.Unsigned_8_Array (0 .. 63) := (others => 0);
+         Rx_Buf : Schild_E1000e.Unsigned_8_Array (0 .. 63) := [others => 0];
          Rx_Len : Interfaces.Unsigned_16 := 0;
          Got    : Boolean := False;
          Msg_Rx : constant String := "[E1000E] RX: packet from peer!";
@@ -226,7 +226,7 @@ begin
          use type Interfaces.Unsigned_32;
          Id_Char : constant Character :=
            Character'Val (48 + Integer (Apic_Id and 16#F#));
-         Id_Str  : constant String (1 .. 1) := (1 => Id_Char);
+         Id_Str  : constant String (1 .. 1) := [1 => Id_Char];
       begin
          C_Puts (Msg_Apic'Address, Msg_Apic'Length);
          C_Puts (Id_Str'Address, 1);
@@ -357,10 +357,10 @@ begin
                if OK then
                declare
                   Data : constant Schild_Schild_Fs.Unsigned_8_Array (0 .. 511) :=
-                    (0=>78,1=>101,2=>118,3=>97,4=>79,5=>83,
+                    [0=>78,1=>101,2=>118,3=>97,4=>79,5=>83,
                      6=>32,7=>119,8=>114,9=>105,10=>116,11=>101,
                      12=>115,13=>116,14=>33,15=>10,
-                     others=> 0);
+                     others=> 0];
                begin
                   Schild_Schild_Fs.Write_File (F, Data, OK);
                   if OK then

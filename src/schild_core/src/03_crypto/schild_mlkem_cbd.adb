@@ -16,7 +16,7 @@ package body Schild_Mlkem_Cbd is
 
    procedure Poly_Cbd_Eta2 (R : out Poly; Buf : Buf_Eta2) is
    begin
-      R := (others => 0);
+      R := [others => 0];
       for I in 0 .. 31 loop
          declare
             T : constant U32 := Load32 (Buf, I);

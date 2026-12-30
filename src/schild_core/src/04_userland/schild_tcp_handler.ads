@@ -27,7 +27,7 @@ package Schild_Tcp_Handler with SPARK_Mode => On, Abstract_State => (Entropy_Sta
    type Tcp_Connection is record
       State : Tcp_State := CLOSED;
       Client_IP : Unsigned_32 := 0; Client_Port : Unsigned_16 := 0;
-      Client_MAC : Unsigned_8_Array_6 := (others => 0);
+      Client_MAC : Unsigned_8_Array_6 := [others => 0];
       Our_Seq : Unsigned_32 := 0; Client_Seq : Unsigned_32 := 0;
       Last_Active : Unsigned_64 := 0;   -- RDTSC at last segment (idle timeout)
    end record;

@@ -21,7 +21,7 @@ is
    type Cap_Space is array (Slot_Index) of Slot_State;
 
    --  All slots free (the empty capability space).
-   Empty : constant Cap_Space := (others => Free);
+   Empty : constant Cap_Space := [others => Free];
 
    --  Retype: occupy a free slot (a new kernel object is created there).
    procedure Retype (CS : in out Cap_Space; Slot : Slot_Index)

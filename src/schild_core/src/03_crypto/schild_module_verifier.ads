@@ -8,8 +8,8 @@ is
    type Sha256_Hash is array (1 .. 32) of Interfaces.Unsigned_8;
    
    type Module_Passport_Record is record
-      Computed_Hash : Sha256_Hash := (others => 0);
-      Expected_Hash : Sha256_Hash := (others => 0);
+      Computed_Hash : Sha256_Hash := [others => 0];
+      Expected_Hash : Sha256_Hash := [others => 0];
       Is_Authentic  : Boolean := False;
    end record;
 

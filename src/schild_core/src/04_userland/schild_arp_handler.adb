@@ -21,9 +21,9 @@ package body Schild_Arp_Handler with SPARK_Mode => On is
               HW_Len     => 6,
               Proto_Len  => 4,
               Operation  => 0,
-              Sender_MAC => (others => 0),
+              Sender_MAC => [others => 0],
               Sender_IP  => 0,
-              Target_MAC => (others => 0),
+              Target_MAC => [others => 0],
               Target_IP  => 0);
       --  Runtime guard (Pre is not enforced from Off callers / no -gnata): an
       --  ARP packet is 28 bytes. Reject malformed short frames instead of
@@ -122,7 +122,7 @@ package body Schild_Arp_Handler with SPARK_Mode => On is
       Found : out Boolean) is
    begin
       Found := False;
-      MAC   := (others => 0);
+      MAC   := [others => 0];
       for I in Table'Range loop
          if Table (I).Valid and then Table (I).IP = IP then
             MAC   := Table (I).MAC;

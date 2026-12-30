@@ -10,7 +10,7 @@ is
       Cnt : Natural := 0;
       V   : Natural := Value;
    begin
-      Tmp := (others => ' ');   --  fully define Tmp (flow analysis)
+      Tmp := [others => ' '];   --  fully define Tmp (flow analysis)
       --  Phase 1: extract digits (least significant first) into Tmp, right
       --  justified: the most significant digit ends up at Tmp (Last - Cnt + 1).
       V := Value;

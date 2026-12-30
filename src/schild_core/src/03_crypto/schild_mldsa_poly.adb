@@ -55,8 +55,8 @@ package body Schild_Mldsa_Poly is
       --  `A1 := (others => 0)` would zero the input before the loop reads it.
       R1, R0 : Poly;
    begin
-      R1 := (others => 0);
-      R0 := (others => 0);
+      R1 := [others => 0];
+      R0 := [others => 0];
       for I in 0 .. 255 loop
          Schild_Mldsa_Rounding.Power2Round (R0 (I), R1 (I), A (I));
          pragma Loop_Invariant
@@ -69,8 +69,8 @@ package body Schild_Mldsa_Poly is
    procedure Poly_Decompose (A1, A0 : out Poly; A : Poly) is
       R1, R0 : Poly;
    begin
-      R1 := (others => 0);
-      R0 := (others => 0);
+      R1 := [others => 0];
+      R0 := [others => 0];
       for I in 0 .. 255 loop
          Schild_Mldsa_Rounding.Decompose (R0 (I), R1 (I), A (I));
          pragma Loop_Invariant
@@ -85,7 +85,7 @@ package body Schild_Mldsa_Poly is
    procedure Poly_Make_Hint (H : out Poly; Count : out Integer_32; A0, A1 : Poly) is
       S : Integer_32 := 0;
    begin
-      H := (others => 0);
+      H := [others => 0];
       for I in 0 .. 255 loop
          H (I) := Schild_Mldsa_Rounding.Make_Hint (A0 (I), A1 (I));
          S := S + H (I);
@@ -98,7 +98,7 @@ package body Schild_Mldsa_Poly is
    procedure Poly_Use_Hint (B : out Poly; A, H : Poly) is
       RB : Poly;
    begin
-      RB := (others => 0);
+      RB := [others => 0];
       for I in 0 .. 255 loop
          RB (I) := Schild_Mldsa_Rounding.Use_Hint (A (I), H (I));
          pragma Loop_Invariant (for all J in 0 .. I => RB (J) in 0 .. 15);

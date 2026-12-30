@@ -8,7 +8,7 @@ package Schild_Memory with SPARK_Mode is
    type Page_Table_Type is array (Frame_Index) of Frame_State;
 
    type Memory_Manager is record
-      Page_Table : Page_Table_Type := (others => Frame_Free);
+      Page_Table : Page_Table_Type := [others => Frame_Free];
       Free_Count : Integer range 0 .. Max_Frames := Max_Frames;
    end record;
 

@@ -7,7 +7,7 @@ is
    subtype Log_Message_Length is Positive range 1 .. 128;
    type Log_String_Record is record
       Length : Log_Message_Length := 1;
-      Data   : String (1 .. 128) := (others => ' ');
+      Data   : String (1 .. 128) := [others => ' '];
    end record;
 
    procedure Print_Debug_Message
