@@ -73,6 +73,11 @@ jobs:
           cd src/schild_core
           ./build.sh
 
+      - name: Stack-usage report (informational)
+        run: |
+          cd src/schild_core
+          bash scripts/check_stack_usage.sh
+
       - name: SPARK verify (root-task daemons, Level 4)
         run: |
           cd src/schild_core

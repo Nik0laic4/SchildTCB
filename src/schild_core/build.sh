@@ -82,7 +82,7 @@ for d in $ADA_DIRS; do
          schild_sgx_manager|schild_tme_manager|schild_mmap_parser|schild_net_queue) continue ;;
        esac
     fi
-    "$TOOL/gcc" -c --RTS="$RTS" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
+    "$TOOL/gcc" -c --RTS="$RTS" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 -fstack-usage "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
       $GEN_INC -I"$O" -Iarm64/ada -Isrc -Isrc/00_root_task -Isrc/01_hardware -Isrc/02_security -Isrc/03_crypto -Isrc/04_userland -Ihal/t580 -Ihal/common \
       -o "$O/${base}.o" "$f" >"$O/${base}.log" 2>&1
     if [ $? -ne 0 ]; then
@@ -95,7 +95,7 @@ done
 # HAL Stage 3 (Option A): the proved Schild_Net_Core lives in arm64/ada; the
 # x86 net_stack now calls it, so compile it into the bare-metal object dir too
 # (the bare-metal link uses a wildcard over $O/*.o).
-"$TOOL/gcc" -c --RTS="$RTS" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
+"$TOOL/gcc" -c --RTS="$RTS" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 -fstack-usage "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
   $GEN_INC -I"$O" -Iarm64/ada -Isrc -Isrc/00_root_task -Isrc/01_hardware -Isrc/02_security -Isrc/03_crypto -Isrc/04_userland -Ihal/t580 -Ihal/common \
   -o "$O/schild_net_core.o" arm64/ada/schild_net_core.adb >"$O/schild_net_core.log" 2>&1
 if [ $? -ne 0 ]; then
