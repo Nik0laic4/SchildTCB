@@ -70,12 +70,12 @@ package body Schild_E1000e with SPARK_Mode => Off is
    for Tx_Ring'Address use System.Storage_Elements.To_Address
      (System.Storage_Elements.Integer_Address (DMA_VA));
    pragma Volatile (Tx_Ring);
-   pragma Relaxed_Initialization (Tx_Ring);
+   pragma Suppress_Initialization (Tx_Ring);
    Tx_Buf  : array (0 .. NUM_DESC - 1, 0 .. TX_BUF_SIZE - 1) of Unsigned_8;
    for Tx_Buf'Address use System.Storage_Elements.To_Address
      (System.Storage_Elements.Integer_Address (DMA_VA + 16#100#));
    pragma Volatile (Tx_Buf);
-   pragma Relaxed_Initialization (Tx_Buf);
+   pragma Suppress_Initialization (Tx_Buf);
    Tx_Idx  : Unsigned_32 := 0;
 
    -- RX descriptor ring + buffers (one buffer per descriptor)
@@ -83,12 +83,12 @@ package body Schild_E1000e with SPARK_Mode => Off is
    for Rx_Ring'Address use System.Storage_Elements.To_Address
      (System.Storage_Elements.Integer_Address (DMA_VA + 16#080#));
    pragma Volatile (Rx_Ring);
-   pragma Relaxed_Initialization (Rx_Ring);
+   pragma Suppress_Initialization (Rx_Ring);
    Rx_Buf  : array (0 .. NUM_DESC - 1, 0 .. RX_BUF_SIZE - 1) of Unsigned_8;
    for Rx_Buf'Address use System.Storage_Elements.To_Address
      (System.Storage_Elements.Integer_Address (DMA_VA + 16#4100#));
    pragma Volatile (Rx_Buf);
-   pragma Relaxed_Initialization (Rx_Buf);
+   pragma Suppress_Initialization (Rx_Buf);
    Rx_Idx  : Unsigned_32 := 0;
    --  Snapshot of Rx_Ring(0).Addr captured IMMEDIATELY after the init write;
    --  compared against the later live read to tell "Read-Only mapping" from
