@@ -385,25 +385,27 @@ begin
    end;
    Schild_Net_Stack.Flush_Log_To_Nvme;
 
-   -- ====== Process Manager demo (Stage 7.8) ======
-   declare
-      use Interfaces;
-      P_Table  : Schild_Process_Manager.Process_Table;
-      P1, P2   : Epoch_Badge;
-      St       : Schild_Process_Manager.Proc_Status;
+    -- ====== Process Manager demo (Stage 7.8) ======
+    declare
+       use Interfaces;
+       --  Reuse the global process table instead of a 28.7 KB local: the demo is
+       --  the last user of the table, so re-initializing the global here keeps
+       --  Schild_Kernel_Entry's 64 KB stack frame out of the danger zone.
+       P1, P2   : Epoch_Badge;
+       St       : Schild_Process_Manager.Proc_Status;
       Msg_P1   : constant String := "[PROC] Process 1 running (round ";
       Msg_P2   : constant String := "[PROC] Process 2 running (round ";
       Counter1 : Unsigned_32 := 0;
       Counter2 : Unsigned_32 := 0;
       Tick     : Unsigned_32 := 0;
-   begin
-      Schild_Process_Manager.Init_Process_Table (P_Table);
+    begin
+       Schild_Process_Manager.Init_Process_Table (Schild_Kernel_State.Proc_Table);
 
-      -- Create two processes with dummy caps (kernel-mode demo)
-      Schild_Process_Manager.Create_Process (P_Table, 1, 100, 200, 300,
-         Schild_Process_Manager.Confidential_Level, P1, St);
-      Schild_Process_Manager.Create_Process (P_Table, 1, 101, 201, 301,
-         Schild_Process_Manager.Confidential_Level, P2, St);
+       -- Create two processes with dummy caps (kernel-mode demo)
+       Schild_Process_Manager.Create_Process (Schild_Kernel_State.Proc_Table, 1, 100, 200, 300,
+          Schild_Process_Manager.Confidential_Level, P1, St);
+       Schild_Process_Manager.Create_Process (Schild_Kernel_State.Proc_Table, 1, 101, 201, 301,
+          Schild_Process_Manager.Confidential_Level, P2, St);
 
       -- Cooperative round-robin: 5 rounds x 2 processes
       for Round in 1 .. 5 loop
