@@ -30,7 +30,7 @@ trap 'rm -f "$TMP"' EXIT
 # emit: <bytes>\t<function>\t<file>  (static frames only)
 for f in "${SU[@]}"; do
   awk -F '\t' -v fn="$(basename "$f")" '
-    /[[:space:]]static[[:space:]]*$/ {
+    /[[:space:]]static[[:space:]]*$/ || /[[:space:]]dynamic,bounded[[:space:]]*$/ {
       spec = $1;
       sub(/^[^:]*:[0-9]+:[0-9]+:/, "", spec);
       printf "%d\t%s\t%s\n", $2, spec, fn;
