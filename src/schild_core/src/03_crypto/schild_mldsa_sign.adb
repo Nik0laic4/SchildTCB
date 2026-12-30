@@ -20,6 +20,11 @@ package body Schild_Mldsa_Sign is
    --  is not reentrant.
    Mat_Buf : Polyvecl_Matrix;
 
+   --  Static polynomial workspace (single-threaded; shared by Keypair/Sign/Verify).
+   Wk_K : array (1 .. 6) of Polyveck;   -- S2(1) T1(2) T0(3) W1(4) W0(5) H(6)
+   Wk_L : array (1 .. 4) of Polyvecl;   -- S1(1) S1hat(2) Y(3) Z(4)
+   Wk_P : Poly;                          -- Cp
+
    BETA   : constant Integer_32 := 196;
    GAMMA1 : constant Integer_32 := 2**19;
    GAMMA2 : constant Integer_32 := 261_888;
@@ -253,8 +258,11 @@ package body Schild_Mldsa_Sign is
       Sbuf : Schild_Shake.Byte_Array (0 .. 127);
       Rho, Key : Seed_32;
       Rhoprime, Tr : Seed_64;
-      S1, S1hat : Polyvecl;
-      S2, T1, T0 : Polyveck;
+      S1 : Polyvecl renames Wk_L(1);
+      S1hat : Polyvecl renames Wk_L(2);
+      S2 : Polyveck renames Wk_K(1);
+      T1 : Polyveck renames Wk_K(2);
+      T0 : Polyveck renames Wk_K(3);
    begin
       for I in 0 .. 31 loop Inb (I) := Seed (I); end loop;
       Inb (32) := Unsigned_8 (K);
@@ -285,9 +293,15 @@ package body Schild_Mldsa_Sign is
                          Rnd : Seed_32 := (others => 0)) is
       Rho, Key : Seed_32;
       Tr, Rhoprime, Mu : Seed_64;
-      T0, S2, W1, W0, H : Polyveck;
-      S1, Y, Z : Polyvecl;
-      Cp : Poly;
+      T0 : Polyveck renames Wk_K(3);
+      S2 : Polyveck renames Wk_K(1);
+      W1 : Polyveck renames Wk_K(4);
+      W0 : Polyveck renames Wk_K(5);
+      H : Polyveck renames Wk_K(6);
+      S1 : Polyvecl renames Wk_L(1);
+      Y : Polyvecl renames Wk_L(3);
+      Z : Polyvecl renames Wk_L(4);
+      Cp : Poly renames Wk_P;
       Cseed : Schild_Mldsa_Sample.Seed_48;
       W1p : Schild_Shake.Byte_Array (0 .. K * 128 - 1);
       Muin : Schild_Shake.Byte_Array (0 .. 98);
@@ -380,9 +394,11 @@ package body Schild_Mldsa_Sign is
 
    function Mldsa_Verify (Sig : Buf_Sig; M : Msg_33; Pk : Buf_Pk) return Boolean is
       Rho : Seed_32;
-      T1, W1, H : Polyveck;
-      Z : Polyvecl;
-      Cp : Poly;
+      T1 : Polyveck renames Wk_K(2);
+      W1 : Polyveck renames Wk_K(4);
+      H : Polyveck renames Wk_K(6);
+      Z : Polyvecl renames Wk_L(4);
+      Cp : Poly renames Wk_P;
       C, C2 : Schild_Mldsa_Sample.Seed_48;
       Mu : Seed_64;
       W1p : Schild_Shake.Byte_Array (0 .. K * 128 - 1);
