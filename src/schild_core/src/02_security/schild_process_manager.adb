@@ -62,15 +62,12 @@ is
    -- Init_Process_Table  --
    ------------------------
    procedure Init_Process_Table (Table : out Process_Table) is
+      --  Single dead-slot template; the constant element lets the compiler
+      --  reuse it across the whole-table aggregate instead of materialising a
+      --  28 KB temporary on the stack.
+      Dead_Slot : constant Process_Context := Process_Context'(State => Dead, others => <>);
    begin
-      Table := [others => Process_Context'(others => <>)];
-      for I in Table'Range loop
-         pragma Loop_Invariant
-           (for all J in Table'First .. I - 1 =>
-              Table (J).State = Dead and Table (J).Pid = Null_Badge);
-         Table (I).State := Dead;
-         Table (I).Pid   := Null_Badge;   --  Dead slots carry the null PID.
-      end loop;
+      Table := [others => Dead_Slot];
       Schild_Log.Put_Line ("Init: process table initialized (64 slots)");
    end Init_Process_Table;
 
