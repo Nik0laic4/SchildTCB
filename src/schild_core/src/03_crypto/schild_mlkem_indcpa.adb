@@ -9,6 +9,11 @@ with Schild_Mlkem_Poly;   use Schild_Mlkem_Poly;
 
 package body Schild_Mlkem_Indcpa is
 
+   --  Static matrix buffer (9 KB, K x K polynomials): re-derived from rho/seed2
+   --  on every Keypair/Enc, so it stays out of the per-call stack frame.
+   --  Single-threaded use (the TCB crypto is not reentrant).
+   A_Buf : Schild_Mlkem_Pv.Matrix;
+
    --  hash_g(coins || K) = SHA3-512 -> rho || sigma.
    procedure Hash_G (Coins : Schild_Mlkem_Sym.Seed_32;
                      Rho, Sigma : out Schild_Mlkem_Sym.Seed_32)
@@ -27,13 +32,12 @@ package body Schild_Mlkem_Indcpa is
                              Coins : Schild_Mlkem_Sym.Seed_32)
    is
       Rho, Sigma : Schild_Mlkem_Sym.Seed_32;
-      A : Schild_Mlkem_Pv.Matrix;
       S, E, T : Schild_Mlkem_Pv.Polyvec;
       Tmp : Schild_Mlkem_Ntt.Poly;
       B : Schild_Mlkem_Pvc.Buf_1152;
    begin
       Hash_G (Coins, Rho, Sigma);
-      Schild_Mlkem_Pv.Gen_Matrix (A, Rho);
+      Schild_Mlkem_Pv.Gen_Matrix (A_Buf, Rho);
 
       for I in 0 .. Schild_Mlkem_Pv.K - 1 loop
          Schild_Mlkem_Noise.Poly_Getnoise_Eta2 (S (I), Sigma, Unsigned_8 (I));
@@ -46,7 +50,7 @@ package body Schild_Mlkem_Indcpa is
       Schild_Mlkem_Pv.Polyvec_Ntt (E);
 
       for I in 0 .. Schild_Mlkem_Pv.K - 1 loop
-         Schild_Mlkem_Pv.Polyvec_Basemul_Acc (Tmp, A (I), S);
+         Schild_Mlkem_Pv.Polyvec_Basemul_Acc (Tmp, A_Buf (I), S);
          Poly_Tomont (Tmp);
          T (I) := Tmp;
       end loop;
@@ -65,7 +69,6 @@ package body Schild_Mlkem_Indcpa is
                          Pk : Buf_1184; Coins : Schild_Mlkem_Sym.Seed_32)
    is
       Seed2 : Schild_Mlkem_Sym.Seed_32;
-      A : Schild_Mlkem_Pv.Matrix;
       Sp, Ep, Bvec : Schild_Mlkem_Pv.Polyvec;
       V, Kpoly, Epp : Schild_Mlkem_Ntt.Poly;
       Pkpv : Schild_Mlkem_Pv.Polyvec;
@@ -78,7 +81,7 @@ package body Schild_Mlkem_Indcpa is
       Seed2 := Pk (1152 .. 1183);
 
       Schild_Mlkem_Msg.Poly_Frommsg (Kpoly, M);
-      Schild_Mlkem_Pv.Gen_Matrix (A, Seed2, Transposed => True);   --  gen_at
+      Schild_Mlkem_Pv.Gen_Matrix (A_Buf, Seed2, Transposed => True);   --  gen_at
 
       for I in 0 .. Schild_Mlkem_Pv.K - 1 loop
          Schild_Mlkem_Noise.Poly_Getnoise_Eta2 (Sp (I), Coins, Unsigned_8 (I));
@@ -91,7 +94,7 @@ package body Schild_Mlkem_Indcpa is
       Schild_Mlkem_Pv.Polyvec_Ntt (Sp);
 
       for I in 0 .. Schild_Mlkem_Pv.K - 1 loop
-         Schild_Mlkem_Pv.Polyvec_Basemul_Acc (Bvec (I), A (I), Sp);
+         Schild_Mlkem_Pv.Polyvec_Basemul_Acc (Bvec (I), A_Buf (I), Sp);
       end loop;
       Schild_Mlkem_Pv.Polyvec_Basemul_Acc (V, Pkpv, Sp);
 

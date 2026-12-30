@@ -14,6 +14,12 @@ package body Schild_Mldsa_Sign is
 
    use Schild_Mldsa_Polyvec;
 
+   --  Static matrix buffer (30 KB): the ML-DSA-65 A matrix is re-derived from
+   --  Rho on every Sign/Verify, so keeping it out of the per-call stack frame
+   --  avoids a 57 KB Mldsa_Verify frame.  Single-threaded use: the TCB crypto
+   --  is not reentrant.
+   Mat_Buf : Polyvecl_Matrix;
+
    BETA   : constant Integer_32 := 196;
    GAMMA1 : constant Integer_32 := 2**19;
    GAMMA2 : constant Integer_32 := 261_888;
@@ -247,7 +253,6 @@ package body Schild_Mldsa_Sign is
       Sbuf : Schild_Shake.Byte_Array (0 .. 127);
       Rho, Key : Seed_32;
       Rhoprime, Tr : Seed_64;
-      Mat : Polyvecl_Matrix;
       S1, S1hat : Polyvecl;
       S2, T1, T0 : Polyveck;
    begin
@@ -259,13 +264,13 @@ package body Schild_Mldsa_Sign is
       for I in 0 .. 63 loop Rhoprime (I) := Sbuf (32 + I); end loop;
       for I in 0 .. 31 loop Key (I) := Sbuf (96 + I); end loop;
 
-      Matrix_Expand (Mat, Rho);
+      Matrix_Expand (Mat_Buf, Rho);
       Uniform_Eta_L (S1, Rhoprime, 0);
       Uniform_Eta_K (S2, Rhoprime, Unsigned_16 (L));
 
       S1hat := S1;
       Polyvecl_Ntt (S1hat);
-      Matrix_Pointwise (T1, Mat, S1hat);
+      Matrix_Pointwise (T1, Mat_Buf, S1hat);
       Schild_Mldsa_Polyvec.Polyveck_Reduce (T1);
       Polyveck_Invntt (T1);
       Schild_Mldsa_Polyvec.Polyveck_Add (T1, T1, S2);
@@ -282,7 +287,6 @@ package body Schild_Mldsa_Sign is
       Tr, Rhoprime, Mu : Seed_64;
       T0, S2, W1, W0, H : Polyveck;
       S1, Y, Z : Polyvecl;
-      Mat : Polyvecl_Matrix;
       Cp : Poly;
       Cseed : Schild_Mldsa_Sample.Seed_48;
       W1p : Schild_Shake.Byte_Array (0 .. K * 128 - 1);
@@ -305,7 +309,7 @@ package body Schild_Mldsa_Sign is
       for I in 0 .. 63 loop Rhoin (64 + I) := Mu (I); end loop;
       Schild_Shake.SHAKE256 (Rhoin, Rhoprime);
 
-      Matrix_Expand (Mat, Rho);
+      Matrix_Expand (Mat_Buf, Rho);
       Polyvecl_Ntt (S1);
       Polyveck_Ntt (S2);
       Polyveck_Ntt (T0);
@@ -316,7 +320,7 @@ package body Schild_Mldsa_Sign is
 
          Z := Y;
          Polyvecl_Ntt (Z);
-         Matrix_Pointwise (W1, Mat, Z);
+         Matrix_Pointwise (W1, Mat_Buf, Z);
          Schild_Mldsa_Polyvec.Polyveck_Reduce (W1);
          Polyveck_Invntt (W1);
 
@@ -378,7 +382,6 @@ package body Schild_Mldsa_Sign is
       Rho : Seed_32;
       T1, W1, H : Polyveck;
       Z : Polyvecl;
-      Mat : Polyvecl_Matrix;
       Cp : Poly;
       C, C2 : Schild_Mldsa_Sample.Seed_48;
       Mu : Seed_64;
@@ -403,10 +406,10 @@ package body Schild_Mldsa_Sign is
       Schild_Shake.SHAKE256 (Muin, Mu);
 
       Schild_Mldsa_Sample.Poly_Challenge (Cp, C);
-      Matrix_Expand (Mat, Rho);
+      Matrix_Expand (Mat_Buf, Rho);
 
       Polyvecl_Ntt (Z);
-      Matrix_Pointwise (W1, Mat, Z);
+      Matrix_Pointwise (W1, Mat_Buf, Z);
 
       Schild_Mldsa_Ntt.Ntt (Cp);
       Schild_Mldsa_Polyvec.Polyveck_Shiftl (T1);
