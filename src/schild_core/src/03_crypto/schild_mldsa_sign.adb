@@ -393,12 +393,14 @@ package body Schild_Mldsa_Sign is
    end Mldsa_Sign;
 
    function Mldsa_Verify (Sig : Buf_Sig; M : Msg_33; Pk : Buf_Pk) return Boolean is
+      --  A SPARK function may not write package globals (output global is
+      --  forbidden, E0005), so the verify scratch buffers must be locals here;
+      --  Mldsa_Keypair/Mldsa_Sign (procedures) keep the static workspace.
       Rho : Seed_32;
-      T1 : Polyveck renames Wk_K(2);
-      W1 : Polyveck renames Wk_K(4);
-      H : Polyveck renames Wk_K(6);
-      Z : Polyvecl renames Wk_L(4);
-      Cp : Poly renames Wk_P;
+      T1, W1, H : Polyveck;
+      Z : Polyvecl;
+      Mat : Polyvecl_Matrix;
+      Cp : Poly;
       C, C2 : Schild_Mldsa_Sample.Seed_48;
       Mu : Seed_64;
       W1p : Schild_Shake.Byte_Array (0 .. K * 128 - 1);
@@ -422,10 +424,10 @@ package body Schild_Mldsa_Sign is
       Schild_Shake.SHAKE256 (Muin, Mu);
 
       Schild_Mldsa_Sample.Poly_Challenge (Cp, C);
-      Matrix_Expand (Mat_Buf, Rho);
+      Matrix_Expand (Mat, Rho);
 
       Polyvecl_Ntt (Z);
-      Matrix_Pointwise (W1, Mat_Buf, Z);
+      Matrix_Pointwise (W1, Mat, Z);
 
       Schild_Mldsa_Ntt.Ntt (Cp);
       Schild_Mldsa_Polyvec.Polyveck_Shiftl (T1);

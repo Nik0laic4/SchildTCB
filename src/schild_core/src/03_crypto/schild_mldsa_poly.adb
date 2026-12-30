@@ -50,23 +50,36 @@ package body Schild_Mldsa_Poly is
    end Poly_Shiftl;
 
    procedure Poly_Power2Round (A1, A0 : out Poly; A : Poly) is
+      --  Compute into locals: A1/A0 may alias A (callers pass the same buffer
+      --  as IN and OUT, e.g. Polyveck_Power2Round (T1, T0, T1)), so a whole-array
+      --  `A1 := (others => 0)` would zero the input before the loop reads it.
+      R1, R0 : Poly;
    begin
+      R1 := (others => 0);
+      R0 := (others => 0);
       for I in 0 .. 255 loop
-         Schild_Mldsa_Rounding.Power2Round (A0 (I), A1 (I), A (I));
+         Schild_Mldsa_Rounding.Power2Round (R0 (I), R1 (I), A (I));
          pragma Loop_Invariant
-           (for all J in 0 .. I => A1 (J) in 0 .. 1023 and A0 (J) in -4096 .. 4096);
+           (for all J in 0 .. I => R1 (J) in 0 .. 1023 and R0 (J) in -4096 .. 4096);
       end loop;
+      A1 := R1;
+      A0 := R0;
    end Poly_Power2Round;
 
    procedure Poly_Decompose (A1, A0 : out Poly; A : Poly) is
+      R1, R0 : Poly;
    begin
+      R1 := (others => 0);
+      R0 := (others => 0);
       for I in 0 .. 255 loop
-         Schild_Mldsa_Rounding.Decompose (A0 (I), A1 (I), A (I));
+         Schild_Mldsa_Rounding.Decompose (R0 (I), R1 (I), A (I));
          pragma Loop_Invariant
            (for all J in 0 .. I =>
-              A1 (J) in 0 .. 15
-              and A0 (J) in -2 * Schild_Mldsa_Rounding.GAMMA2 .. 2 * Schild_Mldsa_Rounding.GAMMA2);
+              R1 (J) in 0 .. 15
+              and R0 (J) in -2 * Schild_Mldsa_Rounding.GAMMA2 .. 2 * Schild_Mldsa_Rounding.GAMMA2);
       end loop;
+      A1 := R1;
+      A0 := R0;
    end Poly_Decompose;
 
    procedure Poly_Make_Hint (H : out Poly; Count : out Integer_32; A0, A1 : Poly) is
@@ -83,11 +96,14 @@ package body Schild_Mldsa_Poly is
    end Poly_Make_Hint;
 
    procedure Poly_Use_Hint (B : out Poly; A, H : Poly) is
+      RB : Poly;
    begin
+      RB := (others => 0);
       for I in 0 .. 255 loop
-         B (I) := Schild_Mldsa_Rounding.Use_Hint (A (I), H (I));
-         pragma Loop_Invariant (for all J in 0 .. I => B (J) in 0 .. 15);
+         RB (I) := Schild_Mldsa_Rounding.Use_Hint (A (I), H (I));
+         pragma Loop_Invariant (for all J in 0 .. I => RB (J) in 0 .. 15);
       end loop;
+      B := RB;
    end Poly_Use_Hint;
 
    function Poly_Chknorm (A : Poly; B : Integer_32) return Integer_32 is
