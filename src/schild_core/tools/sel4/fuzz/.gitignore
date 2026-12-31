@@ -2,5 +2,6 @@ seam_fuzz
 fs_dispatch_fuzz
 mls_dispatch_fuzz
 shared_frame_fuzz
+irq_fuzz
 *.o
 *_libfuzzer

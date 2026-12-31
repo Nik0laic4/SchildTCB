@@ -83,6 +83,13 @@ i64 raw_send(u64 dest, u64 info) {
     /* MR[0..3] must be in R10, R8, R9, R15 (hardware msg registers).
      * MR[4+] go via IPC buffer. */
     volatile u64 *b = (volatile u64*)schild_ipc_buf_addr;
+#ifdef SCHILD_FUZZ_NO_SYSCALL
+    /* Host fuzz build: the seL4 `syscall` instruction is not host-fuzzable.
+     * Keep the MR buffer reads (the memory-safety-relevant path) and skip the
+     * actual syscall.  Inert in the real (bare-metal) build. */
+    (void)dest; (void)info;
+    r = (i64)(b[1] ^ b[2] ^ b[3] ^ b[4]);
+#else
     register u64 mr0 asm("r10") = b[1];
     register u64 mr1 asm("r8")  = b[2];
     register u64 mr2 asm("r9")  = b[3];
@@ -98,6 +105,7 @@ i64 raw_send(u64 dest, u64 info) {
         : "D"(dest), "S"(info),
           "r"(mr0), "r"(mr1), "r"(mr2), "r"(mr3)
         : "rdx","rcx","r11","memory");
+#endif
     return r;
 }
 
