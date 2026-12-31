@@ -264,3 +264,54 @@ jobs:
           name: sel4-serial-log
           path: /tmp/schild_serial.*.log
           if-no-files-found: warn
+
+  # gnatcov statement coverage of every host KAT, gated by a per-module floor.
+  # Modules absent from scripts/coverage_baseline.txt must hold 100%; the honest
+  # residuals (unreachable defensive branches, hardware drivers) are pinned
+  # there.  A regression below the floor fails the job.
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Alire
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o alr.zip https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-linux.zip
+          unzip -o alr.zip -d alr-dist
+          ALR_BIN="$(find alr-dist -name alr -type f | head -1)"
+          cp "$ALR_BIN" "$HOME/.local/bin/alr"
+          chmod +x "$HOME/.local/bin/alr"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Alire toolchains & releases
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/share/alire/toolchains
+            ~/.local/share/alire/releases
+            ~/.alire
+          key: alire-${{ runner.os }}-${{ runner.arch }}-v2
+
+      - name: Install Ada toolchain
+        run: |
+          set -e
+          for i in 1 2 3 4 5; do
+            if alr -n toolchain --select gnat_native=14.2.1; then break; fi
+            echo "gnat_native download failed (attempt $i), retrying in 10s ..."
+            sleep 10
+            if [ "$i" -eq 5 ]; then exit 1; fi
+          done
+          alr -n toolchain --select gprbuild=22.0.1
+          echo "$HOME/.alire/bin" >> "$GITHUB_PATH"
+
+      - name: Setup gnatcov runtime (26.2)
+        run: |
+          cd src/schild_core
+          bash scripts/setup_gnatcov.sh
+
+      - name: Coverage (all host KATs)
+        run: |
+          cd src/schild_core
+          bash scripts/run_all_coverage.sh

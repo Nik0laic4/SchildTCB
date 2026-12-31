@@ -16,6 +16,15 @@ set -euo pipefail
 
 PREFIX="${ALIRE_PREFIX:-$HOME/.alire}"
 
+# `gnatcov setup` builds the Ada runtime with gprbuild, which needs the GNAT
+# compiler (gcc/gnatmake) on PATH.  The alire gnat_native toolchain ships gcc
+# under ~/.local/share/alire/toolchains/gnat_native_*/bin — NOT ~/.alire/bin —
+# so put it on PATH explicitly (same as run_all_coverage.sh).  Without this,
+# gprconfig reports "can't find a toolchain for ... language 'Ada'" on runners
+# that lack a system GNAT (e.g. GitHub ubuntu-latest).
+GNAT_BIN="$(ls -1d "$HOME"/.local/share/alire/toolchains/gnat_native_*/bin 2>/dev/null | tail -1 || true)"
+[ -n "$GNAT_BIN" ] && export PATH="$GNAT_BIN:$PATH"
+
 # 1. gnatcov tool (binary release).
 export PATH="$PREFIX/bin:$PATH"
 if ! command -v gnatcov >/dev/null 2>&1; then
