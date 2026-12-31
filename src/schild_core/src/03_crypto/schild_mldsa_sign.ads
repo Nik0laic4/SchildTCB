@@ -25,6 +25,11 @@ is
 
    type Polyvecl_Matrix is array (0 .. K - 1) of Polyvecl;
 
+   --  Reentrancy: the body keeps the A-matrix and the polynomial working set
+   --  in package-level static buffers (Mat_Buf, Wk_K/Wk_L/Wk_P). The TCB crypto
+   --  is single-threaded, so Mldsa_Keypair / Mldsa_Sign / Mldsa_Verify are NOT
+   --  reentrant and must not be called concurrently.
+
    procedure Mldsa_Keypair (Pk : out Buf_Pk; Sk : out Buf_Sk; Seed : Seed_32);
    procedure Mldsa_Sign (Sig : out Buf_Sig; M : Msg_33; Sk : Buf_Sk;
                          Rnd : Seed_32 := [others => 0]);
