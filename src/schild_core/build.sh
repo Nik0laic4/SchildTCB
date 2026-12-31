@@ -134,7 +134,12 @@ echo "  -> $(wc -c < schild_os.elf) bytes"
 echo "=== Chainloader ==="
 "$TOOL/gcc" "${CFLAGS[@]}" -c -o "$O/chainloader_c.o" src/chainloader.c -Wno-unused-parameter
 "$TOOL/as" --64 -o "$O/chainloader.o" src/chainloader.S
-"$TOOL/gcc" -nostdlib -N -T chainloader.ld -z noexecstack -o chainloader.elf "$O/chainloader.o" "$O/chainloader_c.o" 2>&1
+# -N (--omagic) made the whole LOAD segment RWE (a W^X violation, flagged by
+# ld).  Drop it so the linker emits separate R-E (.text/.rodata) and RW
+# (.data/.bss) segments.  The multiboot2 header offset is unchanged (0x1000,
+# within GRUB's first-8KiB scan) because chainloader.ld's ALIGN(4K) + `. = 8M`
+# already pin the layout; only the segment permissions change.
+"$TOOL/gcc" -nostdlib -T chainloader.ld -z noexecstack -o chainloader.elf "$O/chainloader.o" "$O/chainloader_c.o" 2>&1
 echo "  -> $(wc -c < chainloader.elf) bytes"
 
 # === ISO image with optional seL4 module ===
