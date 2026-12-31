@@ -131,7 +131,7 @@ SEL4_PRIMARY=1 ./build.sh
 
 # Formal verification
 bash scripts/verify.sh          # root-task daemons, SPARK Level 4
-bash scripts/prove_kernel.sh    # full kernel proof (220 swept / 210 in proof)
+bash scripts/prove_kernel.sh    # full kernel proof (см. блок METRICS выше)
 
 # Run in QEMU
 SKIP_BUILD=1 SEL4_PRIMARY=0 bash scripts/run_tests.sh
@@ -140,7 +140,7 @@ SKIP_BUILD=1 SEL4_PRIMARY=0 bash scripts/run_tests.sh
 ## CI (GitHub Actions)
 
 - **Push / PR to `master`** → `build` (bare-metal kernel + ISO) and `verify` (8 root-task proof units, SPARK Level 4) run automatically.
-- **Manual** (`Actions` → `CI` → *Run workflow*) → the `prove-full` job runs the complete SPARK Level-4 proof (220 swept / 210 in proof) via `scripts/prove_kernel.sh` and uploads `obj/proof/report.txt` as an artifact.
+- **Manual** (`Actions` → `CI` → *Run workflow*) → the `prove-full` job runs the complete SPARK Level-4 proof via `scripts/prove_kernel.sh` and uploads `obj/proof/report.txt` as an artifact.
 
 ## Contributing
 
