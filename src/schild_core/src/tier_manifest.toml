@@ -122,6 +122,13 @@ witness = "arm64-net.yml"
 body = "off_ledgered"
 witness = "arm64-net.yml"
 
+[tier_b.units.Schild_MMIO_Ops]
+body = "on_proved"
+
+[tier_b.units.Schild_MMIO_Ops_C]
+body = "off_ledgered"
+witness = "arm64-net.yml"
+
 [tier_b.units.UART]
 body = "off_ledgered"
 witness = "boot smoke"
