@@ -33,13 +33,12 @@ package Schild_Fs_Tree with SPARK_Mode => On is
                                     elsif S (0) = 1 then Inode
                                     else Directory);
 
-   -- Witness decode: a block's pointer list (children for a directory, data
-   -- blocks for an inode).
+   -- Decode a block's pointer list (directory children or inode data blocks):
+   -- child J is the J-th byte of the sector (0..255, a subset of Block_Index).
    function Children_Of (S : Sector) return Child_List
      with Ghost,
           Post => (for all J in 1 .. Max_Entries =>
-                     Children_Of'Result (J) =
-                       (if S (J) = 0 then Block_Index'First else Block_Index'Last));
+                     Children_Of'Result (J) = Block_Index (S (J)));
 
    -- Functional union (pointwise OR).
    function Union (A, B : Block_Set) return Block_Set

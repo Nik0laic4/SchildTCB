@@ -17,12 +17,10 @@ package body Schild_Fs_Tree with SPARK_Mode => On is
    end Kind_Of;
 
    function Children_Of (S : Sector) return Child_List is
-      Result : Child_List := (others => Block_Index'First);
+      Result : Child_List;
    begin
       for J in 1 .. Max_Entries loop
-         if S (J) /= 0 then
-            Result (J) := Block_Index'Last;
-         end if;
+         Result (J) := Block_Index (S (J));
       end loop;
       return Result;
    end Children_Of;

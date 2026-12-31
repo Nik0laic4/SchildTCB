@@ -179,11 +179,11 @@ witness = "QEMU power-cut injection (axioms D1-D4)"
 
 [tier_b.units.Schild_Fs_Tree]
 body = "on_proved"
-witness = "structure proof (reachability + frame axiom); witness serialization, real format in linchpin #3 format layer"
+witness = "structure proof (reachability + frame axiom); real serialization (Kind_Of reads type tag, Children_Of reads child list); Decode_Tree_Root (root slot) = root model"
 
 [tier_b.units.Schild_Fs_Allocator]
 body = "on_proved"
-witness = "CoW = P3 (Allocate never returns a reachable block); per-level pools + admission = next sub-artifacts"
+witness = "CoW = P3 (Allocate never returns a reachable block) + per-level pools (Allocate_Pool from own pool, §5.2) + admission control (Reserve formula + Can_Admit, §4.4)"
 
 [tier_b.units.Schild_Fs_Root_Model]
 body = "off_ledgered"
