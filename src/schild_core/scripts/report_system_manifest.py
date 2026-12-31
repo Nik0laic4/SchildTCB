@@ -23,6 +23,7 @@ GPRS = [
     os.path.join(ROOT, "schild_core.gpr"),
     os.path.join(ROOT, "schild_core_proof.gpr"),
     os.path.join(ROOT, "verify.gpr"),
+    os.path.join(ROOT, "prove_fs.gpr"),
     os.path.join(ROOT, "arm64", "ada", "prove_net.gpr"),
     os.path.join(ROOT, "arm64", "ada", "prove_core.gpr"),
     os.path.join(ROOT, "arm64", "ada", "prove_kat.gpr"),

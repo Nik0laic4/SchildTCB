@@ -173,6 +173,10 @@ witness = "boot smoke test"
 body = "off_ledgered"
 witness = "run_hmac_kat.sh"
 
+[tier_b.units.Schild_Disk_Model]
+body = "on_proved"
+witness = "QEMU power-cut injection (axioms D1-D4)"
+
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"
 witness = "fs smoke test"

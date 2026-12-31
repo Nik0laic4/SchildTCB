@@ -190,6 +190,17 @@ dir = "src"
 files = ["schild_sel4_loader.c"]
 
 [[module]]
+name = "schild_root_task"
+kind = "core"
+tier = "A"
+role = "root_task"
+platform = "t580"
+counterpart = true
+spark = "On"
+dir = "src/00_root_task"
+files = ["schild_root_task.ads", "schild_root_task.adb"]
+
+[[module]]
 name = "schild_acpi_tables"
 kind = "platform"
 tier = "C"
@@ -1242,17 +1253,6 @@ dir = "src/02_security"
 files = ["schild_process_manager.ads", "schild_process_manager.adb"]
 
 [[module]]
-name = "schild_root_task"
-kind = "core"
-tier = "A"
-role = "root_task"
-platform = "t580"
-counterpart = true
-spark = "On"
-dir = "src/00_root_task"
-files = ["schild_root_task.ads", "schild_root_task.adb"]
-
-[[module]]
 name = "schild_sel4_ipc"
 kind = "core"
 tier = "B"
@@ -1443,7 +1443,7 @@ kind = "core"
 tier = "B"
 body = "off_ledgered"
 platform = "t580"
-spark = "On (spec) / Off (body)"
+spark = "On"
 witness = "run_hmac_kat.sh"
 dir = "src/03_crypto"
 files = ["schild_hmac_sha256.ads", "schild_hmac_sha256.adb"]
@@ -1882,6 +1882,15 @@ dir = "src/04_userland"
 files = ["schild_net_filter.ads", "schild_net_filter.adb"]
 
 [[module]]
+name = "schild_net_glue"
+kind = "optional"
+tier = "C"
+platform = "t580"
+spark = "On"
+dir = "src/04_userland"
+files = ["schild_net_glue.ads", "schild_net_glue.adb"]
+
+[[module]]
 name = "schild_net_init"
 kind = "optional"
 tier = "C"
@@ -2073,6 +2082,37 @@ dir = "src/04_userland"
 files = ["schild_user_vfs.ads", "schild_user_vfs.adb"]
 
 [[module]]
+name = "schild_disk_model"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "t580"
+spark = "On"
+witness = "QEMU power-cut injection (axioms D1-D4)"
+dir = "src/05_fs"
+files = ["schild_disk_model.ads", "schild_disk_model.adb"]
+
+[[module]]
+name = "schild_ipc_mr"
+kind = "core"
+tier = "C"
+platform = "common"
+spark = "On"
+dir = "src/common"
+files = ["schild_ipc_mr.ads", "schild_ipc_mr.adb"]
+
+[[module]]
+name = "schild_ipc_mr_c"
+kind = "core"
+tier = "B"
+body = "off_ledgered"
+platform = "common"
+spark = "Off"
+witness = "ipc_mr_oracle"
+dir = "src/common"
+files = ["schild_ipc_mr_c.ads", "schild_ipc_mr_c.adb"]
+
+[[module]]
 name = "schild_audit_logger"
 kind = "core"
 tier = "A"
@@ -2200,6 +2240,17 @@ platform = "t580"
 spark = "On (spec) / Off (body)"
 dir = "tools/sel4/src"
 files = ["schild_sel4_syscall.ads", "schild_sel4_syscall.adb"]
+
+[[module]]
+name = "schild_slot_map"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "t580"
+spark = "On"
+witness = "check_slot_layout"
+dir = "tools/sel4/src"
+files = ["schild_slot_map.ads"]
 
 [[module]]
 name = "schild_watchdog"
@@ -2440,26 +2491,6 @@ dir = "arm64/ada"
 files = ["schild_boot_math.ads", "schild_boot_math.adb"]
 
 [[module]]
-name = "schild_ipc_mr"
-kind = "core"
-tier = "C"
-platform = "common"
-spark = "On"
-dir = "src/common"
-files = ["schild_ipc_mr.ads", "schild_ipc_mr.adb"]
-
-[[module]]
-name = "schild_ipc_mr_c"
-kind = "core"
-tier = "B"
-body = "off_ledgered"
-platform = "common"
-spark = "Off"
-witness = "ipc_mr_oracle"
-dir = "src/common"
-files = ["schild_ipc_mr_c.ads", "schild_ipc_mr_c.adb"]
-
-[[module]]
 name = "schild_maintenance"
 kind = "platform"
 tier = "C"
@@ -2467,6 +2498,27 @@ platform = "pi4"
 spark = "On"
 dir = "arm64/ada"
 files = ["schild_maintenance.ads", "schild_maintenance.adb"]
+
+[[module]]
+name = "schild_mmio_ops"
+kind = "platform"
+tier = "B"
+body = "on_proved"
+platform = "pi4"
+spark = "On"
+dir = "arm64/ada"
+files = ["schild_mmio_ops.ads", "schild_mmio_ops.adb"]
+
+[[module]]
+name = "schild_mmio_ops_c"
+kind = "platform"
+tier = "B"
+body = "off_ledgered"
+platform = "pi4"
+spark = "Off"
+witness = "arm64-net.yml"
+dir = "arm64/ada"
+files = ["schild_mmio_ops_c.ads", "schild_mmio_ops_c.adb"]
 
 [[module]]
 name = "schild_net_build"

@@ -74,6 +74,7 @@ project Proof_Batch is
                         "$ROOT_DIR/src/02_security",
                         "$ROOT_DIR/src/03_crypto",
                         "$ROOT_DIR/src/04_userland",
+                        "$ROOT_DIR/src/05_fs",
                         "$ROOT_DIR/src/common",
                         "$ROOT_DIR/hal/common",
                         "$ROOT_DIR/hal/t580",

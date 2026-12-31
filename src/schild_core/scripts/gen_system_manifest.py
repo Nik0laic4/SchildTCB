@@ -29,6 +29,7 @@ DIRS = [
     (os.path.join(ROOT, "src", "02_security"), "t580", "core"),
     (os.path.join(ROOT, "src", "03_crypto"), "t580", "core"),
     (os.path.join(ROOT, "src", "04_userland"), "t580", "optional"),
+    (os.path.join(ROOT, "src", "05_fs"), "t580", "core"),
     (os.path.join(ROOT, "src", "common"), "common", "core"),
     (os.path.join(ROOT, "tools", "sel4", "src"), "t580", "core"),
     (os.path.join(ROOT, "arm64", "ada"), "pi4", "platform"),
