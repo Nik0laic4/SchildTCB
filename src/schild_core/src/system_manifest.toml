@@ -2093,6 +2093,17 @@ dir = "src/05_fs"
 files = ["schild_disk_model.ads", "schild_disk_model.adb"]
 
 [[module]]
+name = "schild_fs_root_model"
+kind = "core"
+tier = "B"
+body = "off_ledgered"
+platform = "t580"
+spark = "On (spec) / Off (body)"
+witness = "17/17 draft proof on witness tree (/tmp/fs_root); real proof in linchpin #3"
+dir = "src/05_fs"
+files = ["schild_fs_root_model.ads", "schild_fs_root_model.adb"]
+
+[[module]]
 name = "schild_ipc_mr"
 kind = "core"
 tier = "C"

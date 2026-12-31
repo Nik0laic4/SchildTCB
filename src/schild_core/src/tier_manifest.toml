@@ -177,6 +177,10 @@ witness = "run_hmac_kat.sh"
 body = "on_proved"
 witness = "QEMU power-cut injection (axioms D1-D4)"
 
+[tier_b.units.Schild_Fs_Root_Model]
+body = "off_ledgered"
+witness = "17/17 draft proof on witness tree (/tmp/fs_root); real proof in linchpin #3"
+
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"
 witness = "fs smoke test"
