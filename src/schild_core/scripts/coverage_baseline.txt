@@ -8,4 +8,6 @@ schild_mldsa_sign 98
 schild_mlkem_pv 97
 schild_mtf 93
 schild_sha256_compress 98
+# schild_timer 0%: body (Update_System_Tick) is reachable only via
+# schild_kernel_logic (bare-metal path), not by any host KAT.
 schild_timer 0
