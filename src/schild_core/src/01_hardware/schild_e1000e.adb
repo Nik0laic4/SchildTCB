@@ -423,11 +423,10 @@ package body Schild_E1000e with SPARK_Mode => Off is
          return;
       end if;
       declare
-         Cause : Unsigned_32 := Mmio_Read (16#00C0#);  -- ICR: read-to-clear
+         Cause : Unsigned_32 := Mmio_Read (16#00C0#);  -- ICR: read-to-clear (the read acks)
+         pragma Unreferenced (Cause);  -- value ignored: 0 = spurious/already-cleared
       begin
-         if Cause = 0 then
-            null;  -- no pending cause (spurious or already cleared)
-         end if;
+         null;
       end;
    end Clear_IRQ;
 
