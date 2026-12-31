@@ -3,15 +3,11 @@
 -- Each system service — in its own security ring (5 levels).
 -- Compliance: Bell-LaPadula model (SPARK_Mode => On; not part of the verify.gpr proof set).
 
-with Schild_Cap_Space;
-with Interfaces;
 
 package Schild_Server_Security_Policy with
   SPARK_Mode => On
 is
    pragma Elaborate_Body;
-   use Schild_Cap_Space;
-   use Interfaces;
 
    -- ============================================================
    --  MLS security levels, lowest to highest.

@@ -1,7 +1,6 @@
 -- Schild TCB Network Filter — body (stub)
 --  Stateful inspection stub: drops packets with a zero address.
 
-with Schild_Uart_Driver;
 
 package body Schild_Net_Filter with
   SPARK_Mode => On

@@ -1,5 +1,4 @@
-with Interfaces; use Interfaces;
-with Schild_User_Thread;
+with Interfaces;
 
 package Schild_User_Reaper with
   SPARK_Mode => Off  --  Scaffold (H99): not implemented, not in TCB, excluded from proof.

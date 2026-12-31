@@ -1,4 +1,4 @@
-with Schild_Smp_Balancer; use Schild_Smp_Balancer;
+with Schild_Smp_Balancer;
 
 package body Schild_Smp_Runqueue with
   SPARK_Mode => On

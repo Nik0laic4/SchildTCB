@@ -9,7 +9,6 @@ package body Schild_Net_Spark_Proofs with SPARK_Mode => On is
    is
       Sum : Unsigned_32 := 0;
       W   : Unsigned_16;
-      use type Unsigned_32;
    begin
       -- Word 0: V_IHL + DSCP
       W := Shift_Left (Unsigned_16 (H.V_IHL), 8) or Unsigned_16 (H.DSCP);
@@ -44,7 +43,6 @@ package body Schild_Net_Spark_Proofs with SPARK_Mode => On is
      (Old_State, New_State : Tcp_State; Syn_Flag, Ack_Flag, Fin_Flag : Boolean)
       return Boolean
    is
-      use type Tcp_State;
    begin
       case Old_State is
          when CLOSED =>

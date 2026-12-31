@@ -1,4 +1,4 @@
-with System.Machine_Code; use System.Machine_Code;
+with System.Machine_Code;
 
 package body Schild_Smp_Time with
   SPARK_Mode => Off --  Per-core timestamp scaffold.

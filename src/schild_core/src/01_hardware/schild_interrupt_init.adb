@@ -4,7 +4,6 @@ with Schild_Idt_Loader;
 with System;
 with Interfaces;
 use type System.Address;
-with Schild_Uart_Driver;
 
 package body Schild_Interrupt_Init with
   SPARK_Mode => Off

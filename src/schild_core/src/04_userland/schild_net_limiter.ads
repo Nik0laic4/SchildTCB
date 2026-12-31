@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 
 package Schild_Net_Limiter with
   SPARK_Mode => On

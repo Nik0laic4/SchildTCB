@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 
 package Schild_Net_Queue with
   SPARK_Mode => On

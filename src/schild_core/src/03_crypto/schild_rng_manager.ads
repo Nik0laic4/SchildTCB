@@ -1,7 +1,5 @@
 pragma Spark_Mode (On);
 
-with Interfaces;
-use Interfaces;
 
 package Schild_Rng_Manager is
 

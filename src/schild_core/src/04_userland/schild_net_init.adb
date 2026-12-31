@@ -2,7 +2,6 @@
 --  Boots the four-layer network chain: parser -> filter -> limiter -> crypto.
 
 with Schild_Firewall;
-with Schild_Socket_Manager;
 with Schild_Net_Filter;
 with Schild_Uart_Driver;
 

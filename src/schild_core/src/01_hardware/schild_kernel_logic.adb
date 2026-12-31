@@ -9,7 +9,6 @@
 --
 with Schild_Scheduler; with Schild_Timer; with Schild_Uart_Driver; with Schild_MTF;
 with Schild_E1000e; with Interfaces;
-with System.Machine_Code;
 
 package body Schild_Kernel_Logic with SPARK_Mode => Off is
    use Schild_Scheduler; use Schild_Timer; use Interfaces;

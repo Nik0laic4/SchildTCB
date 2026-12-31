@@ -1,7 +1,6 @@
 pragma Spark_Mode (On);
 
 with Interfaces;
-use Interfaces;
 
 package body Schild_Aes_Soft_Core is
 

@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 
 package Schild_Cache_Flush_Coordinator with
   SPARK_Mode => On

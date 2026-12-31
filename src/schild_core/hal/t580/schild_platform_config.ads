@@ -12,7 +12,7 @@
 -- DMA offset) stay as trusted seams in their own tree.
 -- =============================================================================
 
-with Interfaces; use Interfaces;
+with Interfaces;
 
 package Schild_Platform_Config with SPARK_Mode => On is
 

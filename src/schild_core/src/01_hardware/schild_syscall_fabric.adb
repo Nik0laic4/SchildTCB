@@ -1,4 +1,4 @@
-with Schild_Syscall_Arg_Guard; use Schild_Syscall_Arg_Guard;
+with Schild_Syscall_Arg_Guard;
 
 package body Schild_Syscall_Fabric with
   SPARK_Mode => On --  Orchestrates syscall entry gates.

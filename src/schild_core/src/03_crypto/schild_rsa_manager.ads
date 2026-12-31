@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 
 package Schild_Rsa_Manager with
   SPARK_Mode => On

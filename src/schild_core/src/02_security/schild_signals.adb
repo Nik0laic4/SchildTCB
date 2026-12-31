@@ -14,7 +14,6 @@ is
       Target_Cap     : in     Cap_Id;
       Status         :    out Signal_Status)
    is
-      use type Interfaces.Unsigned_32;
    begin
       --  Reject when the sender's level is below the target's.
       if Sender_Level < Target_Level then

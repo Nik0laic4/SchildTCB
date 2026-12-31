@@ -5,9 +5,6 @@
 with Interfaces;
 with Schild_Net_Filter;
 with Schild_Net_Limiter;
-with Schild_Net_Crypto;
-with Schild_Icmp_Handler;
-with Schild_Udp_Handler;
 with Schild_Socket_Manager;
 
 package Schild_Firewall with

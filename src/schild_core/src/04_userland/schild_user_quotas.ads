@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 
 package Schild_User_Quotas with
   SPARK_Mode => Off  --  Scaffold (H99): not implemented, not in TCB, excluded from proof.

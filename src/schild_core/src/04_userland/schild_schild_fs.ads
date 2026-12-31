@@ -7,7 +7,7 @@
 -- The on-disk types (Superblock / Dir_Entry) and their parsers live in
 -- Schild_Fs_Core (SPARK_Mode => On, audit H63); this package is the stateful
 -- I/O layer.
-with Interfaces; with System;
+with Interfaces;
 with Schild_Fs_Core;
 
 package Schild_Schild_Fs with SPARK_Mode => Off is

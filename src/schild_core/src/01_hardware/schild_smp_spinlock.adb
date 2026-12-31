@@ -1,5 +1,5 @@
 with System.Machine_Code; use System.Machine_Code;
-with Interfaces;          use Interfaces;
+with Interfaces;
 
 package body Schild_Smp_Spinlock with
   SPARK_Mode => Off --  Atomic primitives via inline asm: outside SPARK's model.

@@ -1,4 +1,4 @@
-with Schild_Mmu_Overseer; use Schild_Mmu_Overseer;
+with Schild_Mmu_Overseer;
 
 package body Schild_User_Space with
   SPARK_Mode => On

@@ -1,4 +1,3 @@
-with Interfaces; use Interfaces;
 
 package Schild_Print_Engine with
   SPARK_Mode => On

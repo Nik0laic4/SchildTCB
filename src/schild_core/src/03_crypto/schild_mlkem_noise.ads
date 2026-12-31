@@ -7,7 +7,6 @@
 
 with Schild_Mlkem_Sym; use Schild_Mlkem_Sym;
 with Schild_Mlkem_Ntt; use Schild_Mlkem_Ntt;
-with Schild_Mlkem_Cbd;
 
 package Schild_Mlkem_Noise
   with SPARK_Mode => On

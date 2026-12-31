@@ -1,4 +1,3 @@
-with System.Machine_Code; use System.Machine_Code;
 
 package body Schild_Smp_Overseer with
   SPARK_Mode => Off --  SMP bootstrap scaffold.

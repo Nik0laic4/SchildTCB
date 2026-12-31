@@ -3,7 +3,7 @@
 
 with System; with System.Machine_Code; with Interfaces;
 
-with Schild_Uart_Driver; with Schild_Pci_Scanner;
+with Schild_Pci_Scanner;
 
 package body Schild_Nvme with SPARK_Mode => Off is
    use Interfaces;
@@ -76,7 +76,6 @@ package body Schild_Nvme with SPARK_Mode => Off is
 
    -- Write a 64-bit physical address into SQ_Entry at byte offset Off
    procedure Set_PRPS (SQ : in out Admin_SQ_Array; Off : Unsigned_32; Addr : Unsigned_64) is
-      use type Unsigned_64;
    begin
       SQ (Integer (Off) + 0) := Unsigned_8 ( Addr         and 16#FF#);
       SQ (Integer (Off) + 1) := Unsigned_8 ((Addr / 2**8)  and 16#FF#);
@@ -89,7 +88,6 @@ package body Schild_Nvme with SPARK_Mode => Off is
    end Set_PRPS;
 
    procedure Set_PRPS_Io (SQ : in out IO_SQ_Array; Off : Unsigned_32; Addr : Unsigned_64) is
-      use type Unsigned_64;
    begin
       SQ (Integer (Off) + 0) := Unsigned_8 ( Addr         and 16#FF#);
       SQ (Integer (Off) + 1) := Unsigned_8 ((Addr / 2**8)  and 16#FF#);

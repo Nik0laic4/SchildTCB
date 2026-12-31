@@ -3,7 +3,7 @@
 
 pragma Spark_Mode (Off);  --  trusted seam: FO transform over the INDCPA core
 
-with Interfaces;         use Interfaces;
+with Interfaces;
 with Schild_Mlkem_Pvc;
 with Schild_Mlkem_Msg;
 

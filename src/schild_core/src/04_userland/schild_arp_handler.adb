@@ -13,7 +13,6 @@ package body Schild_Arp_Handler with SPARK_Mode => On is
       Arp  : out Arp_Packet;
       Valid: out Boolean)
    is
-      use type Unsigned_16;
    begin
       Valid := False;
       Arp := (HW_Type    => 0,

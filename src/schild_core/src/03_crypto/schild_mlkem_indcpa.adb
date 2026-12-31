@@ -3,9 +3,12 @@
 
 pragma Spark_Mode (Off);  --  trusted seam: composes Off NTT + rejection retry
 
-with Interfaces;          use Interfaces;
+with Interfaces;
+with Schild_Mlkem_Compress;
+with Schild_Mlkem_Noise;
 with Schild_Mlkem_Ntt;    use Schild_Mlkem_Ntt;
 with Schild_Mlkem_Poly;   use Schild_Mlkem_Poly;
+with Schild_Mlkem_Pv;
 
 package body Schild_Mlkem_Indcpa is
 

@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 with Schild_Smp_Spinlock; use Schild_Smp_Spinlock;
 
 package Schild_Smp_Balancer with

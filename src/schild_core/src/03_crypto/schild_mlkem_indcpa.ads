@@ -6,12 +6,8 @@
 -- (composes the Off NTT / rejection retry); conformance via the ML-KEM KAT.
 
 with Schild_Mlkem_Sym;  use Schild_Mlkem_Sym;
-with Schild_Mlkem_Pv;   use Schild_Mlkem_Pv;
 with Schild_Mlkem_Pvc;  use Schild_Mlkem_Pvc;
-with Schild_Mlkem_Ser;  use Schild_Mlkem_Ser;
 with Schild_Mlkem_Msg;  use Schild_Mlkem_Msg;
-with Schild_Mlkem_Compress; use Schild_Mlkem_Compress;
-with Schild_Mlkem_Noise; use Schild_Mlkem_Noise;
 with Schild_Shake;
 with Interfaces;       use Interfaces;
 

@@ -1,4 +1,3 @@
-with Interfaces; use Interfaces;
 
 package Schild_Execution_Fabric with
   SPARK_Mode => On

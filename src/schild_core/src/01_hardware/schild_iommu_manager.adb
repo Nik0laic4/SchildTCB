@@ -1,6 +1,6 @@
 with System.Machine_Code;     use System.Machine_Code;
 with System.Storage_Elements; use System.Storage_Elements;
-with Interfaces;              use Interfaces;
+with Interfaces;
 with Schild_Acpi_Tables;
 
 package body Schild_Iommu_Manager with

@@ -1,4 +1,3 @@
-with Interfaces; use Interfaces;
 
 package Schild_Hardware with SPARK_Mode is
 

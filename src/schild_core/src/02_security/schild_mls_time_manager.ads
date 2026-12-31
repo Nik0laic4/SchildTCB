@@ -1,5 +1,4 @@
-with Interfaces; use Interfaces;
-with Schild_Mls_Core_Engine; use Schild_Mls_Core_Engine;
+with Interfaces;
 
 package Schild_Mls_Time_Manager with
   SPARK_Mode => On

@@ -11,7 +11,6 @@ is
      (Passport : out Random_Passport;
       Success  : out Boolean)
    is
-      use type Interfaces.Unsigned_64;
       Val : Interfaces.Unsigned_64 := 0;
       Retry_Count : Natural := 0;
       Hard_Ok : Boolean := False;

@@ -11,7 +11,7 @@ with Schild_Process_Manager;
 with Schild_Badge_Epoch;
 with Schild_Framebuffer;
 with Schild_Server_Init;      --  Server policy self-test.
-with Schild_Server_Security_Policy; --  MLS Bell-LaPadula policy.
+ -- MLS Bell-LaPadula policy.
 with Schild_Interrupt_Init;   --  Install IDT/IRQ handlers.
 with Schild_Net_Init;         --  Network stack (firewall/filter/limiter).
 with Schild_Net_Stack;        -- Stage 7.9: TCP/IP + HTTP dispatcher

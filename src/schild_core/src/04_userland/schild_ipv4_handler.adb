@@ -14,7 +14,6 @@ package body Schild_Ipv4_Handler with SPARK_Mode => On is
       Valid  : out Boolean)
    is
       IHL : Unsigned_8;
-      use type Unsigned_16; use type Unsigned_32;
    begin
       Valid := False;
       -- Fully initialize the OUT record so early returns (invalid IHL /
@@ -132,7 +131,6 @@ package body Schild_Ipv4_Handler with SPARK_Mode => On is
          Put_U16 (Unsigned_16 (Shift_Right (V, 16) and 65535));
          Put_U16 (Unsigned_16 (V and 65535));
       end Put_U32;
-      use type Unsigned_16;
    begin
       Hdr.Version_IHL := 16#45#;
       Hdr.DSCP_ECN    := 0;
@@ -205,4 +203,3 @@ package body Schild_Ipv4_Handler with SPARK_Mode => On is
    end Build_Ipv4_Frame;
 
 end Schild_Ipv4_Handler;
-

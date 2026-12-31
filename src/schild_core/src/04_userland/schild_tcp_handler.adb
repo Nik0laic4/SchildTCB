@@ -1,6 +1,5 @@
 -- Schild TCB Stage 7.9: TCP Handler — body
 with System; with Interfaces;
-with Schild_Uart_Driver; with Schild_Ipv4_Handler;
 
 package body Schild_Tcp_Handler with SPARK_Mode => On, Refined_State => (Entropy_State => Entropy_Counter) is
    use Interfaces;
@@ -79,7 +78,6 @@ package body Schild_Tcp_Handler with SPARK_Mode => On, Refined_State => (Entropy
       Tcp_Len : constant Unsigned_16 := Hdr_Len + Unsigned_16 (Payload'Length);
       Sum : Unsigned_32 := 0;
       W   : Unsigned_16;
-      use type Unsigned_32;
    begin
       -- Pseudo-header (high/low 16-bit words via modular arithmetic).
       Sum := Sum + (Src_IP / 65536);
@@ -134,7 +132,6 @@ package body Schild_Tcp_Handler with SPARK_Mode => On, Refined_State => (Entropy
       Sum : Unsigned_32 := 0;
       W   : Unsigned_16;
       I   : Integer := Seg'First;
-      use type Unsigned_32;
    begin
       -- Pseudo-header (RFC 793): addresses, zero, protocol, TCP length.
       Sum := Sum + (Src_IP / 65536);
@@ -194,7 +191,6 @@ package body Schild_Tcp_Handler with SPARK_Mode => On, Refined_State => (Entropy
          Put_U16 (Unsigned_16 (Shift_Right (V, 16) and 65535));
          Put_U16 (Unsigned_16 (V and 65535));
       end Put_U32;
-      use type Unsigned_32;
    begin
       Hdr.Src_Port   := HTTP_Port;
       Hdr.Dst_Port   := Conn.Client_Port;
@@ -229,7 +225,6 @@ package body Schild_Tcp_Handler with SPARK_Mode => On, Refined_State => (Entropy
       Payload : in Byte_Array; Reply_Buf : out Byte_Array;
       Reply_Len : out Unsigned_16; Has_Data : out Boolean)
    is
-      use type Unsigned_16; use type Unsigned_32;
    begin
       Has_Data := False;
       Reply_Len := 0;

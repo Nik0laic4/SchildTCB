@@ -1,6 +1,6 @@
 -- Schild TCB Stage 7.9: HTTP Server — body
 with System; with Interfaces;
-with Schild_Uart_Driver; with Schild_Schild_Fs; with Schild_Http_Core;
+with Schild_Schild_Fs; with Schild_Http_Core;
 
 package body Schild_Http_Server with SPARK_Mode => Off is
    use Interfaces;

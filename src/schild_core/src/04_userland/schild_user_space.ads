@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 with Schild_Mmu_Overseer; use Schild_Mmu_Overseer;
 
 package Schild_User_Space with

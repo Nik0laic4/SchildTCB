@@ -3,7 +3,6 @@
 
 --  Schild TCB - UART driver (16550 COM1 at 0x3F8).
 
-with Interfaces;
 with Schild_Platform_Config;
 
 package Schild_Uart_Driver with

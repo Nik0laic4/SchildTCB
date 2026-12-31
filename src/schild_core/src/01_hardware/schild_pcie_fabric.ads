@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 with Schild_Pcie_Bar_Guard;
 
 package Schild_Pcie_Fabric with

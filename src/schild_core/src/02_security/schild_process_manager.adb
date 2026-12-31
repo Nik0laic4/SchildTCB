@@ -10,7 +10,6 @@ package body Schild_Process_Manager with
   SPARK_Mode => On
 is
 
-   use type Interfaces.Unsigned_32;
 
    ----------------
    -- Find_Free_Slot --

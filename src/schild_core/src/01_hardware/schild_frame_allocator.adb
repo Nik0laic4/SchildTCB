@@ -1,5 +1,5 @@
 with Interfaces;              use Interfaces;
-with Schild_Mmu_Overseer;     use Schild_Mmu_Overseer;
+with Schild_Mmu_Overseer;
 with Schild_Frame_Deallocator; use Schild_Frame_Deallocator;
 
 package body Schild_Frame_Allocator with

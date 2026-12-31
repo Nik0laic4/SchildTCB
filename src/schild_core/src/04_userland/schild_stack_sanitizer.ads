@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 
 package Schild_Stack_Sanitizer with
   SPARK_Mode => Off  --  Scaffold (H99): not implemented, not in TCB, excluded from proof.

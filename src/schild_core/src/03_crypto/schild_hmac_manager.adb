@@ -1,7 +1,7 @@
 pragma Spark_Mode (On);
 
 with Interfaces;
-use Interfaces; --  Unsigned_32 for the HMAC key-block words.
+ -- Unsigned_32 for the HMAC key-block words.
 
 package body Schild_Hmac_Manager is
 

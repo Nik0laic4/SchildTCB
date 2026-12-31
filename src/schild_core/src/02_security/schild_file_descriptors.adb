@@ -9,7 +9,6 @@ with Interfaces;
 package body Schild_File_Descriptors with
   SPARK_Mode => On
 is
-   use type Interfaces.Unsigned_32;
 
    ---------------
    -- Open_Descriptor --

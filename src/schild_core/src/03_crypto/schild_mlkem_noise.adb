@@ -3,7 +3,7 @@
 
 pragma Spark_Mode (On);
 
-with Schild_Mlkem_Sym; use Schild_Mlkem_Sym;
+with Schild_Mlkem_Sym;
 with Schild_Mlkem_Cbd; use Schild_Mlkem_Cbd;
 with Schild_Mlkem_Ntt;
 

@@ -1,4 +1,3 @@
-with Interfaces; use Interfaces;
 with Schild_Smp_Spinlock;
 with Schild_Ipi_Vector_Guard;
 

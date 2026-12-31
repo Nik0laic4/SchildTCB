@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 
 package Schild_Huge_Page_Mapper with
   SPARK_Mode => On

@@ -1,5 +1,4 @@
-with Interfaces; use Interfaces;
-with Schild_Ecc_Validator; use Schild_Ecc_Validator;
+with Interfaces;
 
 package Schild_Ecdh_Manager with
   SPARK_Mode => On

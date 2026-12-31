@@ -10,7 +10,6 @@
 --  bitfield width at startup (see the boot smoke test) and is a compile-time
 --  constant here.
 
-with Interfaces; use Interfaces;
 
 package Schild_Badge_Epoch
   with SPARK_Mode => On

@@ -4,6 +4,7 @@
 --  Schild TCB - UART driver body (16550 COM1).
 --  Wraps outb for register access and delegates string output to C helpers.
 
+with Interfaces;
 with System;
 with System.Machine_Code;
 

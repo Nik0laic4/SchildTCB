@@ -1,7 +1,7 @@
 -- Schild TCB e1000e Driver — TX + RX rings, packet send
 with System; with System.Storage_Elements; with System.Machine_Code; with Interfaces;
 
-with Schild_Uart_Driver; with Schild_Pci_Scanner; with Schild_Platform_Config;
+with Schild_Pci_Scanner; with Schild_Platform_Config;
 
 package body Schild_E1000e with SPARK_Mode => Off is
    use Interfaces;

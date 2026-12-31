@@ -3,7 +3,7 @@
 
 pragma Spark_Mode (On);
 
-with Schild_Mlkem_Ntt_Reduce; use Schild_Mlkem_Ntt_Reduce;
+with Schild_Mlkem_Ntt_Reduce;
 
 package body Schild_Mlkem_Msg is
 

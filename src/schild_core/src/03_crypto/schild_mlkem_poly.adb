@@ -3,7 +3,7 @@
 
 pragma Spark_Mode (On);
 
-with Interfaces; use Interfaces;
+with Interfaces;
 
 package body Schild_Mlkem_Poly is
 

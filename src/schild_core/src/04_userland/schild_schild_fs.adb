@@ -1,6 +1,6 @@
 -- Schild TCB SchildFS — Minimal Read-Only Filesystem
 with System; with Interfaces;
-with Schild_Nvme; with Schild_Uart_Driver;
+with Schild_Nvme;
 with Schild_Fs_Core;
 with Schild_HMAC_SHA256;
 

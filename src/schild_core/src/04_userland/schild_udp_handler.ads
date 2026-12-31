@@ -1,4 +1,4 @@
-with Interfaces; use Interfaces;
+with Interfaces;
 with Schild_Net_Filter; use Schild_Net_Filter;
 
 package Schild_Udp_Handler with
