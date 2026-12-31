@@ -181,6 +181,10 @@ witness = "QEMU power-cut injection (axioms D1-D4)"
 body = "on_proved"
 witness = "structure proof (reachability + frame axiom); witness serialization, real format in linchpin #3 format layer"
 
+[tier_b.units.Schild_Fs_Allocator]
+body = "on_proved"
+witness = "CoW = P3 (Allocate never returns a reachable block); per-level pools + admission = next sub-artifacts"
+
 [tier_b.units.Schild_Fs_Root_Model]
 body = "off_ledgered"
 witness = "17/17 draft proof on witness tree (/tmp/fs_root); real proof in linchpin #3"

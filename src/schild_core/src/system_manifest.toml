@@ -2093,6 +2093,17 @@ dir = "src/05_fs"
 files = ["schild_disk_model.ads", "schild_disk_model.adb"]
 
 [[module]]
+name = "schild_fs_allocator"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "t580"
+spark = "On"
+witness = "CoW = P3 (Allocate never returns a reachable block); per-level pools + admission = next sub-artifacts"
+dir = "src/05_fs"
+files = ["schild_fs_allocator.ads", "schild_fs_allocator.adb"]
+
+[[module]]
 name = "schild_fs_root_model"
 kind = "core"
 tier = "B"
