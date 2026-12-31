@@ -40,6 +40,8 @@ cd "$ROOT"
 export PATH="$HOME/.alire/bin:$PATH"
 GNAT_BIN="$(ls -1d "$HOME"/.local/share/alire/toolchains/gnat_native_*/bin 2>/dev/null | tail -1)"
 export PATH="$GNAT_BIN:$PATH"
+GPR_BIN="$(ls -1d "$HOME"/.local/share/alire/toolchains/gprbuild_*/bin 2>/dev/null | tail -1)"
+export PATH="$GPR_BIN:$PATH"
 export GPR_PROJECT_PATH="$HOME/.alire/share/gnatcoverage/gnatcov_rts:$HOME/.alire/share/gpr"
 
 PROJ="${KAT}_Cov"
