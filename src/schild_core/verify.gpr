@@ -18,4 +18,9 @@ project Verify is
                  "schild_launch_model.adb",
                  "schild_watchdog.adb",
                  "schild_root_task.adb");
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa");
+   end Compiler;
+
 end Verify;
