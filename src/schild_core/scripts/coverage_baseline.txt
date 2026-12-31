@@ -1,0 +1,11 @@
+# Per-module statement-coverage floor (%).  Modules NOT listed must stay at
+# 100%; document any honest residual here (unreachable defensive branch,
+# hardware driver) instead of lowering the gate globally.
+# Format: <module> <floor%>
+schild_mldsa_poly 98
+schild_mldsa_sample 95
+schild_mldsa_sign 98
+schild_mlkem_pv 97
+schild_mtf 93
+schild_sha256_compress 98
+schild_timer 0

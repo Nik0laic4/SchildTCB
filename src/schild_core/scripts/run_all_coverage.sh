@@ -16,6 +16,9 @@ GNAT_BIN="$(ls -1d "$HOME"/.local/share/alire/toolchains/gnat_native_*/bin 2>/de
 [ -n "$GNAT_BIN" ] && export PATH="$GNAT_BIN:$PATH"
 export GPR_PROJECT_PATH="$HOME/.alire/share/gnatcoverage/gnatcov_rts:$HOME/.alire/share/gpr"
 
+SUMMARY="$(mktemp "${TMPDIR:-/tmp}/schild_coverage.XXXXXX")"
+trap 'rm -f "$SUMMARY"' EXIT
+
 run_one () {
   local kat="$1" main="$2" srcdir="$3"; shift 3
   SRC_DIR="$srcdir" bash scripts/run_coverage.sh "$kat" "$main" "$@" \
@@ -45,7 +48,39 @@ run_one () {
   m=$1; p=$2; sub(/%/,"",p);
   if (!(m in best) || p+0 > best[m]) best[m]=p+0;
 } END {
-  for (m in best) printf "%-28s %d%%\n", m, best[m];
-}' | sort
+  for (m in best) printf "%s %d\n", m, best[m];
+}' | sort > "$SUMMARY"
+
+# human-readable summary for the log
+awk '{ printf "%-28s %d%%\n", $1, $2 }' "$SUMMARY"
 
 echo "== end coverage summary =="
+
+# ---- coverage gate -----------------------------------------------------------
+# Per-module floor: a module absent from the baseline must hold 100%; the honest
+# residuals (unreachable defensive branches, hardware drivers) are pinned in
+# scripts/coverage_baseline.txt.  Any regression below the floor fails the job.
+BASELINE="scripts/coverage_baseline.txt"
+fail=0
+
+while read -r module pct; do
+  [ -z "$module" ] && continue
+  floor="$(awk -v m="$module" '$1 == m { print $2; exit }' "$BASELINE")"
+  floor="${floor:-100}"
+  if [ "$pct" -lt "$floor" ]; then
+    printf 'COVERAGE REGRESSION: %s = %s%% < floor %s%%\n' "$module" "$pct" "$floor" >&2
+    fail=1
+  fi
+done < "$SUMMARY"
+
+# defensive: a baseline module that no longer appears in the summary
+while read -r module _floor; do
+  [ -z "$module" ] && continue
+  case "$module" in \#*) continue ;; esac
+  if ! awk -v m="$module" '$1 == m { found=1 } END { exit !found }' "$SUMMARY"; then
+    printf 'COVERAGE REGRESSION: %s missing from summary (baseline floor %s)\n' "$module" "${_floor:-?}" >&2
+    fail=1
+  fi
+done < "$BASELINE"
+
+exit "$fail"

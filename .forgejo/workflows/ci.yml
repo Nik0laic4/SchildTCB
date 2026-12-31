@@ -133,9 +133,10 @@ jobs:
           cd src/schild_core
           bash scripts/check_metrics_consistency.sh
 
-  # gnatcov statement coverage of every host KAT.  Informational: it reports
-  # per-module stmt coverage; the honest residuals (unreachable defensive
-  # branches, hardware drivers) are documented in the coverage scripts.
+  # gnatcov statement coverage of every host KAT, gated by a per-module floor.
+  # Modules absent from scripts/coverage_baseline.txt must hold 100%; the honest
+  # residuals (unreachable defensive branches, hardware drivers) are pinned
+  # there.  A regression below the floor fails the job.
   coverage:
     runs-on: docker
     steps:
