@@ -123,7 +123,7 @@ is
    is
       Old_Table    : constant Cap_Table := Table;
       Is_Descendant : constant array (Cap_Index) of Boolean :=
-        (for I in Cap_Index => Is_Derived_From (Old_Table, I, Slot));
+        [for I in Cap_Index => Is_Derived_From (Old_Table, I, Slot)];
    begin
       --  Establish (over the frozen entry table) that strict derivation is
       --  closed upward: the parent of a strict descendant is Slot itself or

@@ -54,7 +54,7 @@ is
       Phys_Addr => 0, Size_Bits => 0);
 
    type Cap_Table is array (Cap_Index) of Cap_Node;
-   Init_Table : constant Cap_Table := (others => Null_Node);
+   Init_Table : constant Cap_Table := [others => Null_Node];
 
    procedure Cap_Mint
      (Table    : in out Cap_Table;
