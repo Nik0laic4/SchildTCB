@@ -35,13 +35,21 @@ is
    --  key first (RFC 2104, step 1).
    type HMAC_Key is array (0 .. 63) of Unsigned_8;
 
-   --  SHA-256 of an arbitrary-length message (FIPS 180-4).
-   function SHA256 (Data : Byte_Array) return SHA256_Hash;
+   --  SHA-256 of an arbitrary-length message (FIPS 180-4).  The length is
+   --  bounded so the block-index arithmetic (B-1)*64 cannot overflow a 32-bit
+   --  Integer; 2**30 bytes is far beyond any boot-manager message.
+   function SHA256 (Data : Byte_Array) return SHA256_Hash
+   with
+     Pre => Data'Length <= 2**30;
 
    --  HMAC-SHA256 (RFC 2104 / FIPS 198-1) of arbitrary-length key and message.
+   --  Both lengths are bounded for the same overflow reason as SHA256 (a key
+   --  longer than 64 bytes is hashed via SHA256 first).
    function HMAC_SHA256
      (Key  : Byte_Array;
-      Data : Byte_Array) return SHA256_Hash;
+      Data : Byte_Array) return SHA256_Hash
+   with
+     Pre => Data'Length <= 2**30 and Key'Length <= 2**30;
 
    --  Legacy entry point retained for the A/B Boot Manager: HMAC-SHA256 over
    --  the Msg_Bytes most-significant bytes of Message (big-endian), using a

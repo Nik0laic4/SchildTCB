@@ -8,7 +8,7 @@
 with Schild_Sha256_Compress; use Schild_Sha256_Compress;
 
 package body Schild_HMAC_SHA256
-  with SPARK_Mode => Off
+  with SPARK_Mode => On
 is
    subtype U64 is Unsigned_64;
    subtype U8  is Unsigned_8;
@@ -57,17 +57,24 @@ is
       Full : constant Natural := Data'Length / 64;
       Tail : constant Natural := Data'Length mod 64;
    begin
-      --  Whole 64-byte blocks.
-      for B in 1 .. Full loop
-         declare
-            Blk : U8_Array_64;
-         begin
-            for I in 1 .. 64 loop
-               Blk (I - 1) := Data (Data'First + (B - 1) * 64 + (I - 1));
-            end loop;
-            Compress_Bytes (Blk, S);
-         end;
-      end loop;
+      --  Whole 64-byte blocks.  A direct range (no block-index multiplication)
+      --  keeps the index arithmetic linear for the provers; J tracks the byte
+      --  position within the current 64-byte block.
+      declare
+         Blk : U8_Array_64 := [others => 0];
+         J   : Natural := 0;
+      begin
+         for I in Integer range 0 .. Full * 64 - 1 loop
+            pragma Loop_Invariant (J in 0 .. 63);
+            pragma Loop_Invariant (I in 0 .. Full * 64 - 1);
+            Blk (J) := Data (Data'First + I);
+            J := J + 1;
+            if J = 64 then
+               Compress_Bytes (Blk, S);
+               J := 0;
+            end if;
+         end loop;
+      end;
 
       --  Padding: append 0x80, zero-fill, then the 64-bit bit length. If the
       --  remaining bytes would occupy positions 56..63 of a block, a second
@@ -123,7 +130,7 @@ is
       Ipad : U8_Array_64;
       Opad : U8_Array_64;
       Inner : SHA256_Hash;
-      Inner_Bytes : U8_Array_32;
+      Inner_Bytes : U8_Array_32 := [others => 0];
       St : U32_Array_8;
    begin
       for I in 0 .. 63 loop
@@ -176,8 +183,9 @@ is
             end loop;
          end;
       else
-         for I in 1 .. Key'Length loop
-            Kpad (I - 1) := Key (Key'First + I - 1);
+         for I in Key'Range loop
+            pragma Loop_Invariant (I - Key'First <= 63);
+            Kpad (I - Key'First) := Key (I);
          end loop;
       end if;
 
