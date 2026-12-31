@@ -4,7 +4,7 @@
 with System; with Interfaces; with Schild_Net_Types;
 with Schild_Uart_Driver; with Schild_E1000e;
 with Schild_Arp_Handler; with Schild_Ipv4_Handler;
-with Schild_Tcp_Handler; with Schild_Http_Server;
+with Schild_Tcp_Handler; with Schild_Udp_Handler; with Schild_Http_Server;
 with Schild_Net_Core;   with Schild_Net_Glue;
 
 package body Schild_Net_Stack with SPARK_Mode => Off is
@@ -71,6 +71,7 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
    procedure Handle_Ipv4 (Rx_Buf : E; Rx_Len : Unsigned_16);
    procedure Handle_Icmp (Rx_Buf : E; Ipv4_Res : Schild_Ipv4_Handler.Ipv4_Result; Ipv4_Raw : B);
    procedure Handle_Tcp  (Rx_Buf : E; Ipv4_Res : Schild_Ipv4_Handler.Ipv4_Result; Ipv4_Raw : B);
+   procedure Handle_Udp  (Rx_Buf : E; Ipv4_Res : Schild_Ipv4_Handler.Ipv4_Result; Ipv4_Raw : B);
 
    procedure Init is
       Msg : constant String := "[NET] Stack ready. Listening on :80";
@@ -217,6 +218,13 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
             C_Putln (M'Address, M'Length);
          end;
          Handle_Tcp (Rx_Buf, Ipv4_Res, Ipv4_Raw);
+      elsif Ipv4_Hdr.Proto = Schild_Ipv4_Handler.Proto_UDP then
+         declare
+            M : constant String := "[NET] RX UDP" & ASCII.CR & ASCII.LF;
+         begin
+            C_Putln (M'Address, M'Length);
+         end;
+         Handle_Udp (Rx_Buf, Ipv4_Res, Ipv4_Raw);
       end if;
    end Handle_Ipv4;
 
@@ -248,6 +256,45 @@ package body Schild_Net_Stack with SPARK_Mode => Off is
          Schild_E1000e.Send_Packet (Tx_Buf, Icmp_Len);
       end;
    end Handle_Icmp;
+
+   procedure Handle_Udp (Rx_Buf : E; Ipv4_Res : Schild_Ipv4_Handler.Ipv4_Result;
+                         Ipv4_Raw : B) is
+      POff : constant Integer := Integer (Ipv4_Res.Payload_Off);
+      PLen : constant Integer := Integer (Ipv4_Res.Payload_Len);
+   begin
+      --  A UDP header is 8 bytes; drop shorter payloads so the parse stays
+      --  inside the received frame (Process_Udp_Datagram Pre: length >= 8).
+      if PLen < 8 then
+         declare
+            M : constant String := "[UDP] parse FAIL len=" & ASCII.CR & ASCII.LF;
+         begin
+            C_Putln (M'Address, M'Length);
+            C_Log_Hex32 (Unsigned_32 (PLen));
+         end;
+         return;
+      end if;
+      declare
+         Udp_Raw  : B (0 .. PLen - 1);
+         Passport : Schild_Udp_Handler.Udp_Header_Passport;
+         Udp_OK   : Boolean;
+      begin
+         for J in Udp_Raw'Range loop Udp_Raw (J) := Ipv4_Raw (POff + J); end loop;
+         Schild_Udp_Handler.Process_Udp_Datagram (Udp_Raw, Passport, Udp_OK);
+         if Udp_OK then
+            declare
+               M : constant String := "[UDP] ok" & ASCII.CR & ASCII.LF;
+            begin
+               C_Putln (M'Address, M'Length);
+            end;
+         else
+            declare
+               M : constant String := "[UDP] len FAIL" & ASCII.CR & ASCII.LF;
+            begin
+               C_Putln (M'Address, M'Length);
+            end;
+         end if;
+      end;
+   end Handle_Udp;
 
    procedure Handle_Tcp (Rx_Buf : E; Ipv4_Res : Schild_Ipv4_Handler.Ipv4_Result;
                          Ipv4_Raw : B) is
