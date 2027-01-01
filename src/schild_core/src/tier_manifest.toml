@@ -173,6 +173,10 @@ witness = "boot smoke test"
 body = "on_proved"
 witness = "run_hmac_kat.sh (NIST KAT); body On + proved (77d5878); compression via Schild_Sha256_Compress (on_proved)"
 
+[tier_b.units.Schild_Crc32]
+body = "on_proved"
+witness = "CRC-32/ISO-HDLC primitive (reflected poly 0xEDB88320); extracted from Schild_Fs_Core; body On + proved via prove_fs.gpr (prove_fs.sh)"
+
 [tier_b.units.Schild_Disk_Model]
 body = "on_proved"
 witness = "planned, not run: QEMU crash-injection harness absent; only AWUN/AWUPF=0 measured on T580 (SPEC §2.3)"
@@ -188,6 +192,10 @@ witness = "CoW = P3 (Allocate never returns a reachable block) + per-level pools
 [tier_b.units.Schild_Fs_Root_Model]
 body = "on_proved"
 witness = "concrete two-tree A/B root: real Decode_Tree_Root (=Block_Index(S(0))), two-tree Root_Invariant, Commit proved 123 checks / 0 unproved (crash-consistency safety + liveness) against Schild_Fs_Tree; trusted Pre L1 CoW / L2 non-torn / L3 round-trip / L4 new-tree-valid-once-flushed / FMT superblock-slots-reserved (proved by blockio/format layer, step 3)"
+
+[tier_b.units.Schild_Fs_Blockio]
+body = "on_proved"
+witness = "block I/O layer: Checksum (D4 torn-detected) + Write_Verified (L2 non-torn write-verify-retry) + Encode/Decode_Tree_Root (L3 round-trip, byte 0 = root) + ghost Read_Volatile; proved 155 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
 
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"

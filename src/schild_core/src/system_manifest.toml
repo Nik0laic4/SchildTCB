@@ -2082,6 +2082,17 @@ dir = "src/04_userland"
 files = ["schild_user_vfs.ads", "schild_user_vfs.adb"]
 
 [[module]]
+name = "schild_crc32"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "t580"
+spark = "On"
+witness = "CRC-32/ISO-HDLC primitive (reflected poly 0xEDB88320); extracted from Schild_Fs_Core; body On + proved via prove_fs.gpr (prove_fs.sh)"
+dir = "src/05_fs"
+files = ["schild_crc32.ads", "schild_crc32.adb"]
+
+[[module]]
 name = "schild_disk_model"
 kind = "core"
 tier = "B"
@@ -2102,6 +2113,17 @@ spark = "On"
 witness = "CoW = P3 (Allocate never returns a reachable block) + per-level pools (Allocate_Pool from own pool, §5.2) + admission control (Reserve formula + Can_Admit, §4.4)"
 dir = "src/05_fs"
 files = ["schild_fs_allocator.ads", "schild_fs_allocator.adb"]
+
+[[module]]
+name = "schild_fs_blockio"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "t580"
+spark = "On"
+witness = "block I/O layer: Checksum (D4 torn-detected) + Write_Verified (L2 non-torn write-verify-retry) + Encode/Decode_Tree_Root (L3 round-trip, byte 0 = root) + ghost Read_Volatile; proved 155 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
+dir = "src/05_fs"
+files = ["schild_fs_blockio.ads", "schild_fs_blockio.adb"]
 
 [[module]]
 name = "schild_fs_root_model"
