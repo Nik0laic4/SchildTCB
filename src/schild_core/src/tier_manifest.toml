@@ -170,12 +170,12 @@ body = "off_ledgered"
 witness = "boot smoke test"
 
 [tier_b.units.Schild_HMAC_SHA256]
-body = "off_ledgered"
-witness = "run_hmac_kat.sh"
+body = "on_proved"
+witness = "run_hmac_kat.sh (NIST KAT); body On + proved (77d5878); compression via Schild_Sha256_Compress (on_proved)"
 
 [tier_b.units.Schild_Disk_Model]
 body = "on_proved"
-witness = "QEMU power-cut injection (axioms D1-D4)"
+witness = "planned, not run: QEMU crash-injection harness absent; only AWUN/AWUPF=0 measured on T580 (SPEC §2.3)"
 
 [tier_b.units.Schild_Fs_Tree]
 body = "on_proved"

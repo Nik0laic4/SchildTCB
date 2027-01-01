@@ -1441,10 +1441,10 @@ files = ["schild_hmac_manager.ads", "schild_hmac_manager.adb"]
 name = "schild_hmac_sha256"
 kind = "core"
 tier = "B"
-body = "off_ledgered"
+body = "on_proved"
 platform = "t580"
 spark = "On"
-witness = "run_hmac_kat.sh"
+witness = "run_hmac_kat.sh (NIST KAT); body On + proved (77d5878); compression via Schild_Sha256_Compress (on_proved)"
 dir = "src/03_crypto"
 files = ["schild_hmac_sha256.ads", "schild_hmac_sha256.adb"]
 
@@ -2088,7 +2088,7 @@ tier = "B"
 body = "on_proved"
 platform = "t580"
 spark = "On"
-witness = "QEMU power-cut injection (axioms D1-D4)"
+witness = "planned, not run: QEMU crash-injection harness absent; only AWUN/AWUPF=0 measured on T580 (SPEC §2.3)"
 dir = "src/05_fs"
 files = ["schild_disk_model.ads", "schild_disk_model.adb"]
 

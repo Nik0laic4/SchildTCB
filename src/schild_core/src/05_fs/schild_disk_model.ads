@@ -5,8 +5,9 @@
 --
 -- This is the TRUSTED seam the crash-consistency proof (P1) reasons against.
 -- The axioms D1-D4 are the Post-conditions here, NOT theorems: they are the
--- abstraction of the NVMe device behaviour and are witnessed (QEMU crash
--- injection + real power-cut; see SchildTCB_FS_v1_plan.md section 2).
+-- abstraction of the NVMe device behaviour.  The crash-injection witness is
+-- PLANNED (QEMU power-cut harness), not yet run; only AWUN/AWUPF=0 is measured
+-- on T580 (see SchildTCB_FS_v1_plan.md section 2).
 --
 -- Two-layer state models the write-back cache directly:
 --   * Durable  — survives Crash (the medium);
