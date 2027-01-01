@@ -220,13 +220,11 @@ FS-демон — Tier B, **не** часть Верифицированного
 `SEL4_PRIMARY=1` грузится под QEMU: ядро seL4 + root-задача Ada + MLS-сервер +
 NetServer, при этом NetServer держит свой **VSpace/CSpace** и получает e1000e
 IRQ через notification (`[S8.2] NetServer VSpace: OK`, `[S8.3] e1000e IRQ: OK`).
-Примечание (обновлено 2027-01-01): T580 грузит **seL4** `sel4_primary.iso`, лог
+Примечание: T580 грузит **seL4** `sel4_primary.iso`, лог
 root-задачи выводится на GOP-framebuffer через `seL4-framebuffer.patch`
 (Multiboot2 tag type 5) + `seL4-framebuffer-console.patch` (рендер в GOP).
 Standalone `schild_os.iso` — bare-metal **validation oracle** (те же драйверы/
-цепочка без seL4), сохраняется до полного parity (ROADMAP §4). Прежнее
-утверждение «seL4 — только QEMU, T580 грузит standalone» (2026-08-17, §7)
-предшествует framebuffer-патчам и устарело.
+цепочка без seL4), сохраняется до полного parity (ROADMAP §4).
 
 **Crash-containment продемонстрирован.** TCB NetServer привязан к fault
 *endpoint* (non-MCS seL4 отвергает notification fault handler как CapFault),
