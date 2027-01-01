@@ -199,7 +199,11 @@ witness = "block I/O layer: Checksum (D4 torn-detected) + Write_Verified (L2 non
 
 [tier_b.units.Schild_Fs_CoW]
 body = "on_proved"
-witness = "L4 discharge (CoW replacement): Flush_Preserves_All_Valid (old tree survives a flush of disjoint non-torn blocks) + Flush_Establishes_New_Tree_Valid (new tree valid once flushed); proved 7 checks / 0 unproved via prove_fs.gpr (prove_fs.sh); residual — the structural fact (new-tree blocks subset pending union old) is the inode/allocator layer's job"
+witness = "L4 discharge (CoW replacement): Flush_Preserves_All_Valid (old tree survives a flush of disjoint non-torn blocks) + Flush_Establishes_New_Tree_Valid (new tree valid once flushed); proved 7 checks / 0 unproved via prove_fs.gpr (prove_fs.sh); residual — the structural fact (new-tree blocks subset pending union old)"
+
+[tier_b.units.Schild_Fs_Inode]
+body = "on_proved"
+witness = "inode layer building blocks: Copy_With_Child + Reach_Child_Closure + Reach_Frame_Disjoint proved (3 lemmas). The STRUCTURAL FACT (new-tree blocks subset pending union old, the residual of L4) is a TRUSTED residual — proof-hostile reachability over arrays (SPARK_PROOF_TECHNIQUES.md §10/F5b), assumed not proved; Coq/Isabelle next"
 
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"
