@@ -905,6 +905,53 @@ begin
       end;
    end if;
 
+   -- PWR power-cut witness (D2 flush=durable / D4 torn / D1-lost).  The FS
+   -- daemon owns NVMe and does the marker I/O; op=10 (SELFTEST-only) returns a
+   -- packed status that we decode and print here — the root task owns the
+   -- framebuffer, so the [PWR] markers must come from here.
+   if FS_EP_Slot > 0 then
+      declare
+         R  : Word := Schild_Sel4_Syscall.Call_IPC
+           (Schild_Slot_Map.Root_FS_EP_Badged_Slot, 10, 0);
+         M  : constant Word := Schild_Sel4_Syscall.Read_IPC_MR0;
+         D2 : constant Word := M and 3;
+         D1 : constant Word := (M / 4) and 3;
+         D4 : constant Word := (M / 16) and 3;
+      begin
+         if M = 16#FFFF_FFFF# then
+            Put_Str ("[PWR] NVMe not ready (replyinfo=");
+            Put_Hex (R);
+            Put_Str (")" & ASCII.CR & ASCII.LF);
+         else
+            if D2 = 0 then
+               Put_Str ("[PWR] wrote+flushed" & ASCII.CR & ASCII.LF);
+            elsif D2 = 1 then
+               Put_Str ("[PWR] readback: DURABLE" & ASCII.CR & ASCII.LF);
+            elsif D2 = 2 then
+               Put_Str ("[PWR] readback: TORN" & ASCII.CR & ASCII.LF);
+            else
+               Put_Str ("[PWR] D2="); Put_Hex (D2); Put_Str (ASCII.CR & ASCII.LF);
+            end if;
+            if D1 = 0 then
+               Put_Str ("[PWR] wrote-unflushed" & ASCII.CR & ASCII.LF);
+            elsif D1 = 1 then
+               Put_Str ("[PWR] unflushed: LOST" & ASCII.CR & ASCII.LF);
+            elsif D1 = 2 then
+               Put_Str ("[PWR] unflushed: SURVIVED" & ASCII.CR & ASCII.LF);
+            else
+               Put_Str ("[PWR] D1="); Put_Hex (D1); Put_Str (ASCII.CR & ASCII.LF);
+            end if;
+            if D4 = 0 then
+               Put_Str ("[PWR] torn: DETECTED" & ASCII.CR & ASCII.LF);
+            elsif D4 = 1 then
+               Put_Str ("[PWR] torn: MISSED" & ASCII.CR & ASCII.LF);
+            else
+               Put_Str ("[PWR] D4="); Put_Hex (D4); Put_Str (ASCII.CR & ASCII.LF);
+            end if;
+         end if;
+      end;
+   end if;
+
    -- H82: persist the audit trail now that the FS daemon owns NVMe and is
    -- mounted (it ran at Stage 7.2 before storage was ready — that is exactly
    -- why the old direct call silently failed).  Persist writes the snapshot

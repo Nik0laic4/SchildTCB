@@ -38,6 +38,7 @@ extern u32 schild_fs_get_entry(u32 index);
 extern u32 schild_fs_is_mounted(void);
 extern u32 schild_fs_is_read_only(void);
 extern u32 schild_fs_delete(u32 name_len);
+extern u32 schild_fs_pwr_witness(void);
 
 _Static_assert(sizeof(schild_recv_mr) == SCHILD_IPC_MR_BYTES,  "recv MR window must be 32 bytes");
 _Static_assert(sizeof(schild_reply_mr) == SCHILD_IPC_MR_BYTES, "reply MR window must be 32 bytes");
@@ -97,6 +98,9 @@ static void fs_dispatch(u64 op, u64 a, u64 b, u64 c,
         result = (u64) schild_fs_delete((u32)a);
         break;
 #ifdef SCHILD_SELFTEST
+    case 10: /* PWR power-cut witness (D2/D4/D1-lost) -> packed status in MR[0]. */
+        result = (u64) schild_fs_pwr_witness();
+        break;
     case 99: /* Crash-containment test: reply first, then fault on unmapped
               * 0xFFFFF000 so seL4 delivers a #PF to the FS fault endpoint. */
         result = 0;

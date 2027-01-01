@@ -29,6 +29,7 @@ package Schild_Fs_Server with SPARK_Mode => Off is
    Op_Is_Mounted  : constant := 7;
    Op_Is_Read_Only: constant := 8;
    Op_Delete      : constant := 9;
+   Op_Pwr_Witness : constant := 10;   -- PWR power-cut witness (SELFTEST-only)
    Op_Fault_Test  : constant := 99;
 
    -- M19: single source of truth for the per-op byte-buffer size (the shared
@@ -120,5 +121,16 @@ package Schild_Fs_Server with SPARK_Mode => Off is
 
    function Fs_Is_Read_Only return Interfaces.Unsigned_32;
    pragma Export (C, Fs_Is_Read_Only, "schild_fs_is_read_only");
+
+   -- PWR power-cut witness (D2 flush=durable / D4 torn / D1-lost markers on
+   -- LBA 2048/2049/2050). SELFTEST-only: fs_daemon.c gates op=10 behind
+   -- SCHILD_SELFTEST. Mirrors the standalone PWR block in schild_kernel_entry.
+   -- Returns a packed status; the root task decodes it and prints [PWR] markers:
+   --   bits 0-1: D2  (0 = wrote+flushed, 1 = durable, 2 = torn)
+   --   bits 2-3: D1  (0 = wrote-unflushed, 1 = lost, 2 = survived)
+   --   bits 4-5: D4  (0 = torn detected, 1 = torn missed)
+   --   16#FFFF_FFFF# = NVMe not ready.
+   function Fs_Pwr_Witness return Interfaces.Unsigned_32;
+   pragma Export (C, Fs_Pwr_Witness, "schild_fs_pwr_witness");
 
 end Schild_Fs_Server;

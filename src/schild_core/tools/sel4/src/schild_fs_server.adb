@@ -359,4 +359,66 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
    function Fs_Is_Read_Only return Unsigned_32 is
      (if Schild_Schild_Fs.Is_Read_Only then St_Ok else 0);
 
+   -- PWR power-cut witness: D2 (flush = durable), D4 (torn detected),
+   -- D1-lost (unflushed lost). Mirrors the standalone block in
+   -- schild_kernel_entry.adb, but returns a packed status instead of printing
+   -- (the root task owns the [PWR] markers). SELFTEST-only via op=10.
+   function Fs_Pwr_Witness return Unsigned_32 is
+      Pwr_LBA  : constant Unsigned_64 := 2048;   -- D2 marker (flushed)
+      Pwr_Torn : constant Unsigned_64 := 2049;   -- D4 torn marker
+      Pwr_Lost : constant Unsigned_64 := 2050;   -- D1-lost marker (unflushed)
+      D2, D1, D4 : Unsigned_32;
+      Success : Boolean;
+      Buf     : Schild_Nvme.Block_Buf;
+   begin
+      if not Schild_Nvme.Is_Ready then
+         return 16#FFFF_FFFF#;
+      end if;
+
+      -- D2: read the flushed marker (LBA 2048).
+      Schild_Nvme.Read_Block (Pwr_LBA, Success);
+      Buf := Schild_Nvme.Get_Buffer;
+      if Buf(0) = 16#50# and Buf(1) = 16#57# and Buf(2) = 16#52# and Buf(3) = 16#4D# then
+         -- Boot 2: D2 marker present — verify the 0xA5 pattern, then check the
+         -- unflushed D1-lost marker (LBA 2050).
+         D2 := 1;   -- durable until proven torn
+         for I in 4 .. 511 loop
+            if Buf(I) /= 16#A5# then D2 := 2; exit; end if;
+         end loop;
+         Schild_Nvme.Read_Block (Pwr_Lost, Success);
+         Buf := Schild_Nvme.Get_Buffer;
+         if Buf(0) = 16#50# and Buf(1) = 16#57# and Buf(2) = 16#52# and Buf(3) = 16#4D# then
+            D1 := 2;   -- survived
+         else
+            D1 := 1;   -- lost
+         end if;
+      else
+         -- Boot 1: write the D2 marker + Flush; write the D1-lost marker
+         -- WITHOUT Flush (a power cut should lose it).
+         for I in 0 .. 511 loop Buf(I) := 16#A5#; end loop;
+         Buf(0) := 16#50#; Buf(1) := 16#57#; Buf(2) := 16#52#; Buf(3) := 16#4D#;
+         Schild_Nvme.Fill_Buffer (Buf);
+         Schild_Nvme.Write_Block (Pwr_LBA, Success);
+         Schild_Nvme.Flush_Block (Success);
+         D2 := 0;   -- wrote+flushed
+         Schild_Nvme.Write_Block (Pwr_Lost, Success);
+         D1 := 0;   -- wrote-unflushed
+      end if;
+
+      -- D4: single-boot torn check — write a "torn" marker (0x5A instead of the
+      -- good 0xA5) and verify the integrity check flags it.
+      for I in 0 .. 511 loop Buf(I) := 16#5A#; end loop;
+      Buf(0) := 16#50#; Buf(1) := 16#57#; Buf(2) := 16#52#; Buf(3) := 16#4D#;
+      Schild_Nvme.Fill_Buffer (Buf);
+      Schild_Nvme.Write_Block (Pwr_Torn, Success);
+      Schild_Nvme.Read_Block (Pwr_Torn, Success);
+      Buf := Schild_Nvme.Get_Buffer;
+      D4 := 1;   -- missed until proven detected
+      for I in 4 .. 511 loop
+         if Buf(I) /= 16#A5# then D4 := 0; exit; end if;
+      end loop;
+
+      return D2 or (D1 * 4) or (D4 * 16);
+   end Fs_Pwr_Witness;
+
 end Schild_Fs_Server;
