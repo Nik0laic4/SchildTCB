@@ -214,7 +214,7 @@ def inject_traceability(path, metrics, sha):
         f.write(new_text)
 
 
-def check_mode(metrics, sha):
+def check_mode():
     """Gate (Ф3): fail if the artifacts pin different commit SHAs.
 
     The SHA and numbers are written together by generate_metrics.py; if some
@@ -222,7 +222,8 @@ def check_mode(metrics, sha):
     exactly the "three-layer drift" class.  The SHA is always one commit behind
     HEAD by construction, so this checks consistency, not freshness.  Only the
     metrics region is considered (textbook prose legitimately cites other
-    commits)."""
+    commits).  Does NOT require obj/proof/metrics.json (that only exists in the
+    full-sweep job), so it runs in any CI job."""
     import re
     shas = set()
     missing = []
@@ -266,12 +267,12 @@ def check_mode(metrics, sha):
 
 
 def main():
+    if "--check" in sys.argv:
+        return check_mode()
     metrics_path = os.path.join(ROOT_DIR, "obj", "proof", "metrics.json")
     with open(metrics_path, encoding="utf-8") as f:
         metrics = json.load(f)
     sha = commit_sha()
-    if "--check" in sys.argv:
-        return check_mode(metrics, sha)
     for artifact, lang in ARTIFACTS.items():
         block = render(metrics, sha, lang)
         inject(os.path.join(REPO_ROOT, artifact), block)
