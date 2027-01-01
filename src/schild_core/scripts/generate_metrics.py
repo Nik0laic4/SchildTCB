@@ -139,6 +139,78 @@ def render(metrics, sha, lang):
     return f"{header}\n{line}\n{tier_line}\n\n{t['accounting']}\n{MARKER_END}"
 
 
+def render_svg(metrics, sha, lang):
+    """Render the module-ledger composition as a self-contained SVG.
+
+    The textbook's old chart_tiers_*.png hand-baked stale numbers; this SVG is
+    regenerated from metrics.json alongside the METRICS block, so it cannot
+    drift. A referenced .svg file (not inline SVG) is what GitHub/Codeberg
+    render in markdown."""
+    labels = {
+        "en": {
+            "title": "Module ledger", "swept": "swept",
+            "proved": "proved", "skipped": "skipped",
+            "no_output": "no-output", "not_proved": "not-proved",
+            "scaffold": "scaffold excluded",
+            "src": "auto-generated from metrics.json",
+        },
+        "ru": {
+            "title": "Учёт модулей", "swept": "прогнано",
+            "proved": "доказано", "skipped": "skipped",
+            "no_output": "no-output", "not_proved": "не доказано",
+            "scaffold": "scaffold исключено",
+            "src": "автогенерация из metrics.json",
+        },
+    }[lang]
+    swept = metrics["swept"]
+    segs = [
+        ("proved", metrics["proved"], "#2e7d32", "#ffffff"),
+        ("skipped", metrics["skipped"], "#9e9e9e", "#ffffff"),
+        ("no_output", metrics["no_output"], "#90caf9", "#1a1a1a"),
+        ("not_proved", metrics["not_proved"], "#e53935", "#ffffff"),
+        ("scaffold", metrics["scaffold_excluded"], "#cfd8dc", "#1a1a1a"),
+    ]
+    W = 680
+    bx, by, bw, bh = 24, 62, 632, 44
+    parts = []
+    x = bx
+    for name, count, color, text_fill in segs:
+        if count <= 0:
+            continue
+        w = bw * count / swept
+        parts.append(
+            f'<rect x="{x:.2f}" y="{by}" width="{w:.2f}" height="{bh}" fill="{color}"/>'
+        )
+        if w >= 34:
+            parts.append(
+                f'<text x="{x + w / 2:.2f}" y="{by + bh / 2 + 5}" '
+                f'font-family="Arial, sans-serif" font-size="14" fill="{text_fill}" '
+                f'text-anchor="middle">{count}</text>'
+            )
+        x += w
+    ly = by + bh + 30
+    for i, (name, count, color, _text_fill) in enumerate(segs):
+        cy = ly + i * 24
+        parts.append(f'<rect x="{bx}" y="{cy}" width="14" height="14" fill="{color}"/>')
+        parts.append(
+            f'<text x="{bx + 22}" y="{cy + 12}" font-family="Arial, sans-serif" '
+            f'font-size="14" fill="#1a1a1a">{labels[name]}: {count}</text>'
+        )
+    H = ly + len(segs) * 24 + 8
+    title = f'{labels["title"]} — {labels["swept"]}: {swept}'
+    sub = f'commit `{sha}` · {labels["src"]}'
+    head = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
+        f'viewBox="0 0 {W} {H}" role="img" aria-label="{title}">\n'
+        f'<rect x="0" y="0" width="{W}" height="{H}" fill="#ffffff"/>\n'
+        f'<text x="{bx}" y="32" font-family="Arial, sans-serif" font-size="16" '
+        f'font-weight="bold" fill="#1a1a1a">{title}</text>\n'
+        f'<text x="{bx}" y="50" font-family="Arial, sans-serif" font-size="12" '
+        f'fill="#666666">{sub}</text>\n'
+    )
+    return head + "\n".join(parts) + "\n</svg>\n"
+
+
 def inject(path, block):
     with open(path, encoding="utf-8") as f:
         text = f.read()
@@ -255,6 +327,22 @@ def check_mode():
     else:
         missing.append("docs/technical/TRACEABILITY.md")
 
+    for asset in (
+        "docs/methodology/textbook_assets/chart_tiers_en.svg",
+        "docs/methodology/textbook_assets/chart_tiers_ru.svg",
+    ):
+        path = os.path.join(REPO_ROOT, asset)
+        if not os.path.exists(path):
+            missing.append(asset)
+            continue
+        with open(path, encoding="utf-8", errors="replace") as f:
+            svg_text = f.read()
+        m = re.search(r"commit `([0-9a-f]+)`", svg_text)
+        if m:
+            shas.add(m.group(1))
+        else:
+            missing.append(asset)
+
     if missing:
         for a in missing:
             print(f"METRICS DRIFT: {a} has no metrics commit/snapshot marker")
@@ -281,6 +369,15 @@ def main():
     print("updated docs/index.html")
     inject_traceability(os.path.join(REPO_ROOT, "docs", "technical", "TRACEABILITY.md"), metrics, sha)
     print("updated docs/technical/TRACEABILITY.md")
+    for asset, lang in (
+        ("docs/methodology/textbook_assets/chart_tiers_en.svg", "en"),
+        ("docs/methodology/textbook_assets/chart_tiers_ru.svg", "ru"),
+    ):
+        path = os.path.join(REPO_ROOT, asset)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(render_svg(metrics, sha, lang))
+        print(f"updated {asset}")
     return 0
 
 
