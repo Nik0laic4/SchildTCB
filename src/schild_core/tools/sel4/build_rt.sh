@@ -158,6 +158,7 @@ for spec in \
      ../../src/04_userland/schild_arp_handler \
      ../../src/04_userland/schild_ipv4_handler \
      ../../src/04_userland/schild_tcp_handler \
+     ../../src/04_userland/schild_udp_handler \
      ../../src/04_userland/schild_http_core \
      ../../src/04_userland/schild_http_server \
      ../../src/04_userland/schild_fs_core \
@@ -268,7 +269,7 @@ done
 "$TOOL/ld" -T src/daemon_linker.ld -o "$OBJ/netserver.elf" \
     "$OBJ/netserver.o" "$OBJ/netserver_c.o" \
     "$OBJ/schild_net_server.o" "$OBJ/schild_e1000e.o" \
-    "$OBJ/schild_arp_handler.o" "$OBJ/schild_ipv4_handler.o" "$OBJ/schild_tcp_handler.o" \
+    "$OBJ/schild_arp_handler.o" "$OBJ/schild_ipv4_handler.o" "$OBJ/schild_tcp_handler.o" "$OBJ/schild_udp_handler.o" \
     "$OBJ/schild_http_core.o" "$OBJ/schild_http_server.o" "$OBJ/schild_net_stack.o" "$OBJ/schild_net_config.o" \
     "$OBJ/schild_net_core.o" "$OBJ/schild_net_glue.o" \
     "$OBJ/schild_pci_scanner.o" "$OBJ/schild_net_runtime.o" "$OBJ/schild_sha256_compress.o" "$OBJ/schild_hmac_sha256.o" \
@@ -316,6 +317,7 @@ done
     "$OBJ/schild_arp_handler.o" \
     "$OBJ/schild_ipv4_handler.o" \
     "$OBJ/schild_tcp_handler.o" \
+    "$OBJ/schild_udp_handler.o" \
     "$OBJ/schild_http_core.o" \
     "$OBJ/schild_http_server.o" \
     "$OBJ/schild_fs_core.o" \
@@ -373,6 +375,7 @@ echo "  [RT] root_task.elf: $(wc -c < root_task.elf) bytes"
     "$OBJ/schild_arp_handler.o" \
     "$OBJ/schild_ipv4_handler.o" \
     "$OBJ/schild_tcp_handler.o" \
+    "$OBJ/schild_udp_handler.o" \
     "$OBJ/schild_http_core.o" \
     "$OBJ/schild_http_server.o" \
     "$OBJ/schild_fs_core.o" \
