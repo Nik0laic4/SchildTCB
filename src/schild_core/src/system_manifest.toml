@@ -2107,10 +2107,10 @@ files = ["schild_fs_allocator.ads", "schild_fs_allocator.adb"]
 name = "schild_fs_root_model"
 kind = "core"
 tier = "B"
-body = "off_ledgered"
+body = "on_proved"
 platform = "t580"
-spark = "On (spec) / Off (body)"
-witness = "17/17 draft proof on witness tree (/tmp/fs_root); real proof in linchpin #3"
+spark = "On"
+witness = "concrete two-tree A/B root: real Decode_Tree_Root (=Block_Index(S(0))), two-tree Root_Invariant, Commit proved 123 checks / 0 unproved (crash-consistency safety + liveness) against Schild_Fs_Tree; trusted Pre L1 CoW / L2 non-torn / L3 round-trip / L4 new-tree-valid-once-flushed / FMT superblock-slots-reserved (proved by blockio/format layer, step 3)"
 dir = "src/05_fs"
 files = ["schild_fs_root_model.ads", "schild_fs_root_model.adb"]
 
@@ -2121,7 +2121,7 @@ tier = "B"
 body = "on_proved"
 platform = "t580"
 spark = "On"
-witness = "structure proof (reachability + frame axiom); witness serialization, real format in linchpin #3 format layer"
+witness = "structure proof (reachability + frame axiom); real serialization (Kind_Of reads type tag, Children_Of reads child list); Decode_Tree_Root (root slot) = root model"
 dir = "src/05_fs"
 files = ["schild_fs_tree.ads", "schild_fs_tree.adb"]
 

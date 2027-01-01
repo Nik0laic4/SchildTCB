@@ -186,8 +186,8 @@ body = "on_proved"
 witness = "CoW = P3 (Allocate never returns a reachable block) + per-level pools (Allocate_Pool from own pool, §5.2) + admission control (Reserve formula + Can_Admit, §4.4)"
 
 [tier_b.units.Schild_Fs_Root_Model]
-body = "off_ledgered"
-witness = "17/17 draft proof on witness tree (/tmp/fs_root); real proof in linchpin #3"
+body = "on_proved"
+witness = "concrete two-tree A/B root: real Decode_Tree_Root (=Block_Index(S(0))), two-tree Root_Invariant, Commit proved 123 checks / 0 unproved (crash-consistency safety + liveness) against Schild_Fs_Tree; trusted Pre L1 CoW / L2 non-torn / L3 round-trip / L4 new-tree-valid-once-flushed / FMT superblock-slots-reserved (proved by blockio/format layer, step 3)"
 
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"
