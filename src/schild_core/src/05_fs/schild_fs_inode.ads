@@ -55,4 +55,20 @@ package Schild_Fs_Inode with SPARK_Mode => On is
                          (if I /= R_new then After.Content (I) = Before.Content (I))),
           Post => Reach_Up_To (Before, R, Depth) = Reach_Up_To (After, R, Depth);
 
+   -- FMT discharge: superblock slots 0 and 1 are never reachable from a tree,
+   -- provided the format reserves them (no non-Data node points to 0 or 1) and
+   -- the tree root is itself not 0 or 1.  Proved by induction on Depth.
+   procedure Reserved_Not_Reachable
+     (D : in Durable_State; R : Block_Index; Depth : Natural)
+     with Ghost,
+          Subprogram_Variant => (Decreases => Depth),
+          Pre  => R /= 0 and R /= 1
+                  and (for all I in Block_Index =>
+                         (if Kind_Of (D.Content (I)) /= Data then
+                            (for all J in 1 .. Max_Entries =>
+                               Children_Of (D.Content (I)) (J) /= 0
+                               and Children_Of (D.Content (I)) (J) /= 1))),
+          Post => not Reach_Up_To (D, R, Depth) (0)
+                  and not Reach_Up_To (D, R, Depth) (1);
+
 end Schild_Fs_Inode;

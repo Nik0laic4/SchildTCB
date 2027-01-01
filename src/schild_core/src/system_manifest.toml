@@ -2143,7 +2143,7 @@ tier = "B"
 body = "on_proved"
 platform = "t580"
 spark = "On"
-witness = "inode layer building blocks: Copy_With_Child + Reach_Child_Closure + Reach_Frame_Disjoint proved (3 lemmas). The STRUCTURAL FACT (new-tree blocks subset pending union old, the residual of L4) is a TRUSTED residual — proof-hostile reachability over arrays (SPARK_PROOF_TECHNIQUES.md §10/F5b), assumed not proved; Coq/Isabelle next"
+witness = "inode layer building blocks: Copy_With_Child + Reach_Child_Closure + Reach_Frame_Disjoint + Reserved_Not_Reachable (FMT discharge: superblock slots 0,1 not reachable) proved (4 lemmas). The STRUCTURAL FACT (new-tree blocks subset pending union old, the residual of L4) is a TRUSTED residual — proof-hostile reachability over arrays (SPARK_PROOF_TECHNIQUES.md §10/F5b), assumed not proved; Coq/Isabelle next"
 dir = "src/05_fs"
 files = ["schild_fs_inode.ads", "schild_fs_inode.adb"]
 
