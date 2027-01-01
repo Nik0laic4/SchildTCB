@@ -277,6 +277,13 @@ jobs:
           cd src/schild_core
           SKIP_BUILD=1 SCHILD_PROFILE=public bash scripts/run_net_test_x86.sh
 
+      - name: FS power-cut witness (seL4 FS daemon, D2/D4)
+        env:
+          QEMU_TIMEOUT: "90"
+        run: |
+          cd src/schild_core
+          bash scripts/fs_power_cut_seL4_test.sh
+
       - name: Upload serial log
         if: always()
         uses: actions/upload-artifact@v7
