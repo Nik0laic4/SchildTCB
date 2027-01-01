@@ -214,11 +214,64 @@ def inject_traceability(path, metrics, sha):
         f.write(new_text)
 
 
+def check_mode(metrics, sha):
+    """Gate (Ф3): fail if the artifacts pin different commit SHAs.
+
+    The SHA and numbers are written together by generate_metrics.py; if some
+    artifacts were regenerated and others were not, they pin different SHAs —
+    exactly the "three-layer drift" class.  The SHA is always one commit behind
+    HEAD by construction, so this checks consistency, not freshness.  Only the
+    metrics region is considered (textbook prose legitimately cites other
+    commits)."""
+    import re
+    shas = set()
+    missing = []
+
+    def metrics_sha(text):
+        start = text.find("<!-- METRICS:START")
+        end = text.find("<!-- METRICS:END -->")
+        if start == -1 or end == -1:
+            return None
+        m = re.search(r"commit `([0-9a-f]+)`", text[start:end])
+        return m.group(1) if m else None
+
+    for artifact in ARTIFACTS:
+        path = os.path.join(REPO_ROOT, artifact)
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        s = metrics_sha(text)
+        if s:
+            shas.add(s)
+        else:
+            missing.append(artifact)
+
+    tr_path = os.path.join(REPO_ROOT, "docs", "technical", "TRACEABILITY.md")
+    with open(tr_path, encoding="utf-8", errors="replace") as f:
+        tr = f.read()
+    m = re.search(r"snapshot @ `([0-9a-f]+)`", tr)
+    if m:
+        shas.add(m.group(1))
+    else:
+        missing.append("docs/technical/TRACEABILITY.md")
+
+    if missing:
+        for a in missing:
+            print(f"METRICS DRIFT: {a} has no metrics commit/snapshot marker")
+        return 1
+    if len(shas) > 1:
+        print(f"METRICS DRIFT: artifacts pin different commits: {sorted(shas)}")
+        return 1
+    print(f"generate_metrics --check: consistent (commit {sorted(shas)})")
+    return 0
+
+
 def main():
     metrics_path = os.path.join(ROOT_DIR, "obj", "proof", "metrics.json")
     with open(metrics_path, encoding="utf-8") as f:
         metrics = json.load(f)
     sha = commit_sha()
+    if "--check" in sys.argv:
+        return check_mode(metrics, sha)
     for artifact, lang in ARTIFACTS.items():
         block = render(metrics, sha, lang)
         inject(os.path.join(REPO_ROOT, artifact), block)

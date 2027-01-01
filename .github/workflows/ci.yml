@@ -96,6 +96,17 @@ jobs:
           cd src/schild_core
           python3 scripts/report_system_manifest.py --check
 
+      # Trust-bookkeeping gates (audit 2027-01-01 Ф1–Ф4 recurrence prevention):
+      # witness honesty, proof-project CI wiring, manifest↔code body mode, metric drift.
+      - name: Trust-bookkeeping gates (witness / proof-CI / manifest-mode / metrics)
+        run: |
+          set -e
+          cd src/schild_core
+          bash scripts/check_witness.sh
+          bash scripts/check_proof_ci.sh
+          bash scripts/check_manifest_mode.sh
+          python3 scripts/generate_metrics.py --check
+
       - name: Syscall MR-marshalling fuzz (libFuzzer smoke)
         run: |
           cd src/schild_core/tools/sel4/fuzz

@@ -162,7 +162,7 @@ body = "on_proved"
 body = "on_proved"
 
 [tier_b.units.Schild_Elf_Loader]
-body = "off_ledgered"
+body = "on_proved"
 witness = "boot smoke test"
 
 [tier_b.units.Schild_Sel4_BootInfo]
