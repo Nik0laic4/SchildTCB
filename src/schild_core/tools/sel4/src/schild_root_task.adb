@@ -40,6 +40,9 @@ procedure Schild_Root_Task with SPARK_Mode => On is
    Config_Fault_Slot : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.Config_Fault_Slot;
    -- H93: FS daemon endpoint (fault arrives on Fault_Slot = Root_Fault_EP, badge 0xE3).
    FS_EP_Slot        : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.FS_EP_Slot;
+   -- PWR witness packed status: computed EARLY (op=10, before the op=99
+   -- containment fault restarts the FS daemon), printed LATE (no scrollback).
+   Pwr_Status        : Word := 16#FFFF_FFFF#;
    -- B.6: shared timeout-fault endpoint (budget overrun -> seL4_Fault_Timeout).
    Timeout_EP_Slot   : Schild_Sel4_Syscall.Cap_Ref := Schild_Slot_Map.Timeout_EP_Slot;
    -- H82: audit logger hoisted so Persist can run after the FS daemon launches.
@@ -905,49 +908,20 @@ begin
       end;
    end if;
 
-   -- PWR power-cut witness (D2 flush=durable / D4 torn / D1-lost).  The FS
-   -- daemon owns NVMe and does the marker I/O; op=10 (SELFTEST-only) returns a
-   -- packed status that we decode and print here — the root task owns the
-   -- framebuffer, so the [PWR] markers must come from here.
+   -- PWR witness (op=10): run it EARLY while the FS daemon is still healthy —
+   -- the op=99 containment test below faults/restarts it, so op=10 must NOT run
+   -- at the very end.  Store the packed status; print [PWR] late.
+   Pwr_Status := 16#FFFF_FFFF#;
    if FS_EP_Slot > 0 then
       declare
-         R  : Word := Schild_Sel4_Syscall.Call_IPC
+         R : Word := Schild_Sel4_Syscall.Call_IPC
            (Schild_Slot_Map.Root_FS_EP_Badged_Slot, 10, 0);
-         M  : constant Word := Schild_Sel4_Syscall.Read_IPC_MR0;
-         D2 : constant Word := M and 3;
-         D1 : constant Word := (M / 4) and 3;
-         D4 : constant Word := (M / 16) and 3;
       begin
-         if M = 16#FFFF_FFFF# then
-            Put_Str ("[PWR] NVMe not ready (replyinfo=");
+         Pwr_Status := Schild_Sel4_Syscall.Read_IPC_MR0;
+         if Pwr_Status = 16#FFFF_FFFF# then
+            Put_Str ("[PWR] early: NVMe not ready (replyinfo=");
             Put_Hex (R);
             Put_Str (")" & ASCII.CR & ASCII.LF);
-         else
-            if D2 = 0 then
-               Put_Str ("[PWR] wrote+flushed" & ASCII.CR & ASCII.LF);
-            elsif D2 = 1 then
-               Put_Str ("[PWR] readback: DURABLE" & ASCII.CR & ASCII.LF);
-            elsif D2 = 2 then
-               Put_Str ("[PWR] readback: TORN" & ASCII.CR & ASCII.LF);
-            else
-               Put_Str ("[PWR] D2="); Put_Hex (D2); Put_Str (ASCII.CR & ASCII.LF);
-            end if;
-            if D1 = 0 then
-               Put_Str ("[PWR] wrote-unflushed" & ASCII.CR & ASCII.LF);
-            elsif D1 = 1 then
-               Put_Str ("[PWR] unflushed: LOST" & ASCII.CR & ASCII.LF);
-            elsif D1 = 2 then
-               Put_Str ("[PWR] unflushed: SURVIVED" & ASCII.CR & ASCII.LF);
-            else
-               Put_Str ("[PWR] D1="); Put_Hex (D1); Put_Str (ASCII.CR & ASCII.LF);
-            end if;
-            if D4 = 0 then
-               Put_Str ("[PWR] torn: DETECTED" & ASCII.CR & ASCII.LF);
-            elsif D4 = 1 then
-               Put_Str ("[PWR] torn: MISSED" & ASCII.CR & ASCII.LF);
-            else
-               Put_Str ("[PWR] D4="); Put_Hex (D4); Put_Str (ASCII.CR & ASCII.LF);
-            end if;
          end if;
       end;
    end if;
@@ -1190,6 +1164,47 @@ begin
    Put_Str (ASCII.CR & ASCII.LF);
 
    Schild_Sel4_Syscall.Dump_Net_Msi;
+
+   -- PWR power-cut witness: print the packed status captured EARLY (op=10 ran
+   -- right after the FS selftest, before the op=99 containment fault restarts
+   -- the FS daemon).  The root task owns the framebuffer, so the [PWR] markers
+   -- print here, last (the framebuffer has no scrollback).
+   declare
+      M  : constant Word := Pwr_Status;
+      D2 : constant Word := M and 3;
+      D1 : constant Word := (M / 4) and 3;
+      D4 : constant Word := (M / 16) and 3;
+   begin
+      if M = 16#FFFF_FFFF# then
+         Put_Str ("[PWR] NVMe not ready" & ASCII.CR & ASCII.LF);
+      else
+            if D2 = 0 then
+               Put_Str ("[PWR] wrote+flushed" & ASCII.CR & ASCII.LF);
+            elsif D2 = 1 then
+               Put_Str ("[PWR] readback: DURABLE" & ASCII.CR & ASCII.LF);
+            elsif D2 = 2 then
+               Put_Str ("[PWR] readback: TORN" & ASCII.CR & ASCII.LF);
+            else
+               Put_Str ("[PWR] D2="); Put_Hex (D2); Put_Str (ASCII.CR & ASCII.LF);
+            end if;
+            if D1 = 0 then
+               Put_Str ("[PWR] wrote-unflushed" & ASCII.CR & ASCII.LF);
+            elsif D1 = 1 then
+               Put_Str ("[PWR] unflushed: LOST" & ASCII.CR & ASCII.LF);
+            elsif D1 = 2 then
+               Put_Str ("[PWR] unflushed: SURVIVED" & ASCII.CR & ASCII.LF);
+            else
+               Put_Str ("[PWR] D1="); Put_Hex (D1); Put_Str (ASCII.CR & ASCII.LF);
+            end if;
+            if D4 = 0 then
+               Put_Str ("[PWR] torn: DETECTED" & ASCII.CR & ASCII.LF);
+            elsif D4 = 1 then
+               Put_Str ("[PWR] torn: MISSED" & ASCII.CR & ASCII.LF);
+            else
+               Put_Str ("[PWR] D4="); Put_Hex (D4); Put_Str (ASCII.CR & ASCII.LF);
+            end if;
+         end if;
+      end;
 
    Put_Str ("==== Root Task ready ====" & ASCII.CR & ASCII.LF);
 

@@ -364,9 +364,9 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
    -- schild_kernel_entry.adb, but returns a packed status instead of printing
    -- (the root task owns the [PWR] markers). SELFTEST-only via op=10.
    function Fs_Pwr_Witness return Unsigned_32 is
-      Pwr_LBA  : constant Unsigned_64 := 2048;   -- D2 marker (flushed)
-      Pwr_Torn : constant Unsigned_64 := 2049;   -- D4 torn marker
-      Pwr_Lost : constant Unsigned_64 := 2050;   -- D1-lost marker (unflushed)
+      Pwr_LBA  : constant Unsigned_64 := 1900;   -- D2 marker (flushed)
+      Pwr_Torn : constant Unsigned_64 := 1901;   -- D4 torn marker
+      Pwr_Lost : constant Unsigned_64 := 1902;   -- D1-lost marker (unflushed)
       D2, D1, D4 : Unsigned_32;
       Success : Boolean;
       Buf     : Schild_Nvme.Block_Buf;
@@ -375,12 +375,12 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
          return 16#FFFF_FFFF#;
       end if;
 
-      -- D2: read the flushed marker (LBA 2048).
+      -- D2: read the flushed marker (LBA 1900).
       Schild_Nvme.Read_Block (Pwr_LBA, Success);
       Buf := Schild_Nvme.Get_Buffer;
       if Buf(0) = 16#50# and Buf(1) = 16#57# and Buf(2) = 16#52# and Buf(3) = 16#4D# then
          -- Boot 2: D2 marker present — verify the 0xA5 pattern, then check the
-         -- unflushed D1-lost marker (LBA 2050).
+         -- unflushed D1-lost marker (LBA 1902).
          D2 := 1;   -- durable until proven torn
          for I in 4 .. 511 loop
             if Buf(I) /= 16#A5# then D2 := 2; exit; end if;

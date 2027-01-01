@@ -382,8 +382,8 @@ begin
    if Schild_Nvme.Is_Ready then
       declare
          use Interfaces;
-         PWR_LBA   : constant Unsigned_64 := 2048;   -- D2 marker (flushed)
-         LOST_LBA  : constant Unsigned_64 := 2050;   -- D1-lost marker (unflushed)
+         PWR_LBA   : constant Unsigned_64 := 1900;   -- D2 marker (flushed)
+         LOST_LBA  : constant Unsigned_64 := 1902;   -- D1-lost marker (unflushed)
          Success   : Boolean;
          Buf       : Schild_Nvme.Block_Buf;
          Msg_Wrote : constant String := "[PWR] wrote+flushed";
@@ -397,7 +397,7 @@ begin
          Buf := Schild_Nvme.Get_Buffer;
          if Buf(0) = 16#50# and Buf(1) = 16#57# and Buf(2) = 16#52# and Buf(3) = 16#4D# then
             -- Boot 2 (D2 marker present): verify D2, then check the unflushed
-            -- D1-lost marker (LBA 2050) — it should have been lost on power cut.
+            -- D1-lost marker (LBA 1902) — it should have been lost on power cut.
             declare
                Ok : Boolean := True;
             begin
@@ -440,7 +440,7 @@ begin
    if Schild_Nvme.Is_Ready then
       declare
          use Interfaces;
-         T_LBA    : constant Unsigned_64 := 2049;
+         T_LBA    : constant Unsigned_64 := 1901;
          Success  : Boolean;
          Buf      : Schild_Nvme.Block_Buf;
          Msg_Det  : constant String := "[PWR] torn: DETECTED";

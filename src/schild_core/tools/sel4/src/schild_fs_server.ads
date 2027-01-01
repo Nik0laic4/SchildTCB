@@ -123,9 +123,12 @@ package Schild_Fs_Server with SPARK_Mode => Off is
    pragma Export (C, Fs_Is_Read_Only, "schild_fs_is_read_only");
 
    -- PWR power-cut witness (D2 flush=durable / D4 torn / D1-lost markers on
-   -- LBA 2048/2049/2050). SELFTEST-only: fs_daemon.c gates op=10 behind
-   -- SCHILD_SELFTEST. Mirrors the standalone PWR block in schild_kernel_entry.
-   -- Returns a packed status; the root task decodes it and prints [PWR] markers:
+   -- LBA 1900/1901/1902 — free GPT-gap, BEFORE boot-log@2000 and FS@2016; NOT
+   -- 2048 (boot counter / FS_END_LBA first-partition guard).  Called via op=10
+   -- (SELFTEST-only).  The root task must call it EARLY (before the op=99
+   -- containment fault restarts this daemon), store the packed status, and
+   -- print the [PWR] markers late (framebuffer has no scrollback).
+   -- Packed status bits (root task decodes + prints [PWR]):
    --   bits 0-1: D2  (0 = wrote+flushed, 1 = durable, 2 = torn)
    --   bits 2-3: D1  (0 = wrote-unflushed, 1 = lost, 2 = survived)
    --   bits 4-5: D4  (0 = torn detected, 1 = torn missed)
