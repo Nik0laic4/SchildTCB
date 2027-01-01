@@ -205,6 +205,10 @@ witness = "L4 discharge (CoW replacement): Flush_Preserves_All_Valid (old tree s
 body = "on_proved"
 witness = "inode layer building blocks: Copy_With_Child + Reach_Child_Closure + Reach_Frame_Disjoint + Reserved_Not_Reachable (FMT discharge: superblock slots 0,1 not reachable) proved (4 lemmas). The STRUCTURAL FACT (new-tree blocks subset pending union old, the residual of L4) is a TRUSTED residual — proof-hostile reachability over arrays (SPARK_PROOF_TECHNIQUES.md §10/F5b), assumed not proved; Coq/Isabelle next"
 
+[tier_b.units.Schild_Fs_Mount]
+body = "on_proved"
+witness = "mount checker (recovery entry): Decode_Generation (root sector bytes 1..8) + Mount — choose the A/B slot with a valid checksum and the highest generation; proved 4 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
+
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"
 witness = "fs smoke test"

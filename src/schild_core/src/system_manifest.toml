@@ -2148,6 +2148,17 @@ dir = "src/05_fs"
 files = ["schild_fs_inode.ads", "schild_fs_inode.adb"]
 
 [[module]]
+name = "schild_fs_mount"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "t580"
+spark = "On"
+witness = "mount checker (recovery entry): Decode_Generation (root sector bytes 1..8) + Mount — choose the A/B slot with a valid checksum and the highest generation; proved 4 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
+dir = "src/05_fs"
+files = ["schild_fs_mount.ads", "schild_fs_mount.adb"]
+
+[[module]]
 name = "schild_fs_root_model"
 kind = "core"
 tier = "B"
