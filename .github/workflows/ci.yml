@@ -117,6 +117,15 @@ jobs:
           cd src/schild_core
           bash scripts/verify_private.sh
 
+      # FS v1 core is proved by its own project (prove_fs.gpr), not linked into
+      # the ELF, so it needs its own gate (audit Ф2).  The full kernel sweep
+      # (prove_kernel.sh) also covers 05_fs, but only on push via spark-badge;
+      # this step gates the FS proof on every PR as well.
+      - name: SPARK verify FS v1 (disk/tree/allocator/root, Level 4)
+        run: |
+          cd src/schild_core
+          bash scripts/prove_fs.sh
+
   # Full 180-module SPARK Level-4 proof. It IS run on every push by
   # spark-badge.yml (workflow-status badge); this workflow_dispatch job keeps a
   # manual full-proof path that also uploads the proof report artifact.
