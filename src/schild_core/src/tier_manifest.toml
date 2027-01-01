@@ -195,7 +195,11 @@ witness = "concrete two-tree A/B root: real Decode_Tree_Root (=Block_Index(S(0))
 
 [tier_b.units.Schild_Fs_Blockio]
 body = "on_proved"
-witness = "block I/O layer: Checksum (D4 torn-detected) + Write_Verified (L2 non-torn write-verify-retry) + Encode/Decode_Tree_Root (L3 round-trip, byte 0 = root) + ghost Read_Volatile; proved 155 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
+witness = "block I/O layer: Checksum (D4 torn-detected) + Write_Verified (L2 non-torn write-verify-retry) + Encode/Decode_Tree_Root (L3 round-trip, byte 0 = root) + ghost Read_Volatile; body On + proved 15 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
+
+[tier_b.units.Schild_Fs_CoW]
+body = "on_proved"
+witness = "L4 discharge (CoW replacement): Flush_Preserves_All_Valid (old tree survives a flush of disjoint non-torn blocks) + Flush_Establishes_New_Tree_Valid (new tree valid once flushed); proved 7 checks / 0 unproved via prove_fs.gpr (prove_fs.sh); residual — the structural fact (new-tree blocks subset pending union old) is the inode/allocator layer's job"
 
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"

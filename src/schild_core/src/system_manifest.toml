@@ -2121,9 +2121,20 @@ tier = "B"
 body = "on_proved"
 platform = "t580"
 spark = "On"
-witness = "block I/O layer: Checksum (D4 torn-detected) + Write_Verified (L2 non-torn write-verify-retry) + Encode/Decode_Tree_Root (L3 round-trip, byte 0 = root) + ghost Read_Volatile; proved 155 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
+witness = "block I/O layer: Checksum (D4 torn-detected) + Write_Verified (L2 non-torn write-verify-retry) + Encode/Decode_Tree_Root (L3 round-trip, byte 0 = root) + ghost Read_Volatile; body On + proved 15 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
 dir = "src/05_fs"
 files = ["schild_fs_blockio.ads", "schild_fs_blockio.adb"]
+
+[[module]]
+name = "schild_fs_cow"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "t580"
+spark = "On"
+witness = "L4 discharge (CoW replacement): Flush_Preserves_All_Valid (old tree survives a flush of disjoint non-torn blocks) + Flush_Establishes_New_Tree_Valid (new tree valid once flushed); proved 7 checks / 0 unproved via prove_fs.gpr (prove_fs.sh); residual — the structural fact (new-tree blocks subset pending union old) is the inode/allocator layer's job"
+dir = "src/05_fs"
+files = ["schild_fs_cow.ads", "schild_fs_cow.adb"]
 
 [[module]]
 name = "schild_fs_root_model"
