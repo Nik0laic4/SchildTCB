@@ -208,7 +208,7 @@ if [ "${SEL4_PRIMARY:-0}" = "1" ]; then
       exit 1
    fi
 
-   rm -rf build/sel4_iso/boot/grub
+   rm -rf build/sel4_iso/boot
    mkdir -p build/sel4_iso/boot/grub
    cp chainloader.elf build/sel4_iso/boot/chainloader.elf
    cp "$SEL4_KERNEL" build/sel4_iso/boot/sel4_kernel.elf
