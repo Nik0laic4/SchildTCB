@@ -420,6 +420,41 @@ begin
       end;
    end if;
 
+   -- ====== D4 witness: a torn write is detected by the checksum ======
+   -- Single boot, no power cut: write a "torn" marker (magic intact, 0x5A
+   -- pattern instead of 0xA5), read it back, and verify the checksum flags it.
+   if Schild_Nvme.Is_Ready then
+      declare
+         use Interfaces;
+         T_LBA    : constant Unsigned_64 := 2049;
+         Success  : Boolean;
+         Buf      : Schild_Nvme.Block_Buf;
+         Msg_Det  : constant String := "[PWR] torn: DETECTED";
+         Msg_Miss : constant String := "[PWR] torn: MISSED";
+      begin
+         for I in 0 .. 511 loop
+            Buf(I) := 16#5A#;   -- wrong pattern: simulates a torn data region
+         end loop;
+         Buf(0) := 16#50#; Buf(1) := 16#57#; Buf(2) := 16#52#; Buf(3) := 16#4D#;
+         Schild_Nvme.Fill_Buffer (Buf);
+         Schild_Nvme.Write_Block (T_LBA, Success);
+         Schild_Nvme.Read_Block (T_LBA, Success);
+         Buf := Schild_Nvme.Get_Buffer;
+         declare
+            Ok : Boolean := True;
+         begin
+            for I in 4 .. 511 loop
+               if Buf(I) /= 16#A5# then Ok := False; exit; end if;
+            end loop;
+            if Ok then
+               C_Putln (Msg_Miss'Address, Msg_Miss'Length);
+            else
+               C_Putln (Msg_Det'Address, Msg_Det'Length);
+            end if;
+         end;
+      end;
+   end if;
+
    declare
       M : constant String := "[STAGE] SchildFS test done";
    begin

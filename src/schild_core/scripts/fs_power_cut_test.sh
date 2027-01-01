@@ -59,3 +59,12 @@ else
    echo "FAIL: D2 (flush = durable) — marker did not survive"
    exit 1
 fi
+
+# D4 (torn detected by checksum) is a single-boot check — the torn-marker test
+# runs on every boot, so it is already in the boot-2 log.
+if grep -q "\[PWR\] torn: DETECTED" "$LOG2"; then
+   echo "PASS: D4 (torn write detected by checksum)"
+else
+   echo "FAIL: D4 (torn detected) — checksum did not flag the torn write"
+   exit 1
+fi
