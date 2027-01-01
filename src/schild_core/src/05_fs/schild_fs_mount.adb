@@ -16,17 +16,22 @@ package body Schild_Fs_Mount with SPARK_Mode => On is
         Unsigned_64 (S (8)));
    end Decode_Generation;
 
-   function Mount (D : Durable_State) return Root_Slot is
-      A_Ok  : constant Boolean    := Is_Valid (D.Content (Root_A_Block));
-      B_Ok  : constant Boolean    := Is_Valid (D.Content (Root_B_Block));
-      A_Gen : constant Generation := Decode_Generation (D.Content (Root_A_Block));
-      B_Gen : constant Generation := Decode_Generation (D.Content (Root_B_Block));
+   function Mount_Choose (Sa, Sb : Sector) return Root_Slot is
+      A_Ok  : constant Boolean    := Is_Valid (Sa);
+      B_Ok  : constant Boolean    := Is_Valid (Sb);
+      A_Gen : constant Generation := Decode_Generation (Sa);
+      B_Gen : constant Generation := Decode_Generation (Sb);
    begin
       if A_Ok and then (not B_Ok or else A_Gen >= B_Gen) then
          return A;
       else
          return B;
       end if;
+   end Mount_Choose;
+
+   function Mount (D : Durable_State) return Root_Slot is
+   begin
+      return Mount_Choose (D.Content (Root_A_Block), D.Content (Root_B_Block));
    end Mount;
 
 end Schild_Fs_Mount;

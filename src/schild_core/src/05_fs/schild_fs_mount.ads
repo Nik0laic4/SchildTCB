@@ -30,6 +30,22 @@ package Schild_Fs_Mount with SPARK_Mode => On is
                    Shift_Left (Unsigned_64 (S (7)), 8) or
                    Unsigned_64 (S (8)));
 
+   -- Pure 2-sector choice: pick the root sector with a valid checksum and the
+   -- highest generation.  This is the reusable core for the concrete daemon,
+   -- which reads the two root sectors and calls this (the NVMe I/O stays in an
+   -- Off wrapper; this function is proved).
+   function Mount_Choose (Sa, Sb : Sector) return Root_Slot
+     with Pre  => Is_Valid (Sa) or Is_Valid (Sb),
+          Post => (Mount_Choose'Result = A
+                     and then Is_Valid (Sa)
+                     and then (if Is_Valid (Sb)
+                               then Decode_Generation (Sa) >= Decode_Generation (Sb)))
+                  or else
+                  (Mount_Choose'Result = B
+                     and then Is_Valid (Sb)
+                     and then (if Is_Valid (Sa)
+                               then Decode_Generation (Sb) >= Decode_Generation (Sa)));
+
    -- Mount: choose the active slot.  Pre: at least one root is checksum-valid.
    -- Post: the chosen root is checksum-valid, and its generation is >= the other
    -- root's generation whenever that one is also valid.
