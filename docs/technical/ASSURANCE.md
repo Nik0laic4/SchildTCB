@@ -225,11 +225,13 @@ verification artifact, standalone is the bare-metal artifact.** The
 `SEL4_PRIMARY=1` build boots under QEMU: seL4 kernel + Ada root task + MLS
 server + NetServer, with the NetServer holding its **own VSpace/CSpace** and
 receiving e1000e IRQ via notification (`[S8.2] NetServer VSpace: OK`,
-`[S8.3] e1000e IRQ: OK`). Note: `sel4_primary.iso` is a QEMU artifact — the
-seL4 kernel's Multiboot2 header requests no framebuffer, and the T580 has no
-serial port, so on real hardware the root task's serial log is invisible. The
-ThinkPad T580 boots the **standalone** `schild_os.iso` (boot.S requests the GOP
-framebuffer via Multiboot2 tag 5; full ECAM→NVMe→framebuffer→network chain).
+`[S8.3] e1000e IRQ: OK`). Note (updated 2027-01-01): the T580 boots the
+**seL4** `sel4_primary.iso`, with the root-task log on the GOP framebuffer via
+`seL4-framebuffer.patch` (Multiboot2 tag type 5) + `seL4-framebuffer-console.patch`
+(render to GOP). The standalone `schild_os.iso` is the bare-metal **validation
+oracle** — the same drivers/chain without seL4 — retained until full parity
+(ROADMAP §4). The earlier "seL4 is QEMU-only, T580 boots standalone" statement
+(2026-08-17, §7) predates the framebuffer patches and is superseded.
 
 **Crash-containment demonstrated.** The NetServer TCB is bound to a fault
 *endpoint* (non-MCS seL4 rejects a notification fault handler as a CapFault),
@@ -353,6 +355,13 @@ removes the remaining observational seam.
   5) and carries the full ECAM→NVMe→framebuffer→network chain. `build.sh`
   default restored to standalone (`SEL4_PRIMARY=0`); `sel4_primary.iso` is
   built explicitly with `SEL4_PRIMARY=1` for QEMU.
+
+  **Superseded (2026-10+):** the seL4 framebuffer patches
+  (`seL4-framebuffer.patch` + `seL4-framebuffer-console.patch`, Multiboot2 tag
+  type 5) made the seL4 root-task log visible on the T580, so the T580 now
+  boots `sel4_primary.iso` directly — see ROADMAP §1/W2 (`Root Task ready`,
+  seL4-NetServer HTTP on T580). The standalone `schild_os.iso` remains the
+  bare-metal validation oracle (ROADMAP §4).
 
 ---
 
