@@ -5,9 +5,11 @@
 # Boot 2 verifies the marker survived — D2: the Flush made it durable.
 #
 # Uses the bare-metal ISO (schild_os.iso, built with SCHILD_SELFTEST=1).  The
-# D1-lost / D3 axioms are NOT witnessed here: kill + cache=writeback does not
-# drop the host page cache (SPEC §2.3); they need a real power cut on T580 via a
-# managed outlet, tracked separately.
+# D1-lost / D3 axioms are NOT witnessed here (SPEC §5.1): QEMU `kill` does not
+# drop the host page cache, and on the T580 the internal NVMe never loses power
+# (two batteries — main + built-in — keep the volatile write cache alive), so
+# the unflushed marker reads SURVIVED in both cases.  A batteryless medium (or
+# a separately-powered NVMe) is required to see LOST and witness D1-lost/D3.
 
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -68,3 +70,8 @@ else
    echo "FAIL: D4 (torn detected) — checksum did not flag the torn write"
    exit 1
 fi
+
+# D1-lost (unflushed) marker — informational, not a PASS/FAIL.  SURVIVED here is
+# a constant (QEMU host cache; T580 battery), not a property of the FS.  On a
+# batteryless medium the same line must read LOST, which is the D1-lost witness.
+grep -E "\[PWR\] unflushed:" "$LOG2" | tail -1 || echo "[PWR] unflushed: (no marker)"

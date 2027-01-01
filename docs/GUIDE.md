@@ -48,7 +48,7 @@ cd src/schild_core
 ./build.sh
 ```
 
-Ожидаемый результат: `Ada: 184 objects, 0 errors` → `schild_os.elf` +
+Ожидаемый результат: `Ada: ... objects, 0 errors` (точное число объектов не фиксируется — зависит от числа модулей) → `schild_os.elf` +
 `schild_os.iso`. Сборка воспроизводима (`SOURCE_DATE_EPOCH`, `-fdebug-prefix-map`).
 
 ## 4. Шаг 2 — запуск в QEMU
