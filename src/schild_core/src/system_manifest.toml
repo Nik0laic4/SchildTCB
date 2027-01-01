@@ -2159,6 +2159,17 @@ dir = "src/05_fs"
 files = ["schild_fs_mount.ads", "schild_fs_mount.adb"]
 
 [[module]]
+name = "schild_fs_ops"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "t580"
+spark = "On"
+witness = "operations layer (top of stack): Read_Block — read-safety (a block reachable from the active tree returns valid content). Write path = CoW (allocator L1 + blockio Write_Verified L2 + Encode L3 + Commit) with the STRUCTURAL FACT (L4) as a trusted residual; proved 4 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
+dir = "src/05_fs"
+files = ["schild_fs_ops.ads", "schild_fs_ops.adb"]
+
+[[module]]
 name = "schild_fs_root_model"
 kind = "core"
 tier = "B"

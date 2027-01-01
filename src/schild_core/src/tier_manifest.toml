@@ -209,6 +209,10 @@ witness = "inode layer building blocks: Copy_With_Child + Reach_Child_Closure + 
 body = "on_proved"
 witness = "mount checker (recovery entry): Decode_Generation (root sector bytes 1..8) + Mount — choose the A/B slot with a valid checksum and the highest generation; proved 4 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
 
+[tier_b.units.Schild_Fs_Ops]
+body = "on_proved"
+witness = "operations layer (top of stack): Read_Block — read-safety (a block reachable from the active tree returns valid content). Write path = CoW (allocator L1 + blockio Write_Verified L2 + Encode L3 + Commit) with the STRUCTURAL FACT (L4) as a trusted residual; proved 4 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
+
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"
 witness = "fs smoke test"
