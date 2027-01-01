@@ -24,7 +24,7 @@
 | AS6 — syscall seam ABI | `seam_abi_test` (host) | host-KAT `seam-abi` PASS (msgInfo round-trip/clamp/offset) |
 | AS6 — spec | `SYSCALL_SEAM_ABI_SPEC.md` | (документ) |
 | H88 — MLS IPC gate | `Schild_MLS_Policy.Authorize_IPC_Levels` | run_tests `[H88]` root/eq/up/dn + C-демоны |
-| H99 — proof scope | scaffold-модули исключены | `prove_kernel` **224 swept / 214 in proof / 160 proved / 54 skipped / 0 not-proved / 10 scaffold** (snapshot @ `bea16cd`, автогенерация `generate_metrics.py`) |
+| H99 — proof scope | scaffold-модули исключены | `prove_kernel` **224 swept / 214 in proof / 160 proved / 54 skipped / 0 not-proved / 10 scaffold** (snapshot @ `a14509f`, автогенерация `generate_metrics.py`) |
 | C1 — ring-0 C audit | `RING0_C_AUDIT.md` + `schild_uart_putc_raw` | build 215/0 + run_tests 32/32 (seL4) (refactor, семантика не менялась) |
 | H62/H63 — CRC32 + per-file CRC | `Schild_Fs_Core.CRC32` | host-KAT `fs-core-kat` (0xCBF43926) |
 | H61 — HMAC-SHA256 superblock | `Schild_HMAC_SHA256` | host-KAT `hmac_kat` + `[NVFS] VERIFY OK` |
