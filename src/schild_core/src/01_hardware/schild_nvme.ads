@@ -22,6 +22,8 @@ package Schild_Nvme with SPARK_Mode => Off is
    -- Read/Write single 512-byte blocks via I/O queues
    procedure Read_Block  (LBA : Interfaces.Unsigned_64; Success : out Boolean);
    procedure Write_Block (LBA : Interfaces.Unsigned_64; Success : out Boolean);
+   -- NVMe Flush (opcode 0x00): commit cached writes to non-volatile media.
+   procedure Flush_Block (Success : out Boolean);
    function  Get_Buffer return Block_Buf;
    -- Fill the internal write buffer (avoid copy-on-return issue)
    procedure Fill_Buffer (Data : Block_Buf);

@@ -378,6 +378,48 @@ begin
          end if;
       end;
    end if;
+   -- ====== PWR power-cut witness (D2: flush = durable) ======
+   if Schild_Nvme.Is_Ready then
+      declare
+         use Interfaces;
+         PWR_LBA   : constant Unsigned_64 := 2048;
+         Success   : Boolean;
+         Buf       : Schild_Nvme.Block_Buf;
+         Msg_Wrote : constant String := "[PWR] wrote+flushed";
+         Msg_Dur   : constant String := "[PWR] readback: DURABLE";
+         Msg_Torn  : constant String := "[PWR] readback: TORN";
+         Msg_Lost  : constant String := "[PWR] readback: LOST";
+      begin
+         Schild_Nvme.Read_Block (PWR_LBA, Success);
+         Buf := Schild_Nvme.Get_Buffer;
+         if Buf(0) = 16#50# and Buf(1) = 16#57# and Buf(2) = 16#52# and Buf(3) = 16#4D# then
+            -- Marker present (reboot after power cut): verify the 0xA5 pattern.
+            declare
+               Ok : Boolean := True;
+            begin
+               for I in 4 .. 511 loop
+                  if Buf(I) /= 16#A5# then Ok := False; exit; end if;
+               end loop;
+               if Ok then
+                  C_Putln (Msg_Dur'Address, Msg_Dur'Length);
+               else
+                  C_Putln (Msg_Torn'Address, Msg_Torn'Length);
+               end if;
+            end;
+         else
+            -- First boot: write the marker and Flush it to media.
+            for I in 0 .. 511 loop
+               Buf(I) := 16#A5#;
+            end loop;
+            Buf(0) := 16#50#; Buf(1) := 16#57#; Buf(2) := 16#52#; Buf(3) := 16#4D#;
+            Schild_Nvme.Fill_Buffer (Buf);
+            Schild_Nvme.Write_Block (PWR_LBA, Success);
+            Schild_Nvme.Flush_Block (Success);
+            C_Putln (Msg_Wrote'Address, Msg_Wrote'Length);
+         end if;
+      end;
+   end if;
+
    declare
       M : constant String := "[STAGE] SchildFS test done";
    begin

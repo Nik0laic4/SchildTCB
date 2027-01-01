@@ -444,6 +444,16 @@ package body Schild_Nvme with SPARK_Mode => Off is
       Io_Send (Success);
    end Write_Block;
 
+   -- Flush: commit all cached writes to non-volatile media (opcode 0x00).
+   procedure Flush_Block (Success : out Boolean) is
+      Slot_Base : constant Integer := (Integer (SQ1_Tail) rem 2) * 64;
+   begin
+      IOSQ := [others => 0];
+      IOSQ (Slot_Base + 0) := 16#00#;  -- Opcode: NVM Flush
+      IOSQ (Slot_Base + 4) := 1;        -- NSID (ignored by Flush)
+      Io_Send (Success);
+   end Flush_Block;
+
    function Get_Buffer return Block_Buf is
    begin
       return RW_Buf;
