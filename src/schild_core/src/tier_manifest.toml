@@ -255,7 +255,7 @@ witness = "provable half of the Mount integration: Mount_Choose is proved (Schil
 
 [tier_b.units.Schild_CoW_Fs]
 body = "off_ledgered"
-witness = "CoW FS daemon orchestration (Off): in-memory state + create/open/read/write over Schild_Fs_Mount_Impl I/O and proved Schild_Fs_Format encode/decode; monotonic allocator (blocks 2..255)"
+witness = "CoW FS daemon orchestration (Off): monotonic allocator (blocks 2..255) + Open (lookup name -> entry index) + Create (CoW: allocate inode+data, copy directory, commit); over Schild_Fs_Mount_Impl I/O and proved Schild_Fs_Format encode/decode. Read/Write — not yet implemented (planned)"
 
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"

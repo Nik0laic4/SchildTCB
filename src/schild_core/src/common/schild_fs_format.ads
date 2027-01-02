@@ -83,6 +83,11 @@ package Schild_Fs_Format with SPARK_Mode => On is
                   and (if Lookup_Entry'Result = 0
                        then (for all J in 1 .. 4 => Decode_Name (S, J) /= N));
 
+   -- A name is "empty" iff all its bytes are 0 (a free directory entry).
+   function Is_Empty_Name (N : Entry_Name) return Boolean
+     with Post => Is_Empty_Name'Result =
+                  (for all K in 1 .. Entry_Name_Len => N (K) = 0);
+
    -- Encode a Directory block: kind 2, children C1..C4, names N1..N4, CRC.
    function Encode_Directory
      (C1, C2, C3, C4 : Unsigned_8; N1, N2, N3, N4 : Entry_Name) return Sector

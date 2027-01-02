@@ -78,6 +78,9 @@ package body Schild_Fs_Format with SPARK_Mode => On is
       return 0;
    end Lookup_Entry;
 
+   function Is_Empty_Name (N : Entry_Name) return Boolean is
+     (for all K in 1 .. Entry_Name_Len => N (K) = 0);
+
    function Encode_Directory
      (C1, C2, C3, C4 : Unsigned_8; N1, N2, N3, N4 : Entry_Name) return Sector is
       S      : Sector := (others => 0);
