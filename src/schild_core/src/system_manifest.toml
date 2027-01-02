@@ -1469,18 +1469,22 @@ files = ["schild_keccak_1600.ads", "schild_keccak_1600.adb"]
 [[module]]
 name = "schild_mldsa_mont"
 kind = "core"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 spark = "Off"
+witness = "run_mldsa_kat.sh (NIST KAT)"
 dir = "src/03_crypto"
 files = ["schild_mldsa_mont.ads", "schild_mldsa_mont.adb"]
 
 [[module]]
 name = "schild_mldsa_ntt"
 kind = "core"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 spark = "On (spec) / Off (body)"
+witness = "run_mldsa_kat.sh (NIST KAT)"
 dir = "src/03_crypto"
 files = ["schild_mldsa_ntt.ads", "schild_mldsa_ntt.adb"]
 
@@ -1532,18 +1536,22 @@ files = ["schild_mldsa_rounding.ads", "schild_mldsa_rounding.adb"]
 [[module]]
 name = "schild_mldsa_sample"
 kind = "core"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 spark = "On (spec) / Off (body)"
+witness = "run_mldsa_kat.sh (NIST KAT)"
 dir = "src/03_crypto"
 files = ["schild_mldsa_sample.ads", "schild_mldsa_sample.adb"]
 
 [[module]]
 name = "schild_mldsa_sign"
 kind = "core"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 spark = "On (spec) / Off (body)"
+witness = "run_mldsa_kat.sh (NIST KAT)"
 dir = "src/03_crypto"
 files = ["schild_mldsa_sign.ads", "schild_mldsa_sign.adb"]
 
@@ -1568,18 +1576,22 @@ files = ["schild_mlkem_compress.ads", "schild_mlkem_compress.adb"]
 [[module]]
 name = "schild_mlkem_indcpa"
 kind = "core"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 spark = "On (spec) / Off (body)"
+witness = "run_mlkem_kat.sh (NIST KAT)"
 dir = "src/03_crypto"
 files = ["schild_mlkem_indcpa.ads", "schild_mlkem_indcpa.adb"]
 
 [[module]]
 name = "schild_mlkem_kem"
 kind = "core"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 spark = "On (spec) / Off (body)"
+witness = "run_mlkem_kat.sh (NIST KAT)"
 dir = "src/03_crypto"
 files = ["schild_mlkem_kem.ads", "schild_mlkem_kem.adb"]
 
@@ -1604,9 +1616,11 @@ files = ["schild_mlkem_noise.ads", "schild_mlkem_noise.adb"]
 [[module]]
 name = "schild_mlkem_ntt"
 kind = "core"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 spark = "On (spec) / ? (body)"
+witness = "run_mlkem_kat.sh (NIST KAT)"
 dir = "src/03_crypto"
 files = ["schild_mlkem_ntt.ads", "schild_mlkem_ntt.adb"]
 
@@ -1631,9 +1645,11 @@ files = ["schild_mlkem_poly.ads", "schild_mlkem_poly.adb"]
 [[module]]
 name = "schild_mlkem_pv"
 kind = "core"
-tier = "C"
+tier = "B"
+body = "off_ledgered"
 platform = "t580"
 spark = "On (spec) / Off (body)"
+witness = "run_mlkem_kat.sh (NIST KAT)"
 dir = "src/03_crypto"
 files = ["schild_mlkem_pv.ads", "schild_mlkem_pv.adb"]
 
@@ -2176,7 +2192,7 @@ tier = "B"
 body = "on_proved"
 platform = "t580"
 spark = "On"
-witness = "concrete two-tree A/B root: real Decode_Tree_Root (=Block_Index(S(0))), two-tree Root_Invariant, Commit proved 123 checks / 0 unproved (crash-consistency safety + liveness) against Schild_Fs_Tree; trusted Pre L1 CoW / L2 non-torn / L3 round-trip / L4 new-tree-valid-once-flushed / FMT superblock-slots-reserved (proved by blockio/format layer, step 3)"
+witness = "concrete two-tree A/B root: real Decode_Tree_Root (=Block_Index(S(0))), two-tree Root_Invariant, Commit proved (crash-consistency safety + liveness) against Schild_Fs_Tree; trusted Pre: L1 CoW (allocator) / L2 non-torn (blockio Write_Verified) / L3 round-trip (blockio Encode) / L4 new-tree-valid (CoW Flush_* -> structural fact, trusted residual) / FMT superblock-slots (inode Reserved_Not_Reachable)"
 dir = "src/05_fs"
 files = ["schild_fs_root_model.ads", "schild_fs_root_model.adb"]
 

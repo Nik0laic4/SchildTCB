@@ -20,7 +20,8 @@ package Schild_Fs_Allocator with SPARK_Mode => On is
 
    -- Security levels (0-based, Guest .. Top_Secret).
    type Level is range 0 .. 4;
-   Pool_Size : constant := Block_Count / 5;   -- 204 (format constant)
+   Pool_Size : constant := Block_Count / 5;   -- 51 (= 256/5); pool 0 covers superblock
+   -- slots 0,1 — the format layer excludes them via the Free bitmap, not here.
 
    function Pool_Start (L : Level) return Block_Index is
      (Block_Index (L) * Pool_Size);

@@ -79,6 +79,38 @@ witness = "run_hmac_kat.sh"
 [tier_b.units.Schild_Sha256_Compress]
 body = "on_proved"
 
+[tier_b.units.Schild_Mldsa_Mont]
+body = "off_ledgered"
+witness = "run_mldsa_kat.sh (NIST KAT)"
+
+[tier_b.units.Schild_Mldsa_Ntt]
+body = "off_ledgered"
+witness = "run_mldsa_kat.sh (NIST KAT)"
+
+[tier_b.units.Schild_Mldsa_Sample]
+body = "off_ledgered"
+witness = "run_mldsa_kat.sh (NIST KAT)"
+
+[tier_b.units.Schild_Mldsa_Sign]
+body = "off_ledgered"
+witness = "run_mldsa_kat.sh (NIST KAT)"
+
+[tier_b.units.Schild_Mlkem_Indcpa]
+body = "off_ledgered"
+witness = "run_mlkem_kat.sh (NIST KAT)"
+
+[tier_b.units.Schild_Mlkem_Kem]
+body = "off_ledgered"
+witness = "run_mlkem_kat.sh (NIST KAT)"
+
+[tier_b.units.Schild_Mlkem_Ntt]
+body = "off_ledgered"
+witness = "run_mlkem_kat.sh (NIST KAT)"
+
+[tier_b.units.Schild_Mlkem_Pv]
+body = "off_ledgered"
+witness = "run_mlkem_kat.sh (NIST KAT)"
+
 # C/ASM shims (second B pass) — off_ledgered seams, witnesses verified against
 # real artifacts (run_tests.sh containment markers; tools/sel4/fuzz manual harness;
 # arm64-net.yml). sel4_mmio split done — SPARK-visible slice is Schild_MMIO_Ops (+ Schild_MMIO_Ops_C shim).
@@ -191,7 +223,7 @@ witness = "CoW = P3 (Allocate never returns a reachable block) + per-level pools
 
 [tier_b.units.Schild_Fs_Root_Model]
 body = "on_proved"
-witness = "concrete two-tree A/B root: real Decode_Tree_Root (=Block_Index(S(0))), two-tree Root_Invariant, Commit proved 123 checks / 0 unproved (crash-consistency safety + liveness) against Schild_Fs_Tree; trusted Pre L1 CoW / L2 non-torn / L3 round-trip / L4 new-tree-valid-once-flushed / FMT superblock-slots-reserved (proved by blockio/format layer, step 3)"
+witness = "concrete two-tree A/B root: real Decode_Tree_Root (=Block_Index(S(0))), two-tree Root_Invariant, Commit proved (crash-consistency safety + liveness) against Schild_Fs_Tree; trusted Pre: L1 CoW (allocator) / L2 non-torn (blockio Write_Verified) / L3 round-trip (blockio Encode) / L4 new-tree-valid (CoW Flush_* -> structural fact, trusted residual) / FMT superblock-slots (inode Reserved_Not_Reachable)"
 
 [tier_b.units.Schild_Fs_Blockio]
 body = "on_proved"

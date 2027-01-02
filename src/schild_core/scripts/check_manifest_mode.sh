@@ -37,8 +37,9 @@ def package_body_mode(adb_path):
     if m:
         return m.group(1).lower()
     # package body without SPARK_Mode in the with-clause: a body-level pragma
-    # "SPARK_Mode => Off" makes it Off; otherwise it inherits (On).
-    if re.search(r'\bSPARK_Mode\s*=>\s*Off\b', txt, re.I):
+    # "SPARK_Mode => Off" or "SPARK_Mode (Off)" makes it Off; otherwise inherits.
+    if re.search(r'\bSPARK_Mode\s*=>\s*Off\b', txt, re.I) \
+       or re.search(r'\bSPARK_Mode\s*\(\s*Off\s*\)', txt, re.I):
         return 'off'
     return 'on'
 
