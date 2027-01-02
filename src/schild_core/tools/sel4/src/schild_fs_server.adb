@@ -218,44 +218,43 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
       end if;
       C_Putln (Msg_Mount'Address, Msg_Mount'Length);
 
-      -- Audit H86: the storage self-test moved here from NetServer, because
-      -- this daemon is now the single NVMe owner.  The run_tests markers must
-      -- describe what the owner did, not what the former owner used to do.
+      -- CoW storage self-test: create a file, write a known payload, read it
+      -- back and verify — validates Schild_CoW_Fs Create/Write/Read end-to-end
+      -- through the real API (the Fs_Init diagnostic above already exercised
+      -- the raw block + commit path).
       declare
-         F    : Schild_Schild_Fs.File_Info;
-         Buf  : Schild_Schild_Fs.Unsigned_8_Array (0 .. 511);
-         Len  : Unsigned_32;
-         Data : constant Schild_Schild_Fs.Unsigned_8_Array (0 .. 511) :=
-           (0=>78,1=>101,2=>118,3=>97,4=>79,5=>83,
-            6=>32,7=>119,8=>114,9=>105,10=>116,11=>101,
-            12=>115,13=>116,14=>33,15=>10, others=> 0);
+         Name_Self : constant Schild_Fs_Format.Entry_Name :=
+           (1 => Unsigned_8 (Character'Pos ('s')),
+            2 => Unsigned_8 (Character'Pos ('e')),
+            3 => Unsigned_8 (Character'Pos ('l')),
+            4 => Unsigned_8 (Character'Pos ('f')),
+            5 => Unsigned_8 (Character'Pos ('t')),
+            6 => Unsigned_8 (Character'Pos ('s')),
+            7 => Unsigned_8 (Character'Pos ('t')),
+            others => 0);
+         H            : Unsigned_8;
+         Payload      : Schild_Fs_Format.Data_Payload := (others => 0);
+         Read_Payload : Schild_Fs_Format.Data_Payload;
          Self_Test_Ok : Boolean := False;
       begin
-         -- Audit H77: open first, create only if missing.
-         Schild_Schild_Fs.Open ("test.txt", F, Ok);
-         if not Ok then
-            Schild_Schild_Fs.Create_File ("test.txt", 512, 0, 0, Ok);
-         end if;
+         for I in 1 .. Schild_Fs_Format.Data_Payload_Len loop
+            Payload (I) := Unsigned_8 (I mod 256);
+         end loop;
+         Schild_CoW_Fs.Create (Name_Self, H, Ok);
          if Ok then
             C_Putln (Msg_Ready'Address, Msg_Ready'Length);
-            Schild_Schild_Fs.Open ("test.txt", F, Ok);
+            Schild_CoW_Fs.Write (H, Payload, Ok);
             if Ok then
-               Schild_Schild_Fs.Write_File (F, Data, Ok);
+               C_Putln (Msg_Write'Address, Msg_Write'Length);
+               Schild_CoW_Fs.Read (H, Read_Payload, Ok);
                if Ok then
-                  C_Putln (Msg_Write'Address, Msg_Write'Length);
-                  F.Curr_Off := 0;
-                  Schild_Schild_Fs.Read (F, Buf, Len, Ok);
-                  -- Audit H111: verify the full 512-byte sector (was 2 bytes,
-                  -- a misleading "VERIFY OK" marker).
-                  if Ok and then Len >= 512 then
-                     Self_Test_Ok := True;
-                     for I in 0 .. 511 loop
-                        if Buf (I) /= Data (I) then
-                           Self_Test_Ok := False;
-                           exit;
-                        end if;
-                     end loop;
-                  end if;
+                  Self_Test_Ok := True;
+                  for I in 1 .. Schild_Fs_Format.Data_Payload_Len loop
+                     if Read_Payload (I) /= Payload (I) then
+                        Self_Test_Ok := False;
+                        exit;
+                     end if;
+                  end loop;
                end if;
             end if;
          end if;
