@@ -37,9 +37,12 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
       Msg_Ready : constant String := "[NVFS] test.txt ready";
       Msg_Write : constant String := "[NVFS] Write OK";
       Msg_Read  : constant String := "[NVFS] Read-back VERIFY OK";
-      Msg_CoW_A       : constant String := "[CoW-Mount] active slot A";
-      Msg_CoW_B       : constant String := "[CoW-Mount] active slot B";
-      Msg_CoW_NoMount : constant String := "[CoW-Mount] no valid root (pre-format)";
+      Msg_CoW_A        : constant String := "[CoW-Mount] active slot A";
+      Msg_CoW_B        : constant String := "[CoW-Mount] active slot B";
+      Msg_CoW_NoMount  : constant String := "[CoW-Mount] no valid root";
+      Msg_CoW_Format   : constant String := "[CoW-Mount] root formatted";
+      Msg_CoW_Read     : constant String := "[CoW-Read] tree_root=0 OK";
+      Msg_CoW_ReadFail : constant String := "[CoW-Read] FAIL";
    begin
       MMIO_Base := C_Nvme_Get_Mmio;
       if MMIO_Base = 0 then
@@ -48,20 +51,38 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
       Schild_Nvme.Init_MMIO (MMIO_Base);
 
       -- Diagnostic (FS integration): exercise the proved Mount_Choose through
-      -- the Off NVMe seam. Reads LBA 34/35 (root A/B). Expected "no valid root"
-      -- until the CoW filesystem is first formatted (the in-place FS uses
-      -- LBA 2016+; the GPT-gap root slots are still empty at this stage).
+      -- the Off NVMe seam with a full write+read round-trip. Reads LBA 34/35
+      -- (root A/B); on first boot (no valid root) formats them, then reads the
+      -- active slot's tree root back and verifies it.  The in-place FS uses
+      -- LBA 2016+; the GPT-gap root slots (34/35) are independent.
       declare
          use type Schild_Fs_Format.Root_Slot;
-         Active   : Schild_Fs_Format.Root_Slot;
-         Mount_Ok : Boolean;
+         Active    : Schild_Fs_Format.Root_Slot;
+         Tree_Root : Unsigned_8;
+         Mount_Ok  : Boolean;
+         Fmt_Ok    : Boolean;
+         Read_Ok   : Boolean;
       begin
          Schild_Fs_Mount_Impl.Mount (Active, Mount_Ok);
+         if not Mount_Ok then
+            Schild_Fs_Mount_Impl.Format_Root (Fmt_Ok);
+            if Fmt_Ok then
+               C_Putln (Msg_CoW_Format'Address, Msg_CoW_Format'Length);
+               Schild_Fs_Mount_Impl.Mount (Active, Mount_Ok);
+            end if;
+         end if;
+
          if Mount_Ok then
             if Active = Schild_Fs_Format.A then
                C_Putln (Msg_CoW_A'Address, Msg_CoW_A'Length);
             else
                C_Putln (Msg_CoW_B'Address, Msg_CoW_B'Length);
+            end if;
+            Schild_Fs_Mount_Impl.Read_Tree_Root (Active, Tree_Root, Read_Ok);
+            if Read_Ok and then Tree_Root = 0 then
+               C_Putln (Msg_CoW_Read'Address, Msg_CoW_Read'Length);
+            else
+               C_Putln (Msg_CoW_ReadFail'Address, Msg_CoW_ReadFail'Length);
             end if;
          else
             C_Putln (Msg_CoW_NoMount'Address, Msg_CoW_NoMount'Length);

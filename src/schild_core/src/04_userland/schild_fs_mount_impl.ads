@@ -6,10 +6,20 @@
 -- active A/B slot.  This is the "provable half" of the FS daemon integration:
 -- the choice logic is proved (Schild_Fs_Format), the NVMe read is the trusted seam.
 
+with Interfaces; use Interfaces;
 with Schild_Fs_Format;
 
 package Schild_Fs_Mount_Impl with SPARK_Mode => Off is
 
    procedure Mount (Active : out Schild_Fs_Format.Root_Slot; Success : out Boolean);
+
+   -- Format the empty CoW root: write a valid root sector (tree root 0,
+   -- generation 0) to both slots (LBA 34/35) and flush.
+   procedure Format_Root (Success : out Boolean);
+
+   -- Mount, then decode the tree root of the active slot.
+   procedure Read_Tree_Root (Active    : out Schild_Fs_Format.Root_Slot;
+                             Tree_Root : out Unsigned_8;
+                             Success   : out Boolean);
 
 end Schild_Fs_Mount_Impl;

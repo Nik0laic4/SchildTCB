@@ -11,20 +11,53 @@ package body Schild_Fs_Mount_Impl with SPARK_Mode => Off is
    Root_B_LBA : constant Unsigned_64 := 35;
 
    procedure Mount (Active : out Root_Slot; Success : out Boolean) is
-      A, B      : Sector;
+      Sa, Sb     : Sector;
       A_Ok, B_Ok : Boolean;
    begin
       Schild_Nvme.Read_Block (Root_A_LBA, A_Ok);
-      A := Sector (Schild_Nvme.Get_Buffer);
+      Sa := Sector (Schild_Nvme.Get_Buffer);
       Schild_Nvme.Read_Block (Root_B_LBA, B_Ok);
-      B := Sector (Schild_Nvme.Get_Buffer);
+      Sb := Sector (Schild_Nvme.Get_Buffer);
 
-      if A_Ok and then B_Ok and then (Is_Valid (A) or else Is_Valid (B)) then
-         Active  := Mount_Choose (A, B);
+      if A_Ok and then B_Ok and then (Is_Valid (Sa) or else Is_Valid (Sb)) then
+         Active  := Mount_Choose (Sa, Sb);
          Success := True;
       else
+         Active  := A;
          Success := False;
       end if;
    end Mount;
+
+   procedure Format_Root (Success : out Boolean) is
+      S            : Sector := Encode_Root (Tree_Root => 0, Gen => 0);
+      Ok_A, Ok_B, Ok_F : Boolean;
+   begin
+      Schild_Nvme.Fill_Buffer (Schild_Nvme.Block_Buf (S));
+      Schild_Nvme.Write_Block (Root_A_LBA, Ok_A);
+      Schild_Nvme.Write_Block (Root_B_LBA, Ok_B);
+      Schild_Nvme.Flush_Block (Ok_F);
+      Success := Ok_A and then Ok_B and then Ok_F;
+   end Format_Root;
+
+   procedure Read_Tree_Root (Active    : out Root_Slot;
+                             Tree_Root : out Unsigned_8;
+                             Success   : out Boolean) is
+      LBA  : Unsigned_64;
+      S    : Sector;
+      Ok_M, Ok_R : Boolean;
+   begin
+      Active    := A;
+      Tree_Root := 0;
+      Mount (Active, Ok_M);
+      if not Ok_M then
+         Success := False;
+         return;
+      end if;
+      LBA := (if Active = A then Root_A_LBA else Root_B_LBA);
+      Schild_Nvme.Read_Block (LBA, Ok_R);
+      S := Sector (Schild_Nvme.Get_Buffer);
+      Tree_Root := Decode_Tree_Root (S);
+      Success := Ok_R and then Is_Valid (S);
+   end Read_Tree_Root;
 
 end Schild_Fs_Mount_Impl;

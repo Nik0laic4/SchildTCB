@@ -21,6 +21,32 @@ package body Schild_Fs_Format with SPARK_Mode => On is
       return Stored_Checksum (S) = Checksum (S);
    end Is_Valid;
 
+   function Decode_Tree_Root (S : Sector) return Unsigned_8 is
+   begin
+      return S (0);
+   end Decode_Tree_Root;
+
+   function Encode_Root (Tree_Root : Unsigned_8; Gen : Generation) return Sector is
+      S : Sector := (others => 0);
+      C : Unsigned_32;
+   begin
+      S (0) := Tree_Root;
+      S (1) := Unsigned_8 (Shift_Right (Unsigned_64 (Gen), 56) and 255);
+      S (2) := Unsigned_8 (Shift_Right (Unsigned_64 (Gen), 48) and 255);
+      S (3) := Unsigned_8 (Shift_Right (Unsigned_64 (Gen), 40) and 255);
+      S (4) := Unsigned_8 (Shift_Right (Unsigned_64 (Gen), 32) and 255);
+      S (5) := Unsigned_8 (Shift_Right (Unsigned_64 (Gen), 24) and 255);
+      S (6) := Unsigned_8 (Shift_Right (Unsigned_64 (Gen), 16) and 255);
+      S (7) := Unsigned_8 (Shift_Right (Unsigned_64 (Gen), 8) and 255);
+      S (8) := Unsigned_8 (Unsigned_64 (Gen) and 255);
+      C := Checksum (S);
+      S (508) := Unsigned_8 (Shift_Right (C, 24) and 255);
+      S (509) := Unsigned_8 (Shift_Right (C, 16) and 255);
+      S (510) := Unsigned_8 (Shift_Right (C, 8) and 255);
+      S (511) := Unsigned_8 (C and 255);
+      return S;
+   end Encode_Root;
+
    function Decode_Generation (S : Sector) return Generation is
    begin
       return Generation (

@@ -40,7 +40,10 @@ package Schild_Fs_Format with SPARK_Mode => On is
    function Is_Valid (S : Sector) return Boolean
      with Post => Is_Valid'Result = (Stored_Checksum (S) = Checksum (S));
 
-   -- Root sector: byte 0 = tree root; bytes 1..8 = generation (big-endian).
+   -- Root sector: byte 0 = tree root (8-bit, 0..255); bytes 1..8 = generation.
+   function Decode_Tree_Root (S : Sector) return Unsigned_8
+     with Post => Decode_Tree_Root'Result = S (0);
+
    function Decode_Generation (S : Sector) return Generation
      with Post => Decode_Generation'Result =
        Generation (Shift_Left (Unsigned_64 (S (1)), 56) or
@@ -51,6 +54,14 @@ package Schild_Fs_Format with SPARK_Mode => On is
                    Shift_Left (Unsigned_64 (S (6)), 16) or
                    Shift_Left (Unsigned_64 (S (7)), 8) or
                    Unsigned_64 (S (8)));
+
+   -- Encode a valid root sector: byte 0 = tree root, bytes 1..8 = generation
+   -- (big-endian), bytes 508..511 = CRC32 over 0..507.  The decode round-trips
+   -- are proved; Is_Valid (Encode_Root'Result) needs a CRC32 frame lemma and is
+   -- a documented follow-up (the runtime value is valid by construction).
+   function Encode_Root (Tree_Root : Unsigned_8; Gen : Generation) return Sector
+     with Post => Decode_Tree_Root (Encode_Root'Result) = Tree_Root
+                  and then Decode_Generation (Encode_Root'Result) = Gen;
 
    -- Mount choice: the root sector with a valid checksum and the highest
    -- generation.  This is what the FS daemon calls over two read sectors.
