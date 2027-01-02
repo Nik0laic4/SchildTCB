@@ -1,15 +1,64 @@
 name: SPARK badge
 
-# SPARK Level-4 badge: runs the full kernel proof on every push. The workflow's
-# status badge (spark-badge.yml/badge.svg) is green when not-proved = 0 and red
-# on any regression — a machine-checked fact, no gist/token needed.
+# SPARK Level-4 badge: runs the full kernel proof on every push, distributed as
+# a chunk matrix (each runner proves one chunk of BATCH modules, then an
+# aggregate job combines them).  The workflow status badge is green when
+# not-proved = 0 and red on any regression — a machine-checked fact.
 on:
   push:
     branches: [master]
   workflow_dispatch:
 
 jobs:
+  prove-chunks:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Alire
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o alr.zip https://github.com/alire-project/alire/releases/download/v2.1.1/alr-2.1.1-bin-x86_64-linux.zip
+          unzip -o alr.zip -d alr-dist
+          cp "$(find alr-dist -name alr -type f | head -1)" "$HOME/.local/bin/alr"
+          chmod +x "$HOME/.local/bin/alr"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Alire toolchains & releases
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/share/alire/toolchains
+            ~/.local/share/alire/releases
+            ~/.alire
+          key: alire-${{ runner.os }}-${{ runner.arch }}-v2
+
+      - name: Install Ada/SPARK toolchain
+        run: |
+          alr -n toolchain --select gnat_native=14.2.1
+          alr -n toolchain --select gprbuild=22.0.1
+          alr -n install gnatprove=16.2.0
+          echo "$HOME/.alire/bin" >> "$GITHUB_PATH"
+
+      - name: Prove chunk ${{ matrix.chunk }}
+        run: |
+          cd src/schild_core
+          bash scripts/prove_kernel.sh --chunk "${{ matrix.chunk }}"
+
+      - name: Upload chunk verdicts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: src/schild_core/obj/proof/chunk_${{ matrix.chunk }}.txt
+          if-no-files-found: error
+
   spark-badge:
+    needs: prove-chunks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,14 +88,18 @@ jobs:
           alr -n install gnatprove=16.2.0
           echo "$HOME/.alire/bin" >> "$GITHUB_PATH"
 
-      - name: Prove kernel (full SPARK sweep)
+      - name: Download chunk verdicts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+
+      - name: Aggregate + finalize (metrics.json + docs)
         run: |
+          mkdir -p src/schild_core/obj/proof
+          cp chunks/chunk-*/chunk_*.txt src/schild_core/obj/proof/ 2>/dev/null || true
           cd src/schild_core
-          bash scripts/prove_kernel.sh
-          NP=$(python3 -c "import json; print(json.load(open('obj/proof/metrics.json'))['not_proved'])")
-          echo "not_proved=$NP"
-          # prove_kernel.sh already gates (exits non-zero if not-proved > 0),
-          # so the workflow status badge turns red on any regression.
+          bash scripts/prove_kernel.sh --aggregate
 
       - name: Metrics consistency (README vs metrics.json)
         run: |

@@ -7,9 +7,11 @@
 # and writes a per-module verdict report + aggregate.
 #
 # Usage:
-#   bash scripts/prove_kernel.sh              # full, uncached (CI gate)
+#   bash scripts/prove_kernel.sh               # full, uncached (CI gate)
 #   bash scripts/prove_kernel.sh --incremental # reuse cached chunks (local iteration)
-#   BATCH=20 bash scripts/prove_kernel.sh     # 20 modules per chunk (default)
+#   bash scripts/prove_kernel.sh --chunk N     # prove chunk N only (CI matrix runner)
+#   bash scripts/prove_kernel.sh --aggregate   # combine chunk_N.txt -> report + metrics
+#   BATCH=20 bash scripts/prove_kernel.sh      # 20 modules per chunk (default)
 set -u
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -38,13 +40,17 @@ export PATH="$(dirname "$GP"):$GNAT:$PATH"
 BATCH="${BATCH:-20}"
 OUT="${OUT:-obj/proof/report.txt}"
 mkdir -p obj/proof
-: > "$OUT"
 
-# Incremental mode: reuse cached per-chunk verdicts when the chunk's bodies +
-# global specs + toolchain are unchanged.  CI always runs WITHOUT --incremental
-# (full, uncached) so the gate is always fresh; the cache is a local convenience.
+# Mode: full (default) | incremental | chunk N | aggregate
+MODE="full"
+CHUNK_NO=""
+case "${1:-}" in
+  --incremental) MODE="incremental";;
+  --chunk) MODE="chunk"; CHUNK_NO="${2:-}";;
+  --aggregate) MODE="aggregate";;
+esac
 INCREMENTAL=0
-if [ "${1:-}" = "--incremental" ]; then INCREMENTAL=1; fi
+[ "$MODE" = "incremental" ] && INCREMENTAL=1
 CACHE_DIR="obj/proof/cache"
 
 # Global fingerprints (any change => every chunk re-proved):
@@ -60,8 +66,6 @@ mapfile -t MODS < <(find src -name '*.adb' -not -path '*/null/*' -exec basename 
 SWEPT=${#MODS[@]}   # modules swept before scaffold exclusion (canonical metric)
 
 # H99: exclude scaffold modules from proof (On spec + Off stub, not in TCB, not linked).
-# These modules are dead code in the repo; proving their Off stubs creates a
-# false guarantee (spec proved, body not checked).
 SCAFFOLD_MODULES=(schild_user_memory schild_user_reaper schild_net_crypto schild_stack_sanitizer schild_user_thread schild_user_vfs schild_user_quotas schild_user_irq schild_net_config schild_server_init)
 FILTERED=()
 for m in "${MODS[@]}"; do
@@ -75,10 +79,69 @@ MODS=("${FILTERED[@]}")
 TOTAL=${#MODS[@]}
 echo "modules: $TOTAL" >&2
 
+# Finalize: summary + canonical metrics + gate + (full mode only) regenerate docs.
+finalize() {
+  echo "=== SUMMARY ===" >> "$OUT"
+  echo "total      : $TOTAL" >> "$OUT"
+  echo "proved     : $(grep -c '^PROVED' "$OUT" || true)" >> "$OUT"
+  echo "not-proved : $(grep -c '^NOT-PROVED' "$OUT" || true)" >> "$OUT"
+  echo "skipped    : $(grep -c '^SKIPPED' "$OUT" || true)" >> "$OUT"
+  echo "no-output  : $(grep -c '^NO-OUTPUT' "$OUT" || true)" >> "$OUT"
+
+  PROVED=$(grep -c '^PROVED' "$OUT" || true)
+  NOTPROVED=$(grep -c '^NOT-PROVED' "$OUT" || true)
+  SKIPPED=$(grep -c '^SKIPPED' "$OUT" || true)
+  NOOUTPUT=$(grep -c '^NO-OUTPUT' "$OUT" || true)
+  SCAFFOLD=${#SCAFFOLD_MODULES[@]}
+  cat > obj/proof/metrics.json <<JSON
+{
+  "swept": $SWEPT,
+  "in_proof": $TOTAL,
+  "proved": $PROVED,
+  "skipped": $SKIPPED,
+  "not_proved": $NOTPROVED,
+  "no_output": $NOOUTPUT,
+  "scaffold_excluded": $SCAFFOLD
+}
+JSON
+
+  # Gate: fail hard if any module is NOT-PROVED (Level-4 claim is "not-proved: 0").
+  if [ "$NOTPROVED" -ne 0 ]; then
+    echo "ERROR: $NOTPROVED module(s) NOT-PROVED (see $OUT)." >&2
+    grep '^NOT-PROVED' "$OUT" >&2 || true
+    exit 1
+  fi
+
+  # Regenerate the canonical numbers into every public artifact (README, textbook,
+  # ASSURANCE, ARTICLE) so the published figures never drift from this run.  Skipped
+  # in --incremental/--chunk: a local/matrix convenience must not re-pin the SHA.
+  # A failure here is a warning, not a proof failure.
+  if [ "$MODE" = "full" ] || [ "$MODE" = "aggregate" ]; then
+    python3 "$ROOT_DIR/scripts/generate_metrics.py" || {
+      echo "WARNING: generate_metrics.py failed — artifacts not refreshed." >&2
+    }
+  fi
+}
+
+# Aggregate mode (CI): combine per-chunk verdict files produced by --chunk N.
+if [ "$MODE" = "aggregate" ]; then
+  : > "$OUT"
+  for f in obj/proof/chunk_*.txt; do
+    [ -f "$f" ] && cat "$f" >> "$OUT"
+  done
+  finalize
+  echo "Report: $OUT"
+  echo "Metrics: obj/proof/metrics.json"
+  exit 0
+fi
+
 NCHUNKS=$(( (TOTAL+BATCH-1)/BATCH ))
 for ((i=0; i<TOTAL; i+=BATCH)); do
-  chunk=("${MODS[@]:i:BATCH}")
   n=$((i/BATCH+1))
+  if [ "$MODE" = "chunk" ] && [ "$n" -ne "$CHUNK_NO" ]; then
+    continue
+  fi
+  chunk=("${MODS[@]:i:BATCH}")
 
   if [ "$INCREMENTAL" = "1" ]; then
     chunk_fp=$(
@@ -128,6 +191,13 @@ EOF
   fi
   outfile=obj/proof/gnatprove/gnatprove.out
   python3 "$ROOT_DIR/scripts/classify_gnatprove.py" "$outfile" "$ROOT_DIR" "${chunk[@]}" > /tmp/chunk_verdicts.txt
+
+  if [ "$MODE" = "chunk" ]; then
+    cat /tmp/chunk_verdicts.txt > "obj/proof/chunk_$n.txt"
+    echo "chunk $n/$NCHUNKS -> obj/proof/chunk_$n.txt" >&2
+    exit 0
+  fi
+
   cat /tmp/chunk_verdicts.txt >> "$OUT"
   if [ "$INCREMENTAL" = "1" ]; then
     mkdir -p "$CACHE_DIR"
@@ -136,47 +206,6 @@ EOF
   echo "chunk $n/$NCHUNKS done" >&2
 done
 
-echo "=== SUMMARY ===" >> "$OUT"
-echo "total      : $TOTAL" >> "$OUT"
-echo "proved     : $(grep -c '^PROVED' "$OUT" || true)" >> "$OUT"
-echo "not-proved : $(grep -c '^NOT-PROVED' "$OUT" || true)" >> "$OUT"
-echo "skipped    : $(grep -c '^SKIPPED' "$OUT" || true)" >> "$OUT"
-echo "no-output  : $(grep -c '^NO-OUTPUT' "$OUT" || true)" >> "$OUT"
-
-# Canonical metrics JSON (machine-generated; README/CI consume this, not hand numbers).
-PROVED=$(grep -c '^PROVED' "$OUT" || true)
-NOTPROVED=$(grep -c '^NOT-PROVED' "$OUT" || true)
-SKIPPED=$(grep -c '^SKIPPED' "$OUT" || true)
-NOOUTPUT=$(grep -c '^NO-OUTPUT' "$OUT" || true)
-SCAFFOLD=${#SCAFFOLD_MODULES[@]}
-cat > obj/proof/metrics.json <<JSON
-{
-  "swept": $SWEPT,
-  "in_proof": $TOTAL,
-  "proved": $PROVED,
-  "skipped": $SKIPPED,
-  "not_proved": $NOTPROVED,
-  "no_output": $NOOUTPUT,
-  "scaffold_excluded": $SCAFFOLD
-}
-JSON
-
-# Gate: fail hard if any module is NOT-PROVED (Level-4 claim is "not-proved: 0").
-if [ "$NOTPROVED" -ne 0 ]; then
-  echo "ERROR: $NOTPROVED module(s) NOT-PROVED (see $OUT)." >&2
-  grep '^NOT-PROVED' "$OUT" >&2 || true
-  exit 1
-fi
-
-# Regenerate the canonical numbers into every public artifact (README, textbook,
-# ASSURANCE, ARTICLE) so the published figures never drift from this run.  Skipped
-# in --incremental: a local convenience must not re-pin the metrics SHA.  A
-# failure here is a warning, not a proof failure.
-if [ "$INCREMENTAL" = "0" ]; then
-  python3 "$ROOT_DIR/scripts/generate_metrics.py" || {
-    echo "WARNING: generate_metrics.py failed — artifacts not refreshed." >&2
-  }
-fi
-
+finalize
 echo "Report: $OUT"
 echo "Metrics: obj/proof/metrics.json"
