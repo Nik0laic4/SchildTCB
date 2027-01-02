@@ -18,6 +18,7 @@
 with Schild_Disk_Model;  use Schild_Disk_Model;
 with Schild_Fs_Tree;     use Schild_Fs_Tree;
 with Schild_Fs_Root_Model; use Schild_Fs_Root_Model;
+with Schild_Fs_Format;   use Schild_Fs_Format;   -- Sector
 
 package Schild_Fs_Ops with SPARK_Mode => On is
 

@@ -22,18 +22,17 @@
 --     matches" onto Valid.
 
 with Interfaces; use Interfaces;
+with Schild_Fs_Format; use Schild_Fs_Format;   -- Sector
 
 package Schild_Disk_Model with SPARK_Mode => On is
 
    -- Physical constants. Block_Count is a FORMAT placeholder; the real value
    -- is fixed at format time (SchildTCB_FS_v1_plan.md, appendix C).
-   Block_Size  : constant := 512;
    -- Format decision (2027-01-01): 256 blocks = the 8-bit pointer space
    -- (Children_Of / Decode_Tree_Root read single bytes, 0..255).  The full
    -- 10-bit tree root (0..1023) is a follow-up for more capacity.
    Block_Count : constant := 256;
    type Block_Index is range 0 .. Block_Count - 1;
-   type Sector     is array (0 .. Block_Size - 1) of Unsigned_8;
 
    type Sector_Array  is array (Block_Index) of Sector;
    type Boolean_Array is array (Block_Index) of Boolean;

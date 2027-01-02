@@ -209,6 +209,10 @@ witness = "run_hmac_kat.sh (NIST KAT); body On + proved (77d5878); compression v
 body = "on_proved"
 witness = "CRC-32/ISO-HDLC primitive (reflected poly 0xEDB88320); extracted from Schild_Fs_Core; body On + proved via prove_fs.gpr (prove_fs.sh)"
 
+[tier_b.units.Schild_Fs_Format]
+body = "on_proved"
+witness = "FS format primitives (linkable leaf, depends only on Schild_Crc32): Sector + Root_Slot/Generation/Inactive + Checksum/Stored_Checksum/Is_Valid + Decode_Generation + Mount_Choose; the executable half the FS daemon links; proved via prove_fs.gpr (prove_fs.sh)"
+
 [tier_b.units.Schild_Disk_Model]
 body = "on_proved"
 witness = "planned, not run: QEMU crash-injection harness absent; only AWUN/AWUPF=0 measured on T580 (SPEC §2.3)"

@@ -1,0 +1,69 @@
+-- Copyright (C) 2026 Aleksandr Irganov
+-- SPDX-License-Identifier: GPL-2.0-only
+
+-- Schild TCB — FS format primitives (linkable leaf).
+--
+-- The executable half of the FS format: the 512-byte sector type, the A/B root
+-- slot + generation, the CRC32 checksum and the mount choice.  These are the
+-- primitives the FS daemon calls directly (Mount_Choose over two read sectors),
+-- so they live in a leaf package that depends only on Schild_Crc32 — NOT on the
+-- proof-only tree / disk model.  The proof layers (Schild_Fs_Blockio /
+-- Schild_Fs_Mount) reuse these instead of redefining them.
+
+with Interfaces; use Interfaces;
+with Schild_Crc32;
+
+package Schild_Fs_Format with SPARK_Mode => On is
+
+   Block_Size : constant := 512;
+   type Sector is array (0 .. Block_Size - 1) of Unsigned_8;
+
+   type Root_Slot is (A, B);
+   function Inactive (S : Root_Slot) return Root_Slot is (if S = A then B else A);
+
+   type Generation is mod 2**64;
+
+   -- Sector layout: 508 payload bytes (0..507) + 4-byte CRC32 tail (508..511).
+   Data_Len : constant := 508;
+
+   function Checksum (S : Sector) return Unsigned_32
+     with Post => Checksum'Result =
+       Schild_Crc32.CRC32 (Schild_Crc32.Block_Buf (S), Data_Len);
+
+   function Stored_Checksum (S : Sector) return Unsigned_32
+     with Post => Stored_Checksum'Result =
+       (Shift_Left (Unsigned_32 (S (508)), 24) or
+        Shift_Left (Unsigned_32 (S (509)), 16) or
+        Shift_Left (Unsigned_32 (S (510)), 8) or
+        Unsigned_32 (S (511)));
+
+   function Is_Valid (S : Sector) return Boolean
+     with Post => Is_Valid'Result = (Stored_Checksum (S) = Checksum (S));
+
+   -- Root sector: byte 0 = tree root; bytes 1..8 = generation (big-endian).
+   function Decode_Generation (S : Sector) return Generation
+     with Post => Decode_Generation'Result =
+       Generation (Shift_Left (Unsigned_64 (S (1)), 56) or
+                   Shift_Left (Unsigned_64 (S (2)), 48) or
+                   Shift_Left (Unsigned_64 (S (3)), 40) or
+                   Shift_Left (Unsigned_64 (S (4)), 32) or
+                   Shift_Left (Unsigned_64 (S (5)), 24) or
+                   Shift_Left (Unsigned_64 (S (6)), 16) or
+                   Shift_Left (Unsigned_64 (S (7)), 8) or
+                   Unsigned_64 (S (8)));
+
+   -- Mount choice: the root sector with a valid checksum and the highest
+   -- generation.  This is what the FS daemon calls over two read sectors.
+   function Mount_Choose (Sa, Sb : Sector) return Root_Slot
+     with Pre  => Is_Valid (Sa) or Is_Valid (Sb),
+          Post => (Mount_Choose'Result = A
+                     and then Is_Valid (Sa)
+                     and then (if Is_Valid (Sb)
+                               then Decode_Generation (Sa) >= Decode_Generation (Sb)))
+                  or else
+                  (Mount_Choose'Result = B
+                     and then Is_Valid (Sb)
+                     and then (if Is_Valid (Sa)
+                               then Decode_Generation (Sb) >= Decode_Generation (Sa)));
+
+end Schild_Fs_Format;

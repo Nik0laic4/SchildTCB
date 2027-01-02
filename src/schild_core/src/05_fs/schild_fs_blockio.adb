@@ -6,24 +6,6 @@ package body Schild_Fs_Blockio with SPARK_Mode => On is
    use type Interfaces.Unsigned_32;
    use type Interfaces.Unsigned_8;
 
-   function Checksum (S : Sector) return Unsigned_32 is
-   begin
-      return Schild_Crc32.CRC32 (Schild_Crc32.Block_Buf (S), Data_Len);
-   end Checksum;
-
-   function Stored_Checksum (S : Sector) return Unsigned_32 is
-   begin
-      return Shift_Left (Unsigned_32 (S (508)), 24) or
-             Shift_Left (Unsigned_32 (S (509)), 16) or
-             Shift_Left (Unsigned_32 (S (510)), 8) or
-             Unsigned_32 (S (511));
-   end Stored_Checksum;
-
-   function Is_Valid (S : Sector) return Boolean is
-   begin
-      return Stored_Checksum (S) = Checksum (S);
-   end Is_Valid;
-
    function Decode_Tree_Root (S : Sector) return Block_Index is
    begin
       return Block_Index (S (0));

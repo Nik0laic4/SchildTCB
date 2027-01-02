@@ -23,11 +23,9 @@
 
 with Schild_Disk_Model; use Schild_Disk_Model;
 with Schild_Fs_Tree;    use Schild_Fs_Tree;
+with Schild_Fs_Format;  use Schild_Fs_Format;   -- Root_Slot / Generation / Inactive
 
 package Schild_Fs_Root_Model with SPARK_Mode => On is
-
-   type Root_Slot  is (A, B);
-   type Generation is mod 2**64;          -- wrap = reformat (format-time concern)
 
    type Root_Payload is record
       Gen       : Generation;
@@ -39,9 +37,6 @@ package Schild_Fs_Root_Model with SPARK_Mode => On is
 
    function Root_Block (S : Root_Slot) return Block_Index is
      (if S = A then Root_A_Block else Root_B_Block);
-
-   function Inactive (S : Root_Slot) return Root_Slot is
-     (if S = A then B else A);
 
    -- Real serialization: tree root = slot byte 0 (0..255, safe subset of
    -- Block_Index).  The full on-disk layout (gen + checksum) is fixed at

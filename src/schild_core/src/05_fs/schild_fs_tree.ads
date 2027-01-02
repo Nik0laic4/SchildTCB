@@ -15,6 +15,7 @@
 
 with Schild_Disk_Model; use Schild_Disk_Model;
 with Interfaces; use Interfaces;
+with Schild_Fs_Format;  use Schild_Fs_Format;   -- Sector
 
 package Schild_Fs_Tree with SPARK_Mode => On is
 

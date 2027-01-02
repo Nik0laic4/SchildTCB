@@ -2098,17 +2098,6 @@ dir = "src/04_userland"
 files = ["schild_user_vfs.ads", "schild_user_vfs.adb"]
 
 [[module]]
-name = "schild_crc32"
-kind = "core"
-tier = "B"
-body = "on_proved"
-platform = "t580"
-spark = "On"
-witness = "CRC-32/ISO-HDLC primitive (reflected poly 0xEDB88320); extracted from Schild_Fs_Core; body On + proved via prove_fs.gpr (prove_fs.sh)"
-dir = "src/05_fs"
-files = ["schild_crc32.ads", "schild_crc32.adb"]
-
-[[module]]
 name = "schild_disk_model"
 kind = "core"
 tier = "B"
@@ -2206,6 +2195,28 @@ spark = "On"
 witness = "structure proof (reachability + frame axiom); real serialization (Kind_Of reads type tag, Children_Of reads child list); Decode_Tree_Root (root slot) = root model"
 dir = "src/05_fs"
 files = ["schild_fs_tree.ads", "schild_fs_tree.adb"]
+
+[[module]]
+name = "schild_crc32"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "common"
+spark = "On"
+witness = "CRC-32/ISO-HDLC primitive (reflected poly 0xEDB88320); extracted from Schild_Fs_Core; body On + proved via prove_fs.gpr (prove_fs.sh)"
+dir = "src/common"
+files = ["schild_crc32.ads", "schild_crc32.adb"]
+
+[[module]]
+name = "schild_fs_format"
+kind = "core"
+tier = "B"
+body = "on_proved"
+platform = "common"
+spark = "On"
+witness = "FS format primitives (linkable leaf, depends only on Schild_Crc32): Sector + Root_Slot/Generation/Inactive + Checksum/Stored_Checksum/Is_Valid + Decode_Generation + Mount_Choose; the executable half the FS daemon links; proved via prove_fs.gpr (prove_fs.sh)"
+dir = "src/common"
+files = ["schild_fs_format.ads", "schild_fs_format.adb"]
 
 [[module]]
 name = "schild_ipc_mr"

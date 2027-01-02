@@ -18,30 +18,9 @@
 
 with Interfaces; use Interfaces;
 with Schild_Disk_Model; use Schild_Disk_Model;
-with Schild_Crc32;
+with Schild_Fs_Format;  use Schild_Fs_Format;   -- Checksum / Stored_Checksum / Is_Valid / Data_Len
 
 package Schild_Fs_Blockio with SPARK_Mode => On is
-
-   -- Sector layout: 508 payload bytes (0..507) + 4-byte CRC32 tail (508..511).
-   Data_Len     : constant := 508;
-   Checksum_Off : constant := 508;
-
-   -- D4: CRC32 over the 508 payload bytes of a sector.
-   function Checksum (S : Sector) return Unsigned_32
-     with Post => Checksum'Result =
-       Schild_Crc32.CRC32 (Schild_Crc32.Block_Buf (S), Data_Len);
-
-   -- Read the stored CRC32 tail (bytes 508..511), big-endian.
-   function Stored_Checksum (S : Sector) return Unsigned_32
-     with Post => Stored_Checksum'Result =
-       (Shift_Left (Unsigned_32 (S (508)), 24) or
-        Shift_Left (Unsigned_32 (S (509)), 16) or
-        Shift_Left (Unsigned_32 (S (510)), 8) or
-        Unsigned_32 (S (511)));
-
-   -- D4 helper: a sector is "valid" when its stored CRC matches the payload.
-   function Is_Valid (S : Sector) return Boolean
-     with Post => Is_Valid'Result = (Stored_Checksum (S) = Checksum (S));
 
    -- L3: decode the tree root from byte 0 of a sector.
    function Decode_Tree_Root (S : Sector) return Block_Index
