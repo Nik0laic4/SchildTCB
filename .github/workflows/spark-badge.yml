@@ -4,18 +4,38 @@ name: SPARK badge
 # a chunk matrix (each runner proves one chunk of BATCH modules, then an
 # aggregate job combines them).  The workflow status badge is green when
 # not-proved = 0 and red on any regression — a machine-checked fact.
+#
+# The chunk matrix is sized dynamically: a compute-chunks job asks
+# `prove_kernel.sh --nchunks` (module count -> chunk count) and the prove job
+# expands `fromJSON` of that list, so adding/removing modules never desyncs the
+# matrix from the real chunk count (this was a hardcoded [1..11] before, which
+# broke at 222 modules -> 12 chunks: the aggregate then failed "220 != 222").
 on:
   push:
     branches: [master]
   workflow_dispatch:
 
 jobs:
+  compute-chunks:
+    runs-on: ubuntu-latest
+    outputs:
+      chunks: ${{ steps.n.outputs.chunks }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compute chunk count
+        id: n
+        run: |
+          N=$(cd src/schild_core && bash scripts/prove_kernel.sh --nchunks)
+          echo "chunk count: $N"
+          echo "chunks=$(python3 -c "import json,sys; print(json.dumps(list(range(1, int('$N')+1))))")" >> "$GITHUB_OUTPUT"
+
   prove-chunks:
+    needs: compute-chunks
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        chunk: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        chunk: ${{ fromJSON(needs.compute-chunks.outputs.chunks) }}
     steps:
       - uses: actions/checkout@v4
 

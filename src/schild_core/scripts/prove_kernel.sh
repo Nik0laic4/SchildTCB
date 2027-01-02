@@ -11,11 +11,30 @@
 #   bash scripts/prove_kernel.sh --incremental # reuse cached chunks (local iteration)
 #   bash scripts/prove_kernel.sh --chunk N     # prove chunk N only (CI matrix runner)
 #   bash scripts/prove_kernel.sh --aggregate   # combine chunk_N.txt -> report + metrics
+#   bash scripts/prove_kernel.sh --nchunks     # print chunk count (CI matrix sizing)
 #   BATCH=20 bash scripts/prove_kernel.sh      # 20 modules per chunk (default)
 set -u
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
+
+# H99 scaffold exclusions (On spec + Off stub, not in TCB, not linked).  Defined
+# once here so both --nchunks (early exit, no gnatprove) and the main flow share it.
+SCAFFOLD_MODULES=(schild_user_memory schild_user_reaper schild_net_crypto schild_stack_sanitizer schild_user_thread schild_user_vfs schild_user_quotas schild_user_irq schild_net_config schild_server_init)
+
+# --nchunks: print the chunk count for the CI matrix (no gnatprove needed).
+if [ "${1:-}" = "--nchunks" ]; then
+  BATCH="${BATCH:-20}"
+  mapfile -t MODS < <(find src -name '*.adb' -not -path '*/null/*' -exec basename {} .adb \; | sort)
+  FILTERED=()
+  for m in "${MODS[@]}"; do
+    skip=0
+    for s in "${SCAFFOLD_MODULES[@]}"; do [ "$m" = "$s" ] && skip=1; done
+    [ "$skip" = "0" ] && FILTERED+=("$m")
+  done
+  echo $(( (${#FILTERED[@]}+BATCH-1)/BATCH ))
+  exit 0
+fi
 
 # gnatprove discovery: PATH first (fresh 'alr install' -> ~/.alire/bin), then the
 # legacy Alire release path (prove_kernel.sh used to hardcode only the latter).
@@ -66,7 +85,7 @@ mapfile -t MODS < <(find src -name '*.adb' -not -path '*/null/*' -exec basename 
 SWEPT=${#MODS[@]}   # modules swept before scaffold exclusion (canonical metric)
 
 # H99: exclude scaffold modules from proof (On spec + Off stub, not in TCB, not linked).
-SCAFFOLD_MODULES=(schild_user_memory schild_user_reaper schild_net_crypto schild_stack_sanitizer schild_user_thread schild_user_vfs schild_user_quotas schild_user_irq schild_net_config schild_server_init)
+# (SCAFFOLD_MODULES is defined at the top of this script, shared with --nchunks.)
 FILTERED=()
 for m in "${MODS[@]}"; do
   skip=0
