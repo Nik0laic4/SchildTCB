@@ -65,6 +65,31 @@ package Schild_Fs_Format with SPARK_Mode => On is
                   and then Decode_Child (Encode_Block'Result, 4) = C4
                   and then Is_Valid (Encode_Block'Result);
 
+   -- Directory entry name (fixed 8 bytes, ASCII, null-padded; v1).  In a
+   -- Directory block, name J lives at bytes 5+(J-1)*8 .. 4+J*8 (byte 0 = kind,
+   -- bytes 1..4 = children).
+   Entry_Name_Len : constant := 8;
+   type Entry_Name is array (1 .. Entry_Name_Len) of Unsigned_8;
+
+   function Decode_Name (S : Sector; J : Positive) return Entry_Name
+     with Pre  => J <= 4,
+          Post => (for all K in 1 .. Entry_Name_Len =>
+                     Decode_Name'Result (K) = S (4 + (J - 1) * Entry_Name_Len + K));
+
+   -- Encode a Directory block: kind 2, children C1..C4, names N1..N4, CRC.
+   function Encode_Directory
+     (C1, C2, C3, C4 : Unsigned_8; N1, N2, N3, N4 : Entry_Name) return Sector
+     with Post => Decode_Kind (Encode_Directory'Result) = 2
+                  and then Decode_Child (Encode_Directory'Result, 1) = C1
+                  and then Decode_Child (Encode_Directory'Result, 2) = C2
+                  and then Decode_Child (Encode_Directory'Result, 3) = C3
+                  and then Decode_Child (Encode_Directory'Result, 4) = C4
+                  and then Decode_Name (Encode_Directory'Result, 1) = N1
+                  and then Decode_Name (Encode_Directory'Result, 2) = N2
+                  and then Decode_Name (Encode_Directory'Result, 3) = N3
+                  and then Decode_Name (Encode_Directory'Result, 4) = N4
+                  and then Is_Valid (Encode_Directory'Result);
+
    function Decode_Generation (S : Sector) return Generation
      with Post => Decode_Generation'Result =
        Generation (Shift_Left (Unsigned_64 (S (1)), 56) or

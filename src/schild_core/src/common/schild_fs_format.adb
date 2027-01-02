@@ -58,6 +58,44 @@ package body Schild_Fs_Format with SPARK_Mode => On is
       return S;
    end Encode_Block;
 
+   function Decode_Name (S : Sector; J : Positive) return Entry_Name is
+      R : Entry_Name;
+   begin
+      for K in 1 .. Entry_Name_Len loop
+         R (K) := S (4 + (J - 1) * Entry_Name_Len + K);
+      end loop;
+      return R;
+   end Decode_Name;
+
+   function Encode_Directory
+     (C1, C2, C3, C4 : Unsigned_8; N1, N2, N3, N4 : Entry_Name) return Sector is
+      S      : Sector := (others => 0);
+      Before : Sector;
+      C      : Unsigned_32;
+   begin
+      S (0) := 2;
+      S (1) := C1;
+      S (2) := C2;
+      S (3) := C3;
+      S (4) := C4;
+      for K in 1 .. Entry_Name_Len loop
+         S (4 + K)                     := N1 (K);
+         S (4 + Entry_Name_Len + K)     := N2 (K);
+         S (4 + 2 * Entry_Name_Len + K) := N3 (K);
+         S (4 + 3 * Entry_Name_Len + K) := N4 (K);
+      end loop;
+      Before := S;
+      C := Checksum (Before);
+      S (508) := Unsigned_8 (Shift_Right (C, 24) and 255);
+      S (509) := Unsigned_8 (Shift_Right (C, 16) and 255);
+      S (510) := Unsigned_8 (Shift_Right (C, 8) and 255);
+      S (511) := Unsigned_8 (C and 255);
+      -- Ghost frame: bytes 0..507 unchanged, so Checksum (S) = Checksum (Before).
+      Schild_Crc32.CRC32_Prefix_Frame
+        (Schild_Crc32.Block_Buf (S), Schild_Crc32.Block_Buf (Before), Data_Len);
+      return S;
+   end Encode_Directory;
+
    function Encode_Root (Tree_Root : Unsigned_8; Gen : Generation) return Sector is
       S      : Sector := (others => 0);
       Before : Sector;
