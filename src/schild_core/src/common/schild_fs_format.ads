@@ -100,6 +100,24 @@ package Schild_Fs_Format with SPARK_Mode => On is
                   and then Decode_Data (Encode_Data_Block'Result) = Payload
                   and then Is_Valid (Encode_Data_Block'Result);
 
+   -- Inode metadata (per-file MLS, R23): byte 0 = kind 1, bytes 1..4 = data
+   -- pointers, byte 5 = level, byte 6 = owner.
+   function Decode_Level (S : Sector) return Unsigned_8
+     with Post => Decode_Level'Result = S (5);
+
+   function Decode_Owner (S : Sector) return Unsigned_8
+     with Post => Decode_Owner'Result = S (6);
+
+   function Encode_Inode (C1, C2, C3, C4, Level, Owner : Unsigned_8) return Sector
+     with Post => Decode_Kind (Encode_Inode'Result) = 1
+                  and then Decode_Child (Encode_Inode'Result, 1) = C1
+                  and then Decode_Child (Encode_Inode'Result, 2) = C2
+                  and then Decode_Child (Encode_Inode'Result, 3) = C3
+                  and then Decode_Child (Encode_Inode'Result, 4) = C4
+                  and then Decode_Level (Encode_Inode'Result) = Level
+                  and then Decode_Owner (Encode_Inode'Result) = Owner
+                  and then Is_Valid (Encode_Inode'Result);
+
    -- Encode a Directory block: kind 2, children C1..C4, names N1..N4, CRC.
    function Encode_Directory
      (C1, C2, C3, C4 : Unsigned_8; N1, N2, N3, N4 : Entry_Name) return Sector
