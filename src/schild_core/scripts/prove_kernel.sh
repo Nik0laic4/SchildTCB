@@ -7,7 +7,8 @@
 # and writes a per-module verdict report + aggregate.
 #
 # Usage:
-#   bash scripts/prove_kernel.sh              # all modules
+#   bash scripts/prove_kernel.sh              # full, uncached (CI gate)
+#   bash scripts/prove_kernel.sh --incremental # reuse cached chunks (local iteration)
 #   BATCH=20 bash scripts/prove_kernel.sh     # 20 modules per chunk (default)
 set -u
 
@@ -39,6 +40,19 @@ OUT="${OUT:-obj/proof/report.txt}"
 mkdir -p obj/proof
 : > "$OUT"
 
+# Incremental mode: reuse cached per-chunk verdicts when the chunk's bodies +
+# global specs + toolchain are unchanged.  CI always runs WITHOUT --incremental
+# (full, uncached) so the gate is always fresh; the cache is a local convenience.
+INCREMENTAL=0
+if [ "${1:-}" = "--incremental" ]; then INCREMENTAL=1; fi
+CACHE_DIR="obj/proof/cache"
+
+# Global fingerprints (any change => every chunk re-proved):
+#   SPEC_FP — every .ads (contracts the proof depends on);
+#   VER_FP  — gnatprove version + the exact flags + the proof Source_Dirs/switches.
+SPEC_FP=$(find src -name '*.ads' -not -path '*/null/*' -print0 2>/dev/null | sort -z | xargs -0 cat 2>/dev/null | sha256sum | cut -d' ' -f1)
+VER_FP=$(( gnatprove --version 2>&1 | head -1; echo "L4 mode=all j$(nproc)"; echo "src src/00_root_task src/01_hardware src/02_security src/03_crypto src/04_userland src/05_fs src/common hal/common hal/t580 arm64/ada"; echo "-gnat2022 -gnatwa" ) | sha256sum | cut -d' ' -f1)
+
 # Exclude the null-stub directory (src/04_userland/null/): its ledger stub is a
 # build artifact compiled only in the public profile, not a proof source, and it
 # is not listed in the proof project's Source_Dirs (gnatprove would fail on it).
@@ -61,8 +75,28 @@ MODS=("${FILTERED[@]}")
 TOTAL=${#MODS[@]}
 echo "modules: $TOTAL" >&2
 
+NCHUNKS=$(( (TOTAL+BATCH-1)/BATCH ))
 for ((i=0; i<TOTAL; i+=BATCH)); do
   chunk=("${MODS[@]:i:BATCH}")
+  n=$((i/BATCH+1))
+
+  if [ "$INCREMENTAL" = "1" ]; then
+    chunk_fp=$(
+      {
+        for m in "${chunk[@]}"; do
+          find src -name "$m.adb" 2>/dev/null | head -1 | xargs -r cat 2>/dev/null
+        done
+        echo "$SPEC_FP"; echo "$VER_FP"
+      } | sha256sum | cut -d' ' -f1
+    )
+    cache_file="$CACHE_DIR/$chunk_fp"
+    if [ -f "$cache_file" ]; then
+      cat "$cache_file" >> "$OUT"
+      echo "chunk $n/$NCHUNKS cached" >&2
+      continue
+    fi
+  fi
+
   mains=""
   for m in "${chunk[@]}"; do mains+=" \"$m.adb\","; done
   mains="${mains%,}"
@@ -88,13 +122,18 @@ end Proof_Batch;
 EOF
   rm -rf obj/proof/gnatprove
   if ! gnatprove -P /tmp/proof_batch.gpr --level=4 --mode=all -j$(nproc) > /tmp/proof_batch.log 2>&1; then
-    echo "ERROR: gnatprove failed (chunk $((i/BATCH+1))/$(( (TOTAL+BATCH-1)/BATCH ))):" >&2
+    echo "ERROR: gnatprove failed (chunk $n/$NCHUNKS):" >&2
     tail -30 /tmp/proof_batch.log >&2
     exit 1
   fi
   outfile=obj/proof/gnatprove/gnatprove.out
-  python3 "$ROOT_DIR/scripts/classify_gnatprove.py" "$outfile" "$ROOT_DIR" "${chunk[@]}" >> "$OUT"
-  echo "chunk $((i/BATCH+1))/$(( (TOTAL+BATCH-1)/BATCH )) done" >&2
+  python3 "$ROOT_DIR/scripts/classify_gnatprove.py" "$outfile" "$ROOT_DIR" "${chunk[@]}" > /tmp/chunk_verdicts.txt
+  cat /tmp/chunk_verdicts.txt >> "$OUT"
+  if [ "$INCREMENTAL" = "1" ]; then
+    mkdir -p "$CACHE_DIR"
+    cp /tmp/chunk_verdicts.txt "$cache_file"
+  fi
+  echo "chunk $n/$NCHUNKS done" >&2
 done
 
 echo "=== SUMMARY ===" >> "$OUT"
@@ -130,11 +169,14 @@ if [ "$NOTPROVED" -ne 0 ]; then
 fi
 
 # Regenerate the canonical numbers into every public artifact (README, textbook,
-# ASSURANCE, ARTICLE) so the published figures never drift from this run. A
+# ASSURANCE, ARTICLE) so the published figures never drift from this run.  Skipped
+# in --incremental: a local convenience must not re-pin the metrics SHA.  A
 # failure here is a warning, not a proof failure.
-python3 "$ROOT_DIR/scripts/generate_metrics.py" || {
-  echo "WARNING: generate_metrics.py failed — artifacts not refreshed." >&2
-}
+if [ "$INCREMENTAL" = "0" ]; then
+  python3 "$ROOT_DIR/scripts/generate_metrics.py" || {
+    echo "WARNING: generate_metrics.py failed — artifacts not refreshed." >&2
+  }
+fi
 
 echo "Report: $OUT"
 echo "Metrics: obj/proof/metrics.json"
