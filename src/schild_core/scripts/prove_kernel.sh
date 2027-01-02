@@ -155,6 +155,9 @@ if [ "$MODE" = "aggregate" ]; then
 fi
 
 NCHUNKS=$(( (TOTAL+BATCH-1)/BATCH ))
+# Full/incremental append per-chunk verdicts to $OUT, so start from an empty
+# report (aggregate mode clears its own copy above; --chunk writes chunk_N.txt).
+: > "$OUT"
 for ((i=0; i<TOTAL; i+=BATCH)); do
   n=$((i/BATCH+1))
   if [ "$MODE" = "chunk" ] && [ "$n" -ne "$CHUNK_NO" ]; then
