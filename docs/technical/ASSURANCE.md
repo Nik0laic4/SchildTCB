@@ -16,6 +16,8 @@ label that is wider than the verified reality.
 
 **Scope note.** This is a research prototype, not a product, not a Linux replacement, and not a certified system. It is an open reference architecture and methodology for building trusted computing bases on seL4. The value is in the approach, the assurance case, and the documented engineering decisions.
 
+**Positioning (assurance-first).** The FS v1 is a proven MODEL, not a product: CoW + per-block CRC + per-level pools + no GC trade performance for provable crash-consistency. Performance is deliberately subordinated to assurance — this is the value, not a defect. The model↔code correspondence (the format layer replacing the witness `Kind_Of`/`Children_Of` serialization) is a trusted refinement, and is stated explicitly wherever it applies.
+
 It defines:
 
 1. the **trust model** (what we actually claim);
