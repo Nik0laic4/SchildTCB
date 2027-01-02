@@ -88,6 +88,18 @@ package Schild_Fs_Format with SPARK_Mode => On is
      with Post => Is_Empty_Name'Result =
                   (for all K in 1 .. Entry_Name_Len => N (K) = 0);
 
+   -- Data block payload (byte 0 = kind tag 0; bytes 1..507 = data; 508..511 = CRC).
+   Data_Payload_Len : constant := 507;
+   type Data_Payload is array (1 .. Data_Payload_Len) of Unsigned_8;
+
+   function Decode_Data (S : Sector) return Data_Payload
+     with Post => (for all K in 1 .. Data_Payload_Len => Decode_Data'Result (K) = S (K));
+
+   function Encode_Data_Block (Payload : Data_Payload) return Sector
+     with Post => Decode_Kind (Encode_Data_Block'Result) = 0
+                  and then Decode_Data (Encode_Data_Block'Result) = Payload
+                  and then Is_Valid (Encode_Data_Block'Result);
+
    -- Encode a Directory block: kind 2, children C1..C4, names N1..N4, CRC.
    function Encode_Directory
      (C1, C2, C3, C4 : Unsigned_8; N1, N2, N3, N4 : Entry_Name) return Sector

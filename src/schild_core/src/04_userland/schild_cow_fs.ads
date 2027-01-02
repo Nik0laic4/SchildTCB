@@ -29,4 +29,13 @@ package Schild_CoW_Fs with SPARK_Mode => Off is
    procedure Create (Name : Schild_Fs_Format.Entry_Name;
                      Handle : out Unsigned_8; Success : out Boolean);
 
+   -- Read the file's data payload (507 bytes).  Handle = directory entry index.
+   procedure Read (Handle : Unsigned_8; Data : out Schild_Fs_Format.Data_Payload;
+                   Success : out Boolean);
+
+   -- CoW-write the file's data payload: allocate a new data + inode + directory,
+   -- update the entry to the new inode, and commit.  Handle = entry index.
+   procedure Write (Handle : Unsigned_8; Data : Schild_Fs_Format.Data_Payload;
+                    Success : out Boolean);
+
 end Schild_CoW_Fs;

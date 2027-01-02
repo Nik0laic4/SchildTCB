@@ -120,4 +120,103 @@ package body Schild_CoW_Fs with SPARK_Mode => Off is
       end if;
    end Create;
 
+   procedure Read (Handle : Unsigned_8; Data : out Data_Payload; Success : out Boolean) is
+      Active    : Root_Slot;
+      Tree_Root : Unsigned_8;
+      Dir, Ino, Dat : Sector;
+      Ino_B, Dat_B : Unsigned_8;
+      Ok        : Boolean;
+   begin
+      Schild_Fs_Mount_Impl.Read_Tree_Root (Active, Tree_Root, Ok);
+      if not Ok then
+         Success := False;
+         return;
+      end if;
+      Schild_Fs_Mount_Impl.Read_Block (Tree_Root, Dir, Ok);
+      if not Ok or else Decode_Kind (Dir) /= 2 then
+         Success := False;
+         return;
+      end if;
+      if Handle = 0 or else Handle > 4 then
+         Success := False;
+         return;
+      end if;
+      Ino_B := Decode_Child (Dir, Positive (Handle));
+      Schild_Fs_Mount_Impl.Read_Block (Ino_B, Ino, Ok);
+      if not Ok or else Decode_Kind (Ino) /= 1 then
+         Success := False;
+         return;
+      end if;
+      Dat_B := Decode_Child (Ino, 1);
+      Schild_Fs_Mount_Impl.Read_Block (Dat_B, Dat, Ok);
+      if not Ok or else Decode_Kind (Dat) /= 0 then
+         Success := False;
+         return;
+      end if;
+      Data := Decode_Data (Dat);
+      Success := True;
+   end Read;
+
+   procedure Write (Handle : Unsigned_8; Data : Data_Payload; Success : out Boolean) is
+      Active    : Root_Slot;
+      Tree_Root : Unsigned_8;
+      Dir, Ino  : Sector;
+      C         : array (1 .. 4) of Unsigned_8;
+      N         : array (1 .. 4) of Entry_Name;
+      Ino_B     : Unsigned_8;
+      NewDat_B  : Unsigned_8;
+      NewIno_B  : Unsigned_8;
+      NewDir_B  : Unsigned_8;
+      Ok        : Boolean;
+   begin
+      -- Read the current directory + the file's inode.
+      Schild_Fs_Mount_Impl.Read_Tree_Root (Active, Tree_Root, Ok);
+      if not Ok then
+         Success := False;
+         return;
+      end if;
+      Schild_Fs_Mount_Impl.Read_Block (Tree_Root, Dir, Ok);
+      if not Ok or else Decode_Kind (Dir) /= 2 then
+         Success := False;
+         return;
+      end if;
+      if Handle = 0 or else Handle > 4 then
+         Success := False;
+         return;
+      end if;
+      Ino_B := Decode_Child (Dir, Positive (Handle));
+      Schild_Fs_Mount_Impl.Read_Block (Ino_B, Ino, Ok);
+      if not Ok or else Decode_Kind (Ino) /= 1 then
+         Success := False;
+         return;
+      end if;
+      -- Decode the 4 directory entries.
+      for J in 1 .. 4 loop
+         C (J) := Decode_Child (Dir, J);
+         N (J) := Decode_Name (Dir, J);
+      end loop;
+      -- Allocate the new blocks.
+      Allocate (NewDat_B, Ok);
+      if Ok then
+         Allocate (NewIno_B, Ok);
+      end if;
+      if Ok then
+         Allocate (NewDir_B, Ok);
+      end if;
+      if not Ok then
+         Success := False;
+         return;
+      end if;
+      -- Write the new data block, inode, and directory.
+      Schild_Fs_Mount_Impl.Write_Block (NewDat_B, Encode_Data_Block (Data), Ok);
+      Schild_Fs_Mount_Impl.Write_Block (NewIno_B, Encode_Block (1, NewDat_B, 0, 0, 0), Ok);
+      C (Positive (Handle)) := NewIno_B;
+      Schild_Fs_Mount_Impl.Write_Block
+        (NewDir_B, Encode_Directory (C (1), C (2), C (3), C (4),
+                                     N (1), N (2), N (3), N (4)), Ok);
+      -- Commit the new root.
+      Schild_Fs_Mount_Impl.Commit (NewDir_B, Ok);
+      Success := Ok;
+   end Write;
+
 end Schild_CoW_Fs;

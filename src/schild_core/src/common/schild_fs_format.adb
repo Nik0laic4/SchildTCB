@@ -81,6 +81,38 @@ package body Schild_Fs_Format with SPARK_Mode => On is
    function Is_Empty_Name (N : Entry_Name) return Boolean is
      (for all K in 1 .. Entry_Name_Len => N (K) = 0);
 
+   function Decode_Data (S : Sector) return Data_Payload is
+      R : Data_Payload := (others => 0);
+   begin
+      for K in 1 .. Data_Payload_Len loop
+         pragma Loop_Invariant (for all L in 1 .. K - 1 => R (L) = S (L));
+         R (K) := S (K);
+      end loop;
+      return R;
+   end Decode_Data;
+
+   function Encode_Data_Block (Payload : Data_Payload) return Sector is
+      S      : Sector := (others => 0);
+      Before : Sector;
+      C      : Unsigned_32;
+   begin
+      S (0) := 0;
+      for K in 1 .. Data_Payload_Len loop
+         pragma Loop_Invariant (for all L in 1 .. K - 1 => S (L) = Payload (L));
+         S (K) := Payload (K);
+      end loop;
+      Before := S;
+      C := Checksum (Before);
+      S (508) := Unsigned_8 (Shift_Right (C, 24) and 255);
+      S (509) := Unsigned_8 (Shift_Right (C, 16) and 255);
+      S (510) := Unsigned_8 (Shift_Right (C, 8) and 255);
+      S (511) := Unsigned_8 (C and 255);
+      -- Ghost frame: bytes 0..507 unchanged, so Checksum (S) = Checksum (Before).
+      Schild_Crc32.CRC32_Prefix_Frame
+        (Schild_Crc32.Block_Buf (S), Schild_Crc32.Block_Buf (Before), Data_Len);
+      return S;
+   end Encode_Data_Block;
+
    function Encode_Directory
      (C1, C2, C3, C4 : Unsigned_8; N1, N2, N3, N4 : Entry_Name) return Sector is
       S      : Sector := (others => 0);
