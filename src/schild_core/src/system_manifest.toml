@@ -1790,6 +1790,17 @@ dir = "src/04_userland"
 files = ["schild_boot_parser.ads", "schild_boot_parser.adb"]
 
 [[module]]
+name = "schild_cow_fs"
+kind = "optional"
+tier = "B"
+body = "off_ledgered"
+platform = "t580"
+spark = "Off"
+witness = "CoW FS daemon orchestration (Off): in-memory state + create/open/read/write over Schild_Fs_Mount_Impl I/O and proved Schild_Fs_Format encode/decode; monotonic allocator (blocks 2..255)"
+dir = "src/04_userland"
+files = ["schild_cow_fs.ads", "schild_cow_fs.adb"]
+
+[[module]]
 name = "schild_efer_syscall_loader"
 kind = "optional"
 tier = "C"

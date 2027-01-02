@@ -7,6 +7,7 @@ with Schild_Schild_Fs;
 with Schild_Fs_Core;
 with Schild_Fs_Format;
 with Schild_Fs_Mount_Impl;
+with Schild_CoW_Fs;
 with Schild_Nvme;
 
 package body Schild_Fs_Server with SPARK_Mode => Off is
@@ -70,7 +71,13 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
          Active     : Schild_Fs_Format.Root_Slot;
          Tree_Root  : Unsigned_8;
          Child      : Unsigned_8;
-         Ent      : Unsigned_8;
+         Ent        : Unsigned_8;
+         Dir_B      : Unsigned_8;
+         Ino_B      : Unsigned_8;
+         Dat_B      : Unsigned_8;
+         NDir_B     : Unsigned_8;
+         NIno_B     : Unsigned_8;
+         NDat_B     : Unsigned_8;
          Blk        : Schild_Fs_Format.Sector;
          Mount_Ok   : Boolean;
          Fmt_Ok     : Boolean;
@@ -93,38 +100,41 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
                C_Putln (Msg_CoW_B'Address, Msg_CoW_B'Length);
             end if;
 
-            -- 3-node tree: block 2 = Directory (name[1]="test" -> child[1]=3),
-            -- block 3 = Inode (data[1]=4), block 4 = Data.
+            -- Allocate + write a 3-node tree: Directory (name[1]="test" -> Inode),
+            -- Inode (data[1] -> Data), Data.
+            Schild_CoW_Fs.Allocate (Dir_B, Ok_W);
+            Schild_CoW_Fs.Allocate (Ino_B, Ok_W);
+            Schild_CoW_Fs.Allocate (Dat_B, Ok_W);
             Schild_Fs_Mount_Impl.Write_Block
-              (2, Schild_Fs_Format.Encode_Directory
-                 (3, 0, 0, 0, Name_Test, Name_Empty, Name_Empty, Name_Empty), Ok_W);
+              (Dir_B, Schild_Fs_Format.Encode_Directory
+                 (Ino_B, 0, 0, 0, Name_Test, Name_Empty, Name_Empty, Name_Empty), Ok_W);
             Schild_Fs_Mount_Impl.Write_Block
-              (3, Schild_Fs_Format.Encode_Block (1, 4, 0, 0, 0), Ok_W);
+              (Ino_B, Schild_Fs_Format.Encode_Block (1, Dat_B, 0, 0, 0), Ok_W);
             Schild_Fs_Mount_Impl.Write_Block
-              (4, Schild_Fs_Format.Encode_Block (0, 0, 0, 0, 0), Ok_W);
+              (Dat_B, Schild_Fs_Format.Encode_Block (0, 0, 0, 0, 0), Ok_W);
             Schild_Fs_Mount_Impl.Write_Block
-              (0, Schild_Fs_Format.Encode_Root (Tree_Root => 2, Gen => 0), Ok_W);
+              (0, Schild_Fs_Format.Encode_Root (Tree_Root => Dir_B, Gen => 0), Ok_W);
             Schild_Fs_Mount_Impl.Write_Block
-              (1, Schild_Fs_Format.Encode_Root (Tree_Root => 2, Gen => 0), Ok_W);
+              (1, Schild_Fs_Format.Encode_Root (Tree_Root => Dir_B, Gen => 0), Ok_W);
             Schild_Fs_Mount_Impl.Flush (Ok_W);
 
             if Ok_W then
-               -- Walk: re-mount -> tree_root=2 -> Directory -> lookup "test"
+               -- Walk: re-mount -> tree_root -> Directory -> lookup "test"
                -- -> Inode -> data[1] -> Data.
                Schild_Fs_Mount_Impl.Mount (Active, Mount_Ok);
                Schild_Fs_Mount_Impl.Read_Tree_Root (Active, Tree_Root, Ok_R);
-               if Ok_R and then Tree_Root = 2 then
-                  Schild_Fs_Mount_Impl.Read_Block (2, Blk, Ok_R);   -- Directory
+               if Ok_R and then Tree_Root = Dir_B then
+                  Schild_Fs_Mount_Impl.Read_Block (Dir_B, Blk, Ok_R);   -- Directory
                   if Ok_R and then Schild_Fs_Format.Decode_Kind (Blk) = 2 then
                      Ent := Schild_Fs_Format.Lookup_Entry (Blk, Name_Test);
                      if Ent = 1 then
                         Child := Schild_Fs_Format.Decode_Child (Blk, Positive (Ent));
                         Schild_Fs_Mount_Impl.Read_Block (Child, Blk, Ok_R);  -- Inode
-                        if Ok_R and then Child = 3
+                        if Ok_R and then Child = Ino_B
                           and then Schild_Fs_Format.Decode_Kind (Blk) = 1 then
                            Child := Schild_Fs_Format.Decode_Child (Blk, 1);
                            Schild_Fs_Mount_Impl.Read_Block (Child, Blk, Ok_R);  -- Data
-                           if Ok_R and then Child = 4
+                           if Ok_R and then Child = Dat_B
                              and then Schild_Fs_Format.Decode_Kind (Blk) = 0 then
                               C_Putln (Msg_CoW_Tree'Address, Msg_CoW_Tree'Length);
                            else
@@ -146,34 +156,37 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
                C_Putln (Msg_CoW_TreeFail'Address, Msg_CoW_TreeFail'Length);
             end if;
 
-            -- CoW write: new Data(5), new Inode(6 -> 5), new Directory(7 -> 6, "test"),
-            -- then A/B commit (tree_root=7).  The active slot flips A -> B on commit.
+            -- CoW write: allocate new Data/Inode/Directory, then A/B commit.
+            -- The active slot flips A -> B on commit (gen+1).
+            Schild_CoW_Fs.Allocate (NDat_B, Ok_W);
+            Schild_CoW_Fs.Allocate (NIno_B, Ok_W);
+            Schild_CoW_Fs.Allocate (NDir_B, Ok_W);
             Schild_Fs_Mount_Impl.Write_Block
-              (5, Schild_Fs_Format.Encode_Block (0, 0, 0, 0, 0), Ok_W);
+              (NDat_B, Schild_Fs_Format.Encode_Block (0, 0, 0, 0, 0), Ok_W);
             Schild_Fs_Mount_Impl.Write_Block
-              (6, Schild_Fs_Format.Encode_Block (1, 5, 0, 0, 0), Ok_W);
+              (NIno_B, Schild_Fs_Format.Encode_Block (1, NDat_B, 0, 0, 0), Ok_W);
             Schild_Fs_Mount_Impl.Write_Block
-              (7, Schild_Fs_Format.Encode_Directory
-                 (6, 0, 0, 0, Name_Test, Name_Empty, Name_Empty, Name_Empty), Ok_W);
-            Schild_Fs_Mount_Impl.Commit (7, Ok_W);
+              (NDir_B, Schild_Fs_Format.Encode_Directory
+                 (NIno_B, 0, 0, 0, Name_Test, Name_Empty, Name_Empty, Name_Empty), Ok_W);
+            Schild_Fs_Mount_Impl.Commit (NDir_B, Ok_W);
 
             if Ok_W then
-               -- Verify: active slot now B (gen+1), tree_root=7; walk the new tree.
+               -- Verify: active slot now B (gen+1), tree_root = NDir_B; walk the new tree.
                Schild_Fs_Mount_Impl.Mount (Active, Mount_Ok);
                Schild_Fs_Mount_Impl.Read_Tree_Root (Active, Tree_Root, Ok_R);
                if Ok_R and then Active = Schild_Fs_Format.B
-                 and then Tree_Root = 7 then
-                  Schild_Fs_Mount_Impl.Read_Block (7, Blk, Ok_R);   -- Directory
+                 and then Tree_Root = NDir_B then
+                  Schild_Fs_Mount_Impl.Read_Block (NDir_B, Blk, Ok_R);   -- Directory
                   if Ok_R and then Schild_Fs_Format.Decode_Kind (Blk) = 2 then
                      Ent := Schild_Fs_Format.Lookup_Entry (Blk, Name_Test);
                      if Ent = 1 then
                         Child := Schild_Fs_Format.Decode_Child (Blk, Positive (Ent));
-                        Schild_Fs_Mount_Impl.Read_Block (Child, Blk, Ok_R);  -- Inode(6)
-                        if Ok_R and then Child = 6
+                        Schild_Fs_Mount_Impl.Read_Block (Child, Blk, Ok_R);  -- Inode
+                        if Ok_R and then Child = NIno_B
                           and then Schild_Fs_Format.Decode_Kind (Blk) = 1 then
                            Child := Schild_Fs_Format.Decode_Child (Blk, 1);
-                           Schild_Fs_Mount_Impl.Read_Block (Child, Blk, Ok_R);  -- Data(5)
-                           if Ok_R and then Child = 5
+                           Schild_Fs_Mount_Impl.Read_Block (Child, Blk, Ok_R);  -- Data
+                           if Ok_R and then Child = NDat_B
                              and then Schild_Fs_Format.Decode_Kind (Blk) = 0 then
                               C_Putln (Msg_CoW_Commit'Address, Msg_CoW_Commit'Length);
                            else

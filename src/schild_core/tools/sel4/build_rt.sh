@@ -126,7 +126,7 @@ if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -
     exit 1
 fi
 
-for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boot_manager schild_hm_model schild_launch_model schild_watchdog schild_badge_epoch schild_token_bucket schild_passive_dispatcher schild_root_task schild_sel4_syscall schild_sel4_bootinfo schild_net_server schild_elf_loader schild_bootstrap schild_ipc_mr schild_ipc_mr_c schild_crc32 schild_fs_format schild_fs_mount_impl; do
+for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boot_manager schild_hm_model schild_launch_model schild_watchdog schild_badge_epoch schild_token_bucket schild_passive_dispatcher schild_root_task schild_sel4_syscall schild_sel4_bootinfo schild_net_server schild_elf_loader schild_bootstrap schild_ipc_mr schild_ipc_mr_c schild_crc32 schild_fs_format schild_fs_mount_impl schild_cow_fs; do
     SF="src/${src}.adb"
     [ -f "$OVERLAY/${src}.adb" ] && SF="$OVERLAY/${src}.adb"
     # H67/P5 dedup: the byte-identical twins previously mirrored under
@@ -138,7 +138,7 @@ for src in schild_mls_policy schild_audit_logger schild_config_daemon schild_boo
         SF="../../src/02_security/${src}.adb" ;;
       schild_ipc_mr|schild_ipc_mr_c|schild_crc32|schild_fs_format)
         SF="../../src/common/${src}.adb" ;;
-      schild_fs_mount_impl)
+      schild_fs_mount_impl|schild_cow_fs)
         SF="../../src/04_userland/${src}.adb" ;;
     esac
     if ! "$TOOL/gcc" -c --RTS="$(pwd)/../../bare_runtime" -gnat2022 -gnatwa -gnato -gnatVa -g -O0 "${HARDENED_FLAGS[@]}" "${PREFIX_MAP_ADA[@]}" \
@@ -243,6 +243,7 @@ done
     "$OBJ/schild_mls_policy.o" \
     "$OBJ/schild_fs_server.o" "$OBJ/schild_schild_fs.o" "$OBJ/schild_fs_core.o" "$OBJ/schild_nvme.o" \
     "$OBJ/schild_fs_mount_impl.o" \
+    "$OBJ/schild_cow_fs.o" \
     "$OBJ/schild_fs_format.o" \
     "$OBJ/schild_crc32.o" \
     "$OBJ/schild_sel4_ipc.o" "$OBJ/schild_sel4_syscalls.o" "$OBJ/message_info.o" \
