@@ -26,6 +26,11 @@ package body Schild_Fs_Format with SPARK_Mode => On is
       return S (0);
    end Decode_Tree_Root;
 
+   function Decode_Child (S : Sector; J : Positive) return Unsigned_8 is
+   begin
+      return S (J);
+   end Decode_Child;
+
    function Encode_Root (Tree_Root : Unsigned_8; Gen : Generation) return Sector is
       S      : Sector := (others => 0);
       Before : Sector;

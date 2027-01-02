@@ -60,4 +60,12 @@ package body Schild_Fs_Mount_Impl with SPARK_Mode => Off is
       Success := Ok_R and then Is_Valid (S);
    end Read_Tree_Root;
 
+   procedure Read_Block (I : Unsigned_8; B : out Sector; Success : out Boolean) is
+      Ok : Boolean;
+   begin
+      Schild_Nvme.Read_Block (Root_A_LBA + Unsigned_64 (I), Ok);
+      B := Sector (Schild_Nvme.Get_Buffer);
+      Success := Ok and then Is_Valid (B);
+   end Read_Block;
+
 end Schild_Fs_Mount_Impl;

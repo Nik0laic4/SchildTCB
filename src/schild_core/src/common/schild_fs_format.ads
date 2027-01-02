@@ -44,6 +44,14 @@ package Schild_Fs_Format with SPARK_Mode => On is
    function Decode_Tree_Root (S : Sector) return Unsigned_8
      with Post => Decode_Tree_Root'Result = S (0);
 
+   -- Tree block format: byte 0 = kind tag (0=Data, 1=Inode, else=Directory),
+   -- bytes 1..4 = child pointers (0..255, a subset of Block_Index).  The proof
+   -- layer's witness Kind_Of/Children_Of mirrors these; a later refinement will
+   -- have the proof layer reuse this decode (it currently owns its own copy).
+   function Decode_Child (S : Sector; J : Positive) return Unsigned_8
+     with Pre  => J <= 4,
+          Post => Decode_Child'Result = S (J);
+
    function Decode_Generation (S : Sector) return Generation
      with Post => Decode_Generation'Result =
        Generation (Shift_Left (Unsigned_64 (S (1)), 56) or

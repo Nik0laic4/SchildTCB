@@ -22,4 +22,7 @@ package Schild_Fs_Mount_Impl with SPARK_Mode => Off is
                              Tree_Root : out Unsigned_8;
                              Success   : out Boolean);
 
+   -- Read block I (LBA 34 + I) via NVMe; Success iff the block reads valid.
+   procedure Read_Block (I : Unsigned_8; B : out Schild_Fs_Format.Sector; Success : out Boolean);
+
 end Schild_Fs_Mount_Impl;
