@@ -27,8 +27,9 @@ package body Schild_Fs_Format with SPARK_Mode => On is
    end Decode_Tree_Root;
 
    function Encode_Root (Tree_Root : Unsigned_8; Gen : Generation) return Sector is
-      S : Sector := (others => 0);
-      C : Unsigned_32;
+      S      : Sector := (others => 0);
+      Before : Sector;
+      C      : Unsigned_32;
    begin
       S (0) := Tree_Root;
       S (1) := Unsigned_8 (Shift_Right (Unsigned_64 (Gen), 56) and 255);
@@ -39,11 +40,15 @@ package body Schild_Fs_Format with SPARK_Mode => On is
       S (6) := Unsigned_8 (Shift_Right (Unsigned_64 (Gen), 16) and 255);
       S (7) := Unsigned_8 (Shift_Right (Unsigned_64 (Gen), 8) and 255);
       S (8) := Unsigned_8 (Unsigned_64 (Gen) and 255);
-      C := Checksum (S);
+      Before := S;
+      C := Checksum (Before);
       S (508) := Unsigned_8 (Shift_Right (C, 24) and 255);
       S (509) := Unsigned_8 (Shift_Right (C, 16) and 255);
       S (510) := Unsigned_8 (Shift_Right (C, 8) and 255);
       S (511) := Unsigned_8 (C and 255);
+      -- Ghost frame: bytes 0..507 are unchanged, so Checksum (S) = Checksum (Before).
+      Schild_Crc32.CRC32_Prefix_Frame
+        (Schild_Crc32.Block_Buf (S), Schild_Crc32.Block_Buf (Before), Data_Len);
       return S;
    end Encode_Root;
 
