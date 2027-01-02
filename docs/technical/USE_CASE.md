@@ -94,6 +94,22 @@ Firewall: blocklist портов + лимитер (`schild_firewall`, `schild_ne
 > Статус: **целевое описание, не реализовано** (вектор `DEVELOPMENT_VECTORS.md` §7,
 > чек-лист в роадмапе). Ниже — что будет заявлено и чем, когда компоненты появятся.
 
+### Теорема диода (claim-first)
+
+**Claim.** Каждый байт данных из `Domain_Low` (ingress, Public) в `Domain_High` (collector,
+Top_Secret) идёт по единственному mint-only send-каналу; **обратного канала передачи данных нет**.
+
+| Слой | Что даёт | Статус |
+|---|---|---|
+| seL4 | изоляция: дизъюнктные VSpace/CSpace, связь только IPC поверх endpoint'ов | seL4 + патчи, reviewed ≠ re-proven |
+| Capability | `Diode_EP`: **send-only** (mint) у `Domain_Low`, **receive** у `Domain_High`; нет reverse-cap | mint-only (на revoke/F5b НЕ опирается) |
+| MLS | no-write-down: `Domain_High` (Top_Secret) не пишет в `Domain_Low` (Public) | **F5a `Prove_Diode_One_Way` — доказано** (`9c87c2a`) |
+| Парсеры | memory-safe санитизация ввода | ARP/IPv4 (T1); TCP — follow-up |
+
+**Вне скоупа (явно):** временны́е каналы (общий HPET/планировщик), DMA (VT-d = v2),
+физическая однонаправленность (software-enforced, не оптическое звено).
+**НЕ опирается на:** F5b (revoke), отсутствие временны́х каналов, DMA-изоляцию.
+
 ### 9.1 Цель
 
 Однонаправленный шлюз данных (telemetry-диод): низкий (ingress) домен принимает
