@@ -41,7 +41,7 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
       Msg_CoW_B        : constant String := "[CoW-Mount] active slot B";
       Msg_CoW_NoMount  : constant String := "[CoW-Mount] no valid root";
       Msg_CoW_Format   : constant String := "[CoW-Mount] root formatted";
-      Msg_CoW_Tree     : constant String := "[CoW-Tree] root -> Data block OK";
+      Msg_CoW_Tree     : constant String := "[CoW-Tree] Directory -> Data OK";
       Msg_CoW_TreeFail : constant String := "[CoW-Tree] FAIL";
    begin
       MMIO_Base := C_Nvme_Get_Mmio;
@@ -59,6 +59,7 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
          use type Schild_Fs_Format.Root_Slot;
          Active    : Schild_Fs_Format.Root_Slot;
          Tree_Root : Unsigned_8;
+         Child     : Unsigned_8;
          Blk       : Schild_Fs_Format.Sector;
          Mount_Ok  : Boolean;
          Fmt_Ok    : Boolean;
@@ -81,9 +82,11 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
                C_Putln (Msg_CoW_B'Address, Msg_CoW_B'Length);
             end if;
 
-            -- Minimal 1-node tree: block 2 = Data (kind 0), root -> 2.
+            -- 2-node tree: block 2 = Directory (kind 2, child[1] = 3), block 3 = Data.
             Schild_Fs_Mount_Impl.Write_Block
-              (2, Schild_Fs_Format.Encode_Block (0, 0, 0, 0, 0), Ok_W);
+              (2, Schild_Fs_Format.Encode_Block (2, 3, 0, 0, 0), Ok_W);
+            Schild_Fs_Mount_Impl.Write_Block
+              (3, Schild_Fs_Format.Encode_Block (0, 0, 0, 0, 0), Ok_W);
             Schild_Fs_Mount_Impl.Write_Block
               (0, Schild_Fs_Format.Encode_Root (Tree_Root => 2, Gen => 0), Ok_W);
             Schild_Fs_Mount_Impl.Write_Block
@@ -91,13 +94,21 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
             Schild_Fs_Mount_Impl.Flush (Ok_W);
 
             if Ok_W then
-               -- Walk: re-mount, read tree root (= 2), read block 2, decode kind.
+               -- Walk: re-mount -> tree_root=2 -> block 2 (Directory) -> follow
+               -- child[1] -> block 3 (Data).
                Schild_Fs_Mount_Impl.Mount (Active, Mount_Ok);
                Schild_Fs_Mount_Impl.Read_Tree_Root (Active, Tree_Root, Ok_R);
                if Ok_R and then Tree_Root = 2 then
-                  Schild_Fs_Mount_Impl.Read_Block (Tree_Root, Blk, Ok_R);
-                  if Ok_R and then Schild_Fs_Format.Decode_Kind (Blk) = 0 then
-                     C_Putln (Msg_CoW_Tree'Address, Msg_CoW_Tree'Length);
+                  Schild_Fs_Mount_Impl.Read_Block (2, Blk, Ok_R);
+                  if Ok_R and then Schild_Fs_Format.Decode_Kind (Blk) = 2 then
+                     Child := Schild_Fs_Format.Decode_Child (Blk, 1);
+                     Schild_Fs_Mount_Impl.Read_Block (Child, Blk, Ok_R);
+                     if Ok_R and then Child = 3
+                       and then Schild_Fs_Format.Decode_Kind (Blk) = 0 then
+                        C_Putln (Msg_CoW_Tree'Address, Msg_CoW_Tree'Length);
+                     else
+                        C_Putln (Msg_CoW_TreeFail'Address, Msg_CoW_TreeFail'Length);
+                     end if;
                   else
                      C_Putln (Msg_CoW_TreeFail'Address, Msg_CoW_TreeFail'Length);
                   end if;
