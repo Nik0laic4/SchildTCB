@@ -25,4 +25,10 @@ package Schild_Fs_Mount_Impl with SPARK_Mode => Off is
    -- Read block I (LBA 34 + I) via NVMe; Success iff the block reads valid.
    procedure Read_Block (I : Unsigned_8; B : out Schild_Fs_Format.Sector; Success : out Boolean);
 
+   -- Write block I (LBA 34 + I) via NVMe (no flush — commit via Flush).
+   procedure Write_Block (I : Unsigned_8; B : Schild_Fs_Format.Sector; Success : out Boolean);
+
+   -- Flush pending NVMe writes to non-volatile media (the commit step).
+   procedure Flush (Success : out Boolean);
+
 end Schild_Fs_Mount_Impl;

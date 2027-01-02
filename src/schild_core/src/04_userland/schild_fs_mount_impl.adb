@@ -68,4 +68,17 @@ package body Schild_Fs_Mount_Impl with SPARK_Mode => Off is
       Success := Ok and then Is_Valid (B);
    end Read_Block;
 
+   procedure Write_Block (I : Unsigned_8; B : Sector; Success : out Boolean) is
+      Ok : Boolean;
+   begin
+      Schild_Nvme.Fill_Buffer (Schild_Nvme.Block_Buf (B));
+      Schild_Nvme.Write_Block (Root_A_LBA + Unsigned_64 (I), Ok);
+      Success := Ok;
+   end Write_Block;
+
+   procedure Flush (Success : out Boolean) is
+   begin
+      Schild_Nvme.Flush_Block (Success);
+   end Flush;
+
 end Schild_Fs_Mount_Impl;

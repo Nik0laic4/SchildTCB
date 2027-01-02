@@ -41,8 +41,8 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
       Msg_CoW_B        : constant String := "[CoW-Mount] active slot B";
       Msg_CoW_NoMount  : constant String := "[CoW-Mount] no valid root";
       Msg_CoW_Format   : constant String := "[CoW-Mount] root formatted";
-      Msg_CoW_Read     : constant String := "[CoW-Read] tree_root=0 OK";
-      Msg_CoW_ReadFail : constant String := "[CoW-Read] FAIL";
+      Msg_CoW_Tree     : constant String := "[CoW-Tree] root -> Data block OK";
+      Msg_CoW_TreeFail : constant String := "[CoW-Tree] FAIL";
    begin
       MMIO_Base := C_Nvme_Get_Mmio;
       if MMIO_Base = 0 then
@@ -50,18 +50,20 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
       end if;
       Schild_Nvme.Init_MMIO (MMIO_Base);
 
-      -- Diagnostic (FS integration): exercise the proved Mount_Choose through
-      -- the Off NVMe seam with a full write+read round-trip. Reads LBA 34/35
-      -- (root A/B); on first boot (no valid root) formats them, then reads the
-      -- active slot's tree root back and verifies it.  The in-place FS uses
-      -- LBA 2016+; the GPT-gap root slots (34/35) are independent.
+      -- Diagnostic (FS integration): exercise the proved Mount_Choose + a
+      -- minimal 1-node tree (block 2 = Data, root -> 2) through the Off NVMe
+      -- seam: format -> write tree -> flush -> mount -> walk root -> decode.
+      -- The in-place FS uses LBA 2016+; the GPT-gap CoW blocks (LBA 34..289)
+      -- are independent.
       declare
          use type Schild_Fs_Format.Root_Slot;
          Active    : Schild_Fs_Format.Root_Slot;
          Tree_Root : Unsigned_8;
+         Blk       : Schild_Fs_Format.Sector;
          Mount_Ok  : Boolean;
          Fmt_Ok    : Boolean;
-         Read_Ok   : Boolean;
+         Ok_W      : Boolean;
+         Ok_R      : Boolean;
       begin
          Schild_Fs_Mount_Impl.Mount (Active, Mount_Ok);
          if not Mount_Ok then
@@ -78,11 +80,32 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
             else
                C_Putln (Msg_CoW_B'Address, Msg_CoW_B'Length);
             end if;
-            Schild_Fs_Mount_Impl.Read_Tree_Root (Active, Tree_Root, Read_Ok);
-            if Read_Ok and then Tree_Root = 0 then
-               C_Putln (Msg_CoW_Read'Address, Msg_CoW_Read'Length);
+
+            -- Minimal 1-node tree: block 2 = Data (kind 0), root -> 2.
+            Schild_Fs_Mount_Impl.Write_Block
+              (2, Schild_Fs_Format.Encode_Block (0, 0, 0, 0, 0), Ok_W);
+            Schild_Fs_Mount_Impl.Write_Block
+              (0, Schild_Fs_Format.Encode_Root (Tree_Root => 2, Gen => 0), Ok_W);
+            Schild_Fs_Mount_Impl.Write_Block
+              (1, Schild_Fs_Format.Encode_Root (Tree_Root => 2, Gen => 0), Ok_W);
+            Schild_Fs_Mount_Impl.Flush (Ok_W);
+
+            if Ok_W then
+               -- Walk: re-mount, read tree root (= 2), read block 2, decode kind.
+               Schild_Fs_Mount_Impl.Mount (Active, Mount_Ok);
+               Schild_Fs_Mount_Impl.Read_Tree_Root (Active, Tree_Root, Ok_R);
+               if Ok_R and then Tree_Root = 2 then
+                  Schild_Fs_Mount_Impl.Read_Block (Tree_Root, Blk, Ok_R);
+                  if Ok_R and then Schild_Fs_Format.Decode_Kind (Blk) = 0 then
+                     C_Putln (Msg_CoW_Tree'Address, Msg_CoW_Tree'Length);
+                  else
+                     C_Putln (Msg_CoW_TreeFail'Address, Msg_CoW_TreeFail'Length);
+                  end if;
+               else
+                  C_Putln (Msg_CoW_TreeFail'Address, Msg_CoW_TreeFail'Length);
+               end if;
             else
-               C_Putln (Msg_CoW_ReadFail'Address, Msg_CoW_ReadFail'Length);
+               C_Putln (Msg_CoW_TreeFail'Address, Msg_CoW_TreeFail'Length);
             end if;
          else
             C_Putln (Msg_CoW_NoMount'Address, Msg_CoW_NoMount'Length);

@@ -48,9 +48,22 @@ package Schild_Fs_Format with SPARK_Mode => On is
    -- bytes 1..4 = child pointers (0..255, a subset of Block_Index).  The proof
    -- layer's witness Kind_Of/Children_Of mirrors these; a later refinement will
    -- have the proof layer reuse this decode (it currently owns its own copy).
+   function Decode_Kind (S : Sector) return Unsigned_8
+     with Post => Decode_Kind'Result = S (0);
+
    function Decode_Child (S : Sector; J : Positive) return Unsigned_8
      with Pre  => J <= 4,
           Post => Decode_Child'Result = S (J);
+
+   -- Encode a tree block: byte 0 = kind tag, bytes 1..4 = child pointers,
+   -- bytes 508..511 = CRC32 over 0..507.  (Same frame lemma as Encode_Root.)
+   function Encode_Block (Kind : Unsigned_8; C1, C2, C3, C4 : Unsigned_8) return Sector
+     with Post => Decode_Kind (Encode_Block'Result) = Kind
+                  and then Decode_Child (Encode_Block'Result, 1) = C1
+                  and then Decode_Child (Encode_Block'Result, 2) = C2
+                  and then Decode_Child (Encode_Block'Result, 3) = C3
+                  and then Decode_Child (Encode_Block'Result, 4) = C4
+                  and then Is_Valid (Encode_Block'Result);
 
    function Decode_Generation (S : Sector) return Generation
      with Post => Decode_Generation'Result =

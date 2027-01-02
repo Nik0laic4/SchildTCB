@@ -26,10 +26,37 @@ package body Schild_Fs_Format with SPARK_Mode => On is
       return S (0);
    end Decode_Tree_Root;
 
+   function Decode_Kind (S : Sector) return Unsigned_8 is
+   begin
+      return S (0);
+   end Decode_Kind;
+
    function Decode_Child (S : Sector; J : Positive) return Unsigned_8 is
    begin
       return S (J);
    end Decode_Child;
+
+   function Encode_Block (Kind : Unsigned_8; C1, C2, C3, C4 : Unsigned_8) return Sector is
+      S      : Sector := (others => 0);
+      Before : Sector;
+      C      : Unsigned_32;
+   begin
+      S (0) := Kind;
+      S (1) := C1;
+      S (2) := C2;
+      S (3) := C3;
+      S (4) := C4;
+      Before := S;
+      C := Checksum (Before);
+      S (508) := Unsigned_8 (Shift_Right (C, 24) and 255);
+      S (509) := Unsigned_8 (Shift_Right (C, 16) and 255);
+      S (510) := Unsigned_8 (Shift_Right (C, 8) and 255);
+      S (511) := Unsigned_8 (C and 255);
+      -- Ghost frame: bytes 0..507 unchanged, so Checksum (S) = Checksum (Before).
+      Schild_Crc32.CRC32_Prefix_Frame
+        (Schild_Crc32.Block_Buf (S), Schild_Crc32.Block_Buf (Before), Data_Len);
+      return S;
+   end Encode_Block;
 
    function Encode_Root (Tree_Root : Unsigned_8; Gen : Generation) return Sector is
       S      : Sector := (others => 0);
