@@ -67,6 +67,17 @@ package body Schild_Fs_Format with SPARK_Mode => On is
       return R;
    end Decode_Name;
 
+   function Lookup_Entry (S : Sector; N : Entry_Name) return Unsigned_8 is
+   begin
+      for J in 1 .. 4 loop
+         pragma Loop_Invariant (for all K in 1 .. J - 1 => Decode_Name (S, K) /= N);
+         if Decode_Name (S, J) = N then
+            return Unsigned_8 (J);
+         end if;
+      end loop;
+      return 0;
+   end Lookup_Entry;
+
    function Encode_Directory
      (C1, C2, C3, C4 : Unsigned_8; N1, N2, N3, N4 : Entry_Name) return Sector is
       S      : Sector := (others => 0);

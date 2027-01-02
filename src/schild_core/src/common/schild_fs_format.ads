@@ -76,6 +76,13 @@ package Schild_Fs_Format with SPARK_Mode => On is
           Post => (for all K in 1 .. Entry_Name_Len =>
                      Decode_Name'Result (K) = S (4 + (J - 1) * Entry_Name_Len + K));
 
+   -- Entry index (1..4) whose name equals N, or 0 if none match.
+   function Lookup_Entry (S : Sector; N : Entry_Name) return Unsigned_8
+     with Post => (if Lookup_Entry'Result in 1 .. 4
+                   then Decode_Name (S, Positive (Lookup_Entry'Result)) = N)
+                  and (if Lookup_Entry'Result = 0
+                       then (for all J in 1 .. 4 => Decode_Name (S, J) /= N));
+
    -- Encode a Directory block: kind 2, children C1..C4, names N1..N4, CRC.
    function Encode_Directory
      (C1, C2, C3, C4 : Unsigned_8; N1, N2, N3, N4 : Entry_Name) return Sector
