@@ -43,6 +43,8 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
       Msg_CoW_Format   : constant String := "[CoW-Mount] root formatted";
       Msg_CoW_Tree     : constant String := "[CoW-Tree] open 'test' -> Inode -> Data OK";
       Msg_CoW_TreeFail : constant String := "[CoW-Tree] FAIL";
+      Msg_CoW_Commit   : constant String := "[CoW-Commit] new generation active -> tree OK";
+      Msg_CoW_CommitFail : constant String := "[CoW-Commit] FAIL";
    begin
       MMIO_Base := C_Nvme_Get_Mmio;
       if MMIO_Base = 0 then
@@ -142,6 +144,55 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
                end if;
             else
                C_Putln (Msg_CoW_TreeFail'Address, Msg_CoW_TreeFail'Length);
+            end if;
+
+            -- CoW write: new Data(5), new Inode(6 -> 5), new Directory(7 -> 6, "test"),
+            -- then A/B commit (tree_root=7).  The active slot flips A -> B on commit.
+            Schild_Fs_Mount_Impl.Write_Block
+              (5, Schild_Fs_Format.Encode_Block (0, 0, 0, 0, 0), Ok_W);
+            Schild_Fs_Mount_Impl.Write_Block
+              (6, Schild_Fs_Format.Encode_Block (1, 5, 0, 0, 0), Ok_W);
+            Schild_Fs_Mount_Impl.Write_Block
+              (7, Schild_Fs_Format.Encode_Directory
+                 (6, 0, 0, 0, Name_Test, Name_Empty, Name_Empty, Name_Empty), Ok_W);
+            Schild_Fs_Mount_Impl.Commit (7, Ok_W);
+
+            if Ok_W then
+               -- Verify: active slot now B (gen+1), tree_root=7; walk the new tree.
+               Schild_Fs_Mount_Impl.Mount (Active, Mount_Ok);
+               Schild_Fs_Mount_Impl.Read_Tree_Root (Active, Tree_Root, Ok_R);
+               if Ok_R and then Active = Schild_Fs_Format.B
+                 and then Tree_Root = 7 then
+                  Schild_Fs_Mount_Impl.Read_Block (7, Blk, Ok_R);   -- Directory
+                  if Ok_R and then Schild_Fs_Format.Decode_Kind (Blk) = 2 then
+                     Ent := Schild_Fs_Format.Lookup_Entry (Blk, Name_Test);
+                     if Ent = 1 then
+                        Child := Schild_Fs_Format.Decode_Child (Blk, Positive (Ent));
+                        Schild_Fs_Mount_Impl.Read_Block (Child, Blk, Ok_R);  -- Inode(6)
+                        if Ok_R and then Child = 6
+                          and then Schild_Fs_Format.Decode_Kind (Blk) = 1 then
+                           Child := Schild_Fs_Format.Decode_Child (Blk, 1);
+                           Schild_Fs_Mount_Impl.Read_Block (Child, Blk, Ok_R);  -- Data(5)
+                           if Ok_R and then Child = 5
+                             and then Schild_Fs_Format.Decode_Kind (Blk) = 0 then
+                              C_Putln (Msg_CoW_Commit'Address, Msg_CoW_Commit'Length);
+                           else
+                              C_Putln (Msg_CoW_CommitFail'Address, Msg_CoW_CommitFail'Length);
+                           end if;
+                        else
+                           C_Putln (Msg_CoW_CommitFail'Address, Msg_CoW_CommitFail'Length);
+                        end if;
+                     else
+                        C_Putln (Msg_CoW_CommitFail'Address, Msg_CoW_CommitFail'Length);
+                     end if;
+                  else
+                     C_Putln (Msg_CoW_CommitFail'Address, Msg_CoW_CommitFail'Length);
+                  end if;
+               else
+                  C_Putln (Msg_CoW_CommitFail'Address, Msg_CoW_CommitFail'Length);
+               end if;
+            else
+               C_Putln (Msg_CoW_CommitFail'Address, Msg_CoW_CommitFail'Length);
             end if;
          else
             C_Putln (Msg_CoW_NoMount'Address, Msg_CoW_NoMount'Length);

@@ -81,4 +81,31 @@ package body Schild_Fs_Mount_Impl with SPARK_Mode => Off is
       Schild_Nvme.Flush_Block (Success);
    end Flush;
 
+   procedure Commit (Tree_Root : Unsigned_8; Success : out Boolean) is
+      Active : Root_Slot;
+      Inact  : Root_Slot;
+      LBA    : Unsigned_64;
+      S      : Sector;
+      Gen    : Generation;
+      New_S  : Sector;
+      Ok     : Boolean;
+   begin
+      Mount (Active, Ok);
+      if not Ok then
+         Success := False;
+         return;
+      end if;
+      Inact := Inactive (Active);
+      LBA := (if Active = A then Root_A_LBA else Root_B_LBA);
+      Schild_Nvme.Read_Block (LBA, Ok);
+      S := Sector (Schild_Nvme.Get_Buffer);
+      Gen := Decode_Generation (S);
+      New_S := Encode_Root (Tree_Root, Gen + 1);
+      LBA := (if Inact = A then Root_A_LBA else Root_B_LBA);
+      Schild_Nvme.Fill_Buffer (Schild_Nvme.Block_Buf (New_S));
+      Schild_Nvme.Write_Block (LBA, Ok);
+      Schild_Nvme.Flush_Block (Ok);
+      Success := Ok;
+   end Commit;
+
 end Schild_Fs_Mount_Impl;

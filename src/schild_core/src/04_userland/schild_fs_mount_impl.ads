@@ -31,4 +31,8 @@ package Schild_Fs_Mount_Impl with SPARK_Mode => Off is
    -- Flush pending NVMe writes to non-volatile media (the commit step).
    procedure Flush (Success : out Boolean);
 
+   -- A/B commit: read the active slot, write the inactive slot with Tree_Root
+   -- and generation+1, flush.  Mint-only: generation strictly increases.
+   procedure Commit (Tree_Root : Unsigned_8; Success : out Boolean);
+
 end Schild_Fs_Mount_Impl;
