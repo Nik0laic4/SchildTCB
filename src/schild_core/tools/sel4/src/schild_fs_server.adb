@@ -5,6 +5,8 @@ with System;
 with Interfaces; use Interfaces;
 with Schild_Schild_Fs;
 with Schild_Fs_Core;
+with Schild_Fs_Format;
+with Schild_Fs_Mount_Impl;
 with Schild_Nvme;
 
 package body Schild_Fs_Server with SPARK_Mode => Off is
@@ -35,12 +37,37 @@ package body Schild_Fs_Server with SPARK_Mode => Off is
       Msg_Ready : constant String := "[NVFS] test.txt ready";
       Msg_Write : constant String := "[NVFS] Write OK";
       Msg_Read  : constant String := "[NVFS] Read-back VERIFY OK";
+      Msg_CoW_A       : constant String := "[CoW-Mount] active slot A";
+      Msg_CoW_B       : constant String := "[CoW-Mount] active slot B";
+      Msg_CoW_NoMount : constant String := "[CoW-Mount] no valid root (pre-format)";
    begin
       MMIO_Base := C_Nvme_Get_Mmio;
       if MMIO_Base = 0 then
          return St_Io_Error;
       end if;
       Schild_Nvme.Init_MMIO (MMIO_Base);
+
+      -- Diagnostic (FS integration): exercise the proved Mount_Choose through
+      -- the Off NVMe seam. Reads LBA 34/35 (root A/B). Expected "no valid root"
+      -- until the CoW filesystem is first formatted (the in-place FS uses
+      -- LBA 2016+; the GPT-gap root slots are still empty at this stage).
+      declare
+         use type Schild_Fs_Format.Root_Slot;
+         Active   : Schild_Fs_Format.Root_Slot;
+         Mount_Ok : Boolean;
+      begin
+         Schild_Fs_Mount_Impl.Mount (Active, Mount_Ok);
+         if Mount_Ok then
+            if Active = Schild_Fs_Format.A then
+               C_Putln (Msg_CoW_A'Address, Msg_CoW_A'Length);
+            else
+               C_Putln (Msg_CoW_B'Address, Msg_CoW_B'Length);
+            end if;
+         else
+            C_Putln (Msg_CoW_NoMount'Address, Msg_CoW_NoMount'Length);
+         end if;
+      end;
+
       Schild_Schild_Fs.Init (Ok);
       if not Ok then
          return St_Not_Mounted;

@@ -19,7 +19,7 @@ package body Schild_Fs_Mount_Impl with SPARK_Mode => Off is
       Schild_Nvme.Read_Block (Root_B_LBA, B_Ok);
       B := Sector (Schild_Nvme.Get_Buffer);
 
-      if A_Ok and B_Ok and then (Is_Valid (A) or Is_Valid (B)) then
+      if A_Ok and then B_Ok and then (Is_Valid (A) or else Is_Valid (B)) then
          Active  := Mount_Choose (A, B);
          Success := True;
       else
