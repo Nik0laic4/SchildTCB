@@ -9,6 +9,8 @@
 - gnatprove / GNAT / gprbuild **НЕ в PATH**, лежат в `~/.local/share/alire/...`:
   - gnatprove 14.1.1 — `~/.local/share/alire/releases/gnatprove_*/bin`
   - GNAT 14.2.1 — `~/.local/share/alire/toolchains/gnat_native_*/bin`
+- **Версии разведены:** ядро (x86/seL4) доказывается gnatprove **14.1.1** / GNAT 14.2.1;
+  arm64-крейт `schild_genet_core` — gnatprove **16.2.0**. Смотри, каким проектом гоняешь.
 - Скрипты `scripts/verify.sh` / `prove_kernel.sh` находят их сами (globbing по
   `gnatprove_*` / `gnat_native_*`). Для ручного прогона — §8.
 
@@ -18,7 +20,7 @@
 - Число proved/skipped **недетерминировано** из-за `gnatprove -j8`: пара модулей
   (`schild_execution_fabric`, `schild_sentinel`) флипает PROVED/out-of-proof между
   прогонами; в батче из 20 Main фокусно-доказуемый модуль (напр. `schild_firewall`)
-  иногда классифицируется `SKIPPED`.
+  иногда классифицируется `SKIPPED`. *Наблюдалось на 14.1.1; на 16.2.0 не перепроверялось.*
 - **Вывод:** не хардкодить число proved; утверждать только `not-proved: 0` и
   per-module «фокусно доказуем».
 - Классификатор `scripts/classify_gnatprove.py` читает `gnatprove.out` один раз,
@@ -39,8 +41,8 @@
   `Apply_Rate_Limit` (firewall).
 - **Private-глобалки не видны в контрактах публичных подпрограмм** — нужна
   абстракция `Refined_State`/`Refined_Global`/`Refined_Post` (прямой перенос
-  глобалок в private-часть не компилируется).
-- **Конвенция `Off` = доверенный шов (M18).** У пакета `SPARK_Mode => Off`
+  глобалок в private-часть не компилируется). Пример — `src/04_userland/schild_tcp_handler.adb`.
+- **Конвенция `Off` = доверенный шов (см. `AUDIT_REGISTRY.md` M18).** У пакета `SPARK_Mode => Off`
   (asm RDRAND, crypto с KAT, механизм seL4) объявленные `Pre`/`Post` — это
   **документация намерения, а не доказанный контракт**: gnatprove тело `Off` не
   проверяет. Валидация таких швов — через KAT/рантайм-тест (не proof), и каждый
@@ -48,11 +50,11 @@
   Дублировать «это Off, не доказано» в каждом пакете не нужно — читается из
   конвенции.
 - **Trusted `Pre` — явный список, послойное разряжение.** Каждый trusted `Pre` в
-  контракте (напр. в ФС: `L1` CoW / `L2` non-torn / `L3` round-trip / `L4`
-  new-tree-valid / `FMT` superblock-reserved) — допущение, которое обязан разрядить
-  нижний слой. Вести их списком в witness/спеке, разряжать по слоям, не давать расти
-  бесконтрольно: неразряженный trusted `Pre` — точка тихого отказа при ошибке нижнего
-  слоя.
+  контракте — допущение, которое обязан разрядить нижний слой. *Применение (FS v1,
+  см. `SPARK_CRASH_CONSISTENCY_PATTERNS.md`):* `L1` CoW / `L2` non-torn / `L3` round-trip /
+  `L4` new-tree-valid / `FMT` superblock-reserved. Вести их списком в witness/спеке,
+  разряжать по слоям, не давать расти бесконтрольно: неразряженный trusted `Pre` —
+  точка тихого отказа при ошибке нижнего слоя.
 
 ## 4. Буферы и byte-упаковка
 
@@ -105,50 +107,34 @@
 
 ## 8. Фокус-прогон одного модуля
 
-Готовый помощник (если `/tmp` сохранился): `/tmp/focus.sh <module>`. Иначе — шаблон:
-
-```bash
-cd /home/null/Рабочий стол/SchildTCB/src/schild_core
-GP=$(ls -1d ~/.local/share/alire/releases/gnatprove_*/bin/gnatprove | head -1)
-GNAT=$(ls -1d ~/.local/share/alire/toolchains/gnat_native_*/bin | head -1)
-export PATH="$(dirname "$GP"):$GNAT:$PATH"
-ROOT="$(pwd)"
-cat > /tmp/focus.gpr <<GPR
-project Focus is
-   for Source_Dirs use ("$ROOT/src", "$ROOT/src/01_hardware",
-                        "$ROOT/src/02_security", "$ROOT/src/03_crypto",
-                        "$ROOT/src/04_userland");
-   for Object_Dir use "/tmp/focus_obj";
-   for Main use ("<module>.adb");
-   package Compiler is
-      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa");
-   end Compiler;
-end Focus;
-GPR
-rm -rf /tmp/focus_obj/gnatprove
-gnatprove -P /tmp/focus.gpr --level=4 --mode=all --timeout=20
-grep -c 'not proved' /tmp/focus_obj/gnatprove/gnatprove.out   # должно быть 0
-```
+Готовый помощник — `scripts/focus.sh <module>` (run from `$REPO/src/schild_core`; генерит
+`/tmp/focus.gpr`, гоняет `gnatprove --level=4 --mode=all --timeout=20`, печатает счёт
+`not proved`, который должен быть 0).
 
 ## 9. Гейты (команды)
 
 ```bash
-cd /home/null/Рабочий стол/SchildTCB/src/schild_core
-bash scripts/prove_kernel.sh      # полный свип 219 (~10 мин)
+cd "$REPO"/src/schild_core         # $REPO — корень клона репозитория
+bash scripts/prove_kernel.sh      # полный свип (~10 мин; актуальное число — в obj/proof/metrics.json)
 bash scripts/verify.sh            # 8 proof-юнитов root-задачи
 bash scripts/verify_private.sh    # полные тела демонов
 SCHILD_PROFILE=public ./build.sh  # bare-metal сборка
 ```
 
-## 10. Prover-friendly паттерны (Philipp `ada-spark`) и W10
+## 10. Prover-friendly паттерны (Philip `ada-spark`)
 
-Синтез из `agentic-skills` Philipp (github.com/tobiasphilipp/experimental-agentic-verified-software) — «пиши код, который легко доказуем». Применимо к зависшим обязательствам W10.
+Синтез из `agentic-skills` Philip (github.com/tobiasphilipp/experimental-agentic-verified-software) — «пиши код, который легко доказуем». Применимо к proof-hostile случаям из §11.
 
 **Паттерны:**
 - **Скрытый счётчик → closed-form / ghost** (наш `(B-1)*64` в `SHA256_Core`): не гонять прувер по умножению счётчика. ghost-функция/лемма для границы, либо бегущий `Offset` с `Loop_Invariant (Offset <= Data'Length)`. Наивный `Offset` уже не спас — нужна ghost/лемма.
 - **Constrained array types** (наш `Byte_Array` unconstrained + `in out Idx` в `Handle_Request`): unconstrained даёт Why3 ~2 МБ/подпрограмму → constrained subtype (напр. `Byte_Array (0 .. 4095)`).
 - **`Contract_Cases` вместо одного большого `Post`**; **postcondition у каждого helper'а**.
 - **Proof-hostile:** `2 ** D` при переменной `D`, деление `Data'Length/64` в той же категории.
+
+## 11. Known proof-hostile cases (открытые проблемы, НЕ приёмы)
+
+Диагнозы ниже — истории «где SPARK остановился», а не техники. Формат: контекст →
+что пробовали → почему не работает → что нужно (Coq/Isabelle или индуктивная кодировка).
 
 **Диагноз W10 (2026-11-26, «опробовано»):**
 - `schild_hmac_sha256.SHA256_Core`: `(B-1)*64` кладёт прувер (> 300 c при пакетном `On`). SPARK_Mode Off→On на подпрограмме недопустим — только на пакет.
