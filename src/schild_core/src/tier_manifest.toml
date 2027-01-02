@@ -249,6 +249,10 @@ witness = "mount checker (recovery entry): Decode_Generation (root sector bytes 
 body = "on_proved"
 witness = "operations layer (top of stack): Read_Block — read-safety (a block reachable from the active tree returns valid content). Write path = CoW (allocator L1 + blockio Write_Verified L2 + Encode L3 + Commit) with the STRUCTURAL FACT (L4) as a trusted residual; proved 4 checks / 0 unproved via prove_fs.gpr (prove_fs.sh)"
 
+[tier_b.units.Schild_Fs_Mount_Impl]
+body = "off_ledgered"
+witness = "provable half of the Mount integration: Mount_Choose is proved (Schild_Fs_Format); the NVMe read (LBA 34/35) is the trusted seam"
+
 [tier_b.units.Schild_Schild_Fs]
 body = "off_ledgered"
 witness = "fs smoke test"

@@ -1826,6 +1826,17 @@ dir = "src/04_userland"
 files = ["schild_fs_core.ads", "schild_fs_core.adb"]
 
 [[module]]
+name = "schild_fs_mount_impl"
+kind = "optional"
+tier = "B"
+body = "off_ledgered"
+platform = "t580"
+spark = "Off"
+witness = "provable half of the Mount integration: Mount_Choose is proved (Schild_Fs_Format); the NVMe read (LBA 34/35) is the trusted seam"
+dir = "src/04_userland"
+files = ["schild_fs_mount_impl.ads", "schild_fs_mount_impl.adb"]
+
+[[module]]
 name = "schild_http_core"
 kind = "optional"
 tier = "C"
